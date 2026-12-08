@@ -1,0 +1,137 @@
+"""Set and check a client's targets (targets.csv) against the metric catalog.
+
+Usage (run with: uv run --quiet --with requests --with google-auth python -I targets.py ...):
+  targets.py init   <folder> [--month YYYY-MM] [--metrics a,b,c] [--due YYYY-MM-DD] [--links] [--force] [--json]
+  targets.py set    <folder> <metric> [--target N] [--stretch N] [--due YYYY-MM-DD] [--owner TEXT] [--notes TEXT]
+  targets.py status <folder> [--month YYYY-MM] [--json]
+
+init measures each metric for the baseline month (default: the last full month) and writes targets.csv
+with the baselines filled and target/stretch empty, for Claude to propose and the client to confirm.
+Rates are fractions (0.25 = 25%). Nothing here spends money unless --links is given (about $0.02).
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from metrics_lib import (DEFAULT_KPIS, LABELS, TARGET_FIELDS, collect, fmt, panel_days,  # noqa: E402
+                         panel_metrics, panel_summary, read_targets, sd, session, target_status)
+from common import emit  # noqa: E402  (path set up by metrics_lib)
+
+
+def write(folder: Path, rows: list[dict]) -> Path:
+    path = folder / "targets.csv"
+    if path.exists():
+        backup = path.with_name(f"targets.csv.bak-{dt.date.today()}")
+        if not backup.exists():
+            backup.write_bytes(path.read_bytes())
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=TARGET_FIELDS, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    return path
+
+
+def cmd_init(args) -> None:
+    folder = Path(args.folder).expanduser()
+    if (folder / "targets.csv").exists() and not args.force:
+        sys.exit(f"{folder / 'targets.csv'} exists; use `set` to change it, or --force to start over (a backup is kept)")
+    month = args.month or sd.last_full_month()
+    metrics = args.metrics.split(",") if args.metrics else DEFAULT_KPIS
+    unknown = [m for m in metrics if m not in LABELS and not m.startswith("manual:")]
+    if unknown:
+        sys.exit(f"Unknown metrics: {', '.join(unknown)} (see references/metrics.md)")
+    site = sd.site_properties(folder, args.domain)
+    values = collect(folder, site, session(), *sd.month_range(month), links=args.links)
+    panel_note = f"panel run {values['panel_day']}" if values.get("panel_day") else ""
+    if not values.get("panel_day") and panel_days(folder):
+        # The first panel usually runs after the baseline month ends: it is the AI baseline.
+        day = panel_days(folder)[-1]
+        values.update(panel_metrics(panel_summary(folder, day)))
+        panel_note = f"panel run {day} (first run after the baseline month)"
+    due = args.due or str(sd.month_range(month)[1] + dt.timedelta(days=90))
+    cov = values.get("ga4_coverage") or {}
+    ga4_note = (f"partial baseline: GA4 data from {cov['first']} ({cov['days']} of {cov['period_days']} days); "
+                f"reset once a full month exists") if cov.get("first") and cov["days"] < cov["period_days"] else ""
+    rows = []
+    for m in metrics:
+        v = values.get(m)
+        note = panel_note if m in ("ai_named_rate", "ai_cited_rate", "ai_share_of_voice") else (
+            ga4_note if m in ("organic_sessions", "organic_key_events", "ai_referral_sessions") else "")
+        rows.append({"metric": m, "baseline": "" if v is None else (f"{v:.4f}" if isinstance(v, float) else str(v)),
+                     "baseline_period": month, "target": "", "stretch": "", "due": due, "owner": "", "notes": note})
+    path = write(folder, rows)
+    emit({"targets": str(path), "baseline_month": month, "due": due,
+          "baselines": {r["metric"]: fmt(r["metric"], values.get(r["metric"])) for r in rows},
+          "notes": values["notes"], "next": "propose target and stretch per metric, confirm with the client, then `set`"},
+         args.json)
+
+
+def cmd_set(args) -> None:
+    folder = Path(args.folder).expanduser()
+    rows = read_targets(folder)
+    row = next((r for r in rows if r["metric"] == args.metric), None)
+    if row is None:
+        if args.metric not in LABELS and not args.metric.startswith("manual:"):
+            sys.exit(f"Unknown metric {args.metric!r}")
+        row = {k: "" for k in TARGET_FIELDS}
+        row["metric"] = args.metric
+        rows.append(row)
+    for key in ("target", "stretch", "due", "owner", "notes", "baseline", "baseline_period"):
+        value = getattr(args, key, None)
+        if value is not None:
+            row[key] = value
+    write(folder, rows)
+    emit(row, True)
+
+
+def cmd_status(args) -> None:
+    folder = Path(args.folder).expanduser()
+    rows = read_targets(folder)
+    if not rows:
+        sys.exit("No targets.csv: run `init` first")
+    month = args.month or sd.last_full_month()
+    start, end = sd.month_range(month)
+    values = collect(folder, sd.site_properties(folder, args.domain), session(), start, end)
+    out = []
+    for r in rows:
+        actual = values.get(r["metric"])
+        out.append({"metric": r["metric"], "label": LABELS.get(r["metric"], r["metric"]),
+                    "baseline": r["baseline"], "actual": actual, "target": r["target"], "due": r["due"],
+                    "status": target_status(r["metric"], actual, r, end)})
+
+    def render(items):
+        lines = [f"Targets, {month}", "", "| Metric | Baseline | Actual | Target | Due | Status |", "|---|---|---|---|---|---|"]
+        for i in items:
+            b = float(i["baseline"]) if i["baseline"] else None
+            t = float(i["target"]) if i["target"] else None
+            lines.append(f"| {i['label']} | {fmt(i['metric'], b)} | {fmt(i['metric'], i['actual'])} | "
+                         f"{fmt(i['metric'], t) if t is not None else 'not set'} | {i['due']} | {i['status']} |")
+        return "\n".join(lines)
+
+    emit(out, args.json, render)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("init"); p.add_argument("folder"); p.add_argument("--month"); p.add_argument("--metrics")
+    p.add_argument("--due"); p.add_argument("--links", action="store_true"); p.add_argument("--force", action="store_true")
+    p.add_argument("--domain"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("set"); p.add_argument("folder"); p.add_argument("metric")
+    for k in ("target", "stretch", "due", "owner", "notes", "baseline", "baseline_period"):
+        p.add_argument(f"--{k.replace('_', '-')}", dest=k)
+    p = sub.add_parser("status"); p.add_argument("folder"); p.add_argument("--month"); p.add_argument("--domain")
+    p.add_argument("--json", action="store_true")
+    args = ap.parse_args()
+    {"init": cmd_init, "set": cmd_set, "status": cmd_status}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    main()

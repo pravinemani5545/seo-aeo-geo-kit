@@ -53,7 +53,7 @@ Rules for the gate:
 
 Write `audits/<date>-audit/known.md` before any pass starts:
 - **Settled facts and decisions** that passes must not re-report as new: intentional noindex pages, known redirects, owner decisions. Pull them from memory, CLAUDE.md files and earlier reports.
-- **The previous action plan, item by item:** fixed, still open, or can't tell. Check cheap items live (open the page, rerun the query).
+- **The previous action plan, item by item:** start from `tracker.csv` and `worklog.csv` (the action-plan skill): each row's status, when it changed and the proof. Then check the cheap open ones live (open the page, rerun the query): fixed, still open, or can't tell. Rows marked `wont-do` carry their reason; don't re-raise them without new evidence.
 - **Open questions** for the owner. If the project's memory says to ask something every session, ask it now.
 - **The business context** in five lines: offer, market, price, brand rules (for example "no dashes in copy"), and what makes them different.
 
@@ -127,7 +127,7 @@ On the first run, say it's the baseline. On later runs, call a change real only 
 **`ACTION-PLAN.md`**
 - **Owners line:** name the real people, for example "Sam, the owner (business decisions and Google accounts), Alex, the consultant (accounts, outreach), Claude (code and content changes in the repo, deployed after Alex approves)". When you work through another agency: the client contact, you or that agency, Claude.
 - **Sections:** Critical (this week), High (within two weeks), Medium (this month), Low (backlog), and "Leave alone", listing things that look like issues but aren't worth doing, with the reason.
-- **Rows:** # | action | owner | evidence (findings file and line, or URL). Each row is one concrete action, with a deadline where one exists.
+- **Rows:** every section, Low and "Leave alone" included, is a table with the columns `# | Action | Owner | Due | Evidence` (findings file and line, or URL). Each row is one concrete action. Due is a date where one exists; leave it empty to default to 7, 14 or 30 days after the audit by priority. Number rows 1, 2, 3 across Critical, High and Medium; Low rows L1, L2; "Leave alone" rows X1, X2. The action-plan skill imports this table, so keep the columns exact.
 - **Questions:** anything only the owner can answer goes in as an action for them.
 
 **`audit-data.json`:** seo-audit's shape (`summary`, `categories`, `action_plan`, `artifacts`), so `claude-seo run google_report.py --type full` can make the PDF.
@@ -137,6 +137,10 @@ On the first run, say it's the baseline. On later runs, call a change real only 
 - **Playbook doc:** add a dated "Audit <date>" section to the client's tab with the score, AI panel headline, top 5 actions, spend and the folder path. Don't rewrite other sections.
 - **Clients:** add a log line to their CLAUDE.md. **Own repos:** add or update a project memory note pointing to the ACTION-PLAN. Follow the project's own rule for where manual to-dos go (an admin portal, a task tracker).
 - **PDF:** offer it (`google_report.py --type full`). Don't make it unasked.
+- **Tracker:** import the plan: `uv run --quiet python -I ~/.claude/skills/action-plan/scripts/tracker.py import <folder>/audits/<date>-audit/ACTION-PLAN.md`. Older plans' open rows become `superseded`; this plan carries forward what still applies.
+- **Targets:** if the folder has no `targets.csv`, run search-reporting's `targets.py init <folder>` and propose targets for the user to confirm with the client. On a re-audit, check the targets still make sense.
+- **Monitoring:** if the client isn't enabled yet, offer search-monitoring (`monitor.py enable <folder>`), saying the panel's monthly cost.
+- **Next report:** say when the first monthly report is due (the first week of next month) and that search-reporting builds it.
 - **The reply** to the user:
   1. Score, and the change since last time.
   2. The AI panel headline.

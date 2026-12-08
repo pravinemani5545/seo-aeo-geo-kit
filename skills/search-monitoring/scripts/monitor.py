@@ -1,0 +1,456 @@
+"""Monitor clients between audits: a free weekly check, the monthly AI panel, and what's due.
+
+Usage (run with: uv run --quiet --with requests --with google-auth python -I monitor.py ...):
+  monitor.py enable  <folder> [--panel-max 1.00] [--no-panel] [--alert-drop 25] [--min-clicks 50]
+  monitor.py disable <folder>
+  monitor.py list
+  monitor.py run     [--folder F | --all] [--weekly] [--panel] [--quiet]
+  monitor.py due     [--json]
+  monitor.py schedule install|remove|status [--dry-run] [--weekday 1] [--hour 7]
+
+The registry is ~/.config/seo-aeo-geo-kit/monitoring.json. Enabling a client with the panel on is the
+standing approval for its monthly panel (about $0.008 an answer), capped by --panel-max per run.
+`run` with neither --weekly nor --panel does both (the panel only when it's due). Each run writes
+<folder>/monitoring/<date>-weekly.md and state.json, and adds alerts to monitoring/alerts.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SKILLS = HERE.parents[1]
+sys.path.insert(0, str(SKILLS / "seo-client-setup" / "scripts"))
+sys.path.insert(0, str(SKILLS / "action-plan" / "scripts"))
+
+import requests  # noqa: E402
+
+import search_data as sd  # noqa: E402
+import tracker  # noqa: E402
+from common import CLIENT_ROOTS, GA_SCOPE, GSC_SCOPE, HOME, emit, google_session  # noqa: E402
+
+REGISTRY = HOME / ".config" / "seo-aeo-geo-kit" / "monitoring.json"
+LABEL = "com.seo-aeo-geo-kit.monitor"
+PLIST = HOME / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+LOGS = HOME / "Library" / "Logs" / "seo-aeo-geo-kit"
+COST_PER_ANSWER = 0.008
+DEFAULTS = {"weekly": True, "panel": True, "panel_every_days": 30, "panel_max_usd": 1.0,
+            "alert_drop_pct": 25, "min_clicks": 50, "inspect_top": 20}
+BOTS = {
+    "Googlebot": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Bingbot": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+    "GPTBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot",
+    "OAI-SearchBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot",
+    "ClaudeBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
+    "PerplexityBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+}
+INDEXED = {"Submitted and indexed", "Indexed, not submitted in sitemap"}
+# Files that mark a folder as an SEO engagement (build-only client folders have none of these).
+ONBOARDED = ("tracker.csv", "targets.csv", "brand.json", "prompts.csv", ".agents/product-marketing.md")
+
+
+# ---------------------------------------------------------------- registry
+
+def load_registry() -> dict:
+    try:
+        return json.loads(REGISTRY.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"clients": []}
+
+
+def save_registry(reg: dict) -> None:
+    REGISTRY.parent.mkdir(parents=True, exist_ok=True)
+    REGISTRY.write_text(json.dumps(reg, indent=2) + "\n", encoding="utf-8")
+    os.chmod(REGISTRY, 0o600)
+
+
+def entry_for(reg: dict, folder: Path) -> dict | None:
+    return next((c for c in reg["clients"] if Path(c["folder"]).expanduser().resolve() == folder.resolve()), None)
+
+
+def settings(entry: dict) -> dict:
+    return {**DEFAULTS, **entry}
+
+
+# ---------------------------------------------------------------- state and output
+
+def load_state(folder: Path) -> dict:
+    try:
+        return json.loads((folder / "monitoring" / "state.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_state(folder: Path, state: dict) -> None:
+    (folder / "monitoring").mkdir(exist_ok=True)
+    (folder / "monitoring" / "state.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+
+
+def add_alerts(folder: Path, name: str, alerts: list[str]) -> None:
+    if not alerts:
+        return
+    path = folder / "monitoring" / "alerts.md"
+    path.parent.mkdir(exist_ok=True)
+    old = path.read_text(encoding="utf-8") if path.exists() else "# Alerts\n\nNewest first. Delete an entry once it's handled.\n"
+    head, _, rest = old.partition("\n## ")
+    block = f"## {dt.date.today()}\n\n" + "\n".join(f"- {a}" for a in alerts) + "\n"
+    path.write_text(head.rstrip() + "\n\n" + block + ("\n## " + rest if rest else ""), encoding="utf-8")
+    if sys.platform == "darwin" and not ARGS_QUIET[0]:
+        text = f"{name}: {len(alerts)} alert(s). See monitoring/alerts.md".replace('"', "'")
+        subprocess.run(["osascript", "-e", f'display notification "{text}" with title "Search monitor"'], capture_output=True)
+
+
+ARGS_QUIET = [False]
+
+
+# ---------------------------------------------------------------- weekly check (free)
+
+def pct(now: float, before: float) -> float | None:
+    return (now - before) / before * 100 if before else None
+
+
+def weekly(folder: Path, cfg: dict, s) -> tuple[list[str], list[str]]:
+    """Returns (report lines, alerts)."""
+    site = sd.site_properties(folder)
+    lines, alerts = [f"# Weekly check, {dt.date.today()}", "", f"Site: {site['domain']}", ""], []
+    state = load_state(folder)
+    prop = site["gsc_property"]
+    if prop:
+        end = dt.date.today() - dt.timedelta(days=3)
+        cur, prev = (end - dt.timedelta(days=6), end), (end - dt.timedelta(days=13), end - dt.timedelta(days=7))
+        brand = sd.brand_regex(site["brand_names"])
+        a, b = sd.gsc_totals(s, prop, *cur, brand), sd.gsc_totals(s, prop, *prev, brand)
+        lines += ["## Google search, last 7 final days vs the 7 before", "",
+                  f"| | {cur[0]} to {cur[1]} | {prev[0]} to {prev[1]} | Change |", "|---|---|---|---|"]
+        for key, label in (("clicks", "Clicks"), ("nonbrand_clicks", "Non-brand clicks"), ("impressions", "Impressions")):
+            if a.get(key) is None:
+                continue
+            ch = pct(a[key], b[key])
+            lines.append(f"| {label} | {a[key]:,} | {b[key]:,} | {'n/a' if ch is None else f'{ch:+.0f}%'} |")
+            if key in ("clicks", "nonbrand_clicks") and b[key] >= cfg["min_clicks"] and ch is not None and ch <= -cfg["alert_drop_pct"]:
+                alerts.append(f"{label} fell {abs(ch):.0f}% week on week ({b[key]:,} to {a[key]:,}). Check the losing pages in this week's report")
+        mv = sd.gsc_movers(s, prop, cur, prev, "page", n=5)
+        if mv["lost"]:
+            lines += ["", "Pages losing the most clicks:", ""] + [f"- {x['key']}: {x['clicks_before']} to {x['clicks']}" for x in mv["lost"]]
+        now_q = {r["keys"][0]: r for r in sd.gsc_rows(s, prop, *cur, dimensions=["query"], limit=1000)}
+        dropped = [r for r in sd.gsc_rows(s, prop, *prev, dimensions=["query"], limit=1000)
+                   if r["position"] <= 10 and r["impressions"] >= 20
+                   and (r["keys"][0] not in now_q or now_q[r["keys"][0]]["position"] > 10)]
+        if dropped:
+            lines += ["", "Queries that left the top 10:", ""] + [
+                f"- {r['keys'][0]}: position {r['position']:.1f} to "
+                f"{now_q[r['keys'][0]]['position']:.1f}" if r["keys"][0] in now_q else f"- {r['keys'][0]}: no longer shown"
+                for r in dropped[:10]]
+        # Index status of the pages that matter most
+        top = sd.gsc_rows(s, prop, end - dt.timedelta(days=27), end, dimensions=["page"], limit=cfg["inspect_top"])
+        problems = []
+        for r in top:
+            res = sd.url_inspect(s, prop, r["keys"][0])
+            if res.get("error"):
+                continue
+            if res.get("coverage") not in INDEXED and res.get("verdict") != "PASS" and "redirect" not in (res.get("coverage") or "").lower():
+                problems.append(f"{r['keys'][0]} ({r['clicks']} clicks in 28 days): {res.get('coverage')}")
+        lines += ["", f"Index status of the top {len(top)} pages: {'all indexed' if not problems else f'{len(problems)} not indexed'}"]
+        lines += [f"- {p}" for p in problems]
+        alerts += [f"Top page not indexed: {p}" for p in problems]
+        try:
+            maps = sd.gsc_sitemaps(s, prop)
+            bad = [m for m in maps if m["errors"]]
+            lines += ["", f"Sitemaps: {len(maps)} submitted, {sum(m['errors'] for m in maps)} errors, {sum(m['warnings'] for m in maps)} warnings"]
+            alerts += [f"Sitemap {m['path']} has {m['errors']} error(s) in Search Console" for m in bad]
+        except requests.HTTPError:
+            lines.append("Sitemaps: could not be read")
+    else:
+        lines.append("Search Console is not connected: the Google checks were skipped.")
+
+    # robots.txt and crawler access (each layer decides on its own)
+    home = f"https://{site['domain']}/"
+    try:
+        robots = requests.get(f"https://{site['domain']}/robots.txt", timeout=20, headers={"User-Agent": BOTS["Googlebot"]})
+        digest = hashlib.sha256(robots.content).hexdigest()[:16]
+        lines += ["", f"robots.txt: HTTP {robots.status_code}" + (", changed since the last check" if state.get("robots_sha") not in (None, digest) else "")]
+        if state.get("robots_sha") not in (None, digest):
+            alerts.append("robots.txt changed since the last check. Make sure it still allows search and AI crawlers")
+        if robots.status_code >= 500 or robots.status_code in (401, 403):
+            alerts.append(f"robots.txt returns HTTP {robots.status_code}; crawlers may stop crawling the site")
+        state["robots_sha"] = digest
+    except requests.RequestException as exc:
+        alerts.append(f"robots.txt could not be fetched ({type(exc).__name__})")
+    statuses = {}
+    for bot, ua in BOTS.items():
+        try:
+            r = requests.get(home, timeout=20, headers={"User-Agent": ua}, allow_redirects=True)
+            statuses[bot] = f"{r.status_code} {r.headers.get('server', '')}".strip()
+        except requests.RequestException as exc:
+            statuses[bot] = type(exc).__name__
+    lines += ["", "Homepage as each crawler:", ""] + [f"- {b}: {v}" for b, v in statuses.items()]
+    before = state.get("bots", {})
+    for b, v in statuses.items():
+        ok_now, ok_before = v.startswith("2"), str(before.get(b, "200")).startswith("2")
+        if not ok_now and ok_before:
+            alerts.append(f"{b} now gets {v} on the homepage (it got {before.get(b, 'a 200')} before)")
+    state["bots"] = statuses
+    state["last_weekly"] = str(dt.date.today())
+    save_state(folder, state)
+    return lines, alerts
+
+
+# ---------------------------------------------------------------- monthly panel (paid, capped)
+
+def panel_days(folder: Path) -> list[str]:
+    a = folder / "audits"
+    return sorted(d.name for d in a.iterdir() if (d / "panel-raw.jsonl").exists()) if a.exists() else []
+
+
+def dataforseo_balance() -> float | None:
+    from setup_check import check_dataforseo
+    return check_dataforseo().get("balance_usd")
+
+
+def panel(folder: Path, cfg: dict, force: bool) -> tuple[list[str], list[str]]:
+    lines, alerts = ["", "## AI answer panel", ""], []
+    if not (folder / "brand.json").exists() or not (folder / "prompts.csv").exists():
+        return lines + ["No brand.json or prompts.csv: run seo-client-setup's baseline inputs first."], alerts
+    days = panel_days(folder)
+    last = days[-1] if days else None
+    age = (dt.date.today() - dt.date.fromisoformat(last)).days if last else None
+    if not force and age is not None and age < cfg["panel_every_days"]:
+        return lines + [f"Last run {last} ({age} days ago); next due in {cfg['panel_every_days'] - age} days."], alerts
+    script = SKILLS / "ai-visibility" / "scripts"
+    uv = ["uv", "run", "--quiet", "--no-project", "--python", "3.12", "python"]
+    dry = subprocess.run(uv + [str(script / "panel.py"), ".", "--dry-run"], cwd=folder, capture_output=True, text=True, timeout=300)
+    m = re.search(r"(\d+) calls", dry.stdout)
+    if not m:
+        return lines + ["The panel dry run failed: " + (dry.stderr or dry.stdout)[-200:]], [f"AI panel dry run failed for {folder.name}"]
+    estimate = int(m.group(1)) * COST_PER_ANSWER
+    balance = dataforseo_balance()
+    if estimate > cfg["panel_max_usd"]:
+        alerts.append(f"AI panel skipped: estimate ${estimate:.2f} is over this client's cap of ${cfg['panel_max_usd']:.2f}")
+        return lines + [alerts[-1]], alerts
+    if balance is not None and balance < estimate + 5:
+        alerts.append(f"AI panel skipped: DataForSEO balance ${balance:.2f} is too low for a ${estimate:.2f} run plus a $5 reserve")
+        return lines + [alerts[-1]], alerts
+    run = subprocess.run(uv + [str(script / "panel.py"), "."], cwd=folder, capture_output=True, text=True, timeout=3600)
+    cost = re.search(r"cost \$([\d.]+)", run.stdout)
+    today = str(dt.date.today())
+    if not (folder / "audits" / today / "panel-raw.jsonl").exists():
+        alerts.append("AI panel run failed: " + (run.stderr or run.stdout)[-200:])
+        return lines + [alerts[-1]], alerts
+    cmd = uv + [str(script / "report.py"), str(folder), today, "--json"] + (["--compare", last] if last else [])
+    subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    summary = json.loads((folder / "audits" / today / "panel-summary.json").read_text(encoding="utf-8"))
+    n = summary["answers"] or 1
+    lines.append(f"Run {today}: named in {summary['named']} of {summary['answers']} answers ({summary['named'] / n:.0%}), "
+                 f"cited in {summary['cited']} ({summary['cited'] / n:.0%}); cost ${cost.group(1) if cost else f'{estimate:.2f} (estimate)'}.")
+    if summary.get("compare"):
+        c = summary["compare"]
+        lines.append(f"Same questions as {c['day']}: named {c['then']['named']} then, {c['now']['named']} now. One run is noisy.")
+    tracker.append_worklog(folder, {"date": today, "id": "-", "type": "monitoring",
+                                    "summary": f"AI panel run: named {summary['named']}/{summary['answers']}, cited {summary['cited']}/{summary['answers']}",
+                                    "by": "search-monitoring"})
+    state = load_state(folder)
+    state["last_panel"] = today
+    save_state(folder, state)
+    return lines, alerts
+
+
+# ---------------------------------------------------------------- run
+
+def run_one(folder: Path, cfg: dict, do_weekly: bool, do_panel: bool, force_panel: bool) -> dict:
+    name = folder.parent.name if folder.name == ".agents" else folder.name
+    lines, alerts = [], []
+    try:
+        s = google_session([GSC_SCOPE, GA_SCOPE])
+        if do_weekly:
+            if s is None:
+                alerts.append("Google service account not configured; weekly Google checks skipped")
+            else:
+                l, a = weekly(folder, cfg, s)
+                lines += l
+                alerts += a
+        if do_panel and cfg.get("panel", True):
+            l, a = panel(folder, cfg, force_panel)
+            lines += l
+            alerts += a
+    except Exception as exc:  # one client's failure must not stop the others
+        alerts.append(f"Monitor error: {type(exc).__name__}: {str(exc)[:200]}")
+    if lines:
+        (folder / "monitoring").mkdir(exist_ok=True)
+        lines += ["", "## Alerts", ""] + ([f"- {a}" for a in alerts] or ["- None"])
+        (folder / "monitoring" / f"{dt.date.today()}-weekly.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    add_alerts(folder, name, alerts)
+    return {"client": name, "folder": str(folder), "alerts": alerts}
+
+
+def cmd_run(args) -> None:
+    ARGS_QUIET[0] = args.quiet
+    reg = load_registry()
+    if args.all:
+        targets = [(Path(c["folder"]).expanduser(), settings(c)) for c in reg["clients"]]
+    else:
+        folder = Path(args.folder).expanduser() if args.folder else Path.cwd()
+        targets = [(folder, settings(entry_for(reg, folder) or {}))]
+    both = not args.weekly and not args.panel
+    results = [run_one(f, cfg, both or args.weekly, both or args.panel, args.panel) for f, cfg in targets]
+    emit(results, args.json, lambda rs: "\n".join(f"{r['client']}: {len(r['alerts'])} alert(s)" + "".join(f"\n  - {a}" for a in r["alerts"]) for r in rs) or "No clients enabled.")
+
+
+# ---------------------------------------------------------------- registry commands
+
+def cmd_enable(args) -> None:
+    folder = Path(args.folder).expanduser().resolve()
+    sd.site_properties(folder)  # fails early when the folder has no domain
+    reg = load_registry()
+    entry = entry_for(reg, folder)
+    if entry is None:
+        entry = {"folder": str(folder)}
+        reg["clients"].append(entry)
+    entry.update({"panel": not args.no_panel, "panel_max_usd": args.panel_max, "alert_drop_pct": args.alert_drop,
+                  "min_clicks": args.min_clicks})
+    save_registry(reg)
+    emit(settings(entry), True)
+
+
+def cmd_disable(args) -> None:
+    folder = Path(args.folder).expanduser().resolve()
+    reg = load_registry()
+    reg["clients"] = [c for c in reg["clients"] if Path(c["folder"]).expanduser().resolve() != folder]
+    save_registry(reg)
+    emit({"disabled": str(folder)}, True)
+
+
+def cmd_list(args) -> None:
+    reg = load_registry()
+    emit([settings(c) for c in reg["clients"]], args.json,
+         lambda cs: "\n".join(f"{c['folder']}  panel={'on, cap $%.2f' % c['panel_max_usd'] if c['panel'] else 'off'}  "
+                              f"alert at -{c['alert_drop_pct']}%" for c in cs) or "No clients enabled.")
+
+
+# ---------------------------------------------------------------- due
+
+def client_folders() -> list[Path]:
+    found = {Path(c["folder"]).expanduser().resolve() for c in load_registry()["clients"]}
+    for root in CLIENT_ROOTS:
+        if root.exists():
+            found |= {p.resolve() for p in root.iterdir() if p.is_dir() and not p.name.startswith(("_", "."))
+                      and any((p / f).exists() for f in ONBOARDED)}
+    return sorted(found)
+
+
+def cmd_due(args) -> None:
+    today = dt.date.today()
+    reg = load_registry()
+    last_month = sd.last_full_month(today)
+    rows = []
+    for folder in client_folders():
+        name = folder.parent.name if folder.name == ".agents" else folder.name
+        entry = entry_for(reg, folder)
+        cfg = settings(entry or {})
+        state = load_state(folder)
+
+        def add(item: str, detail: str) -> None:
+            rows.append({"client": name, "item": item, "detail": detail, "folder": str(folder)})
+
+        if entry and (not state.get("last_weekly") or (today - dt.date.fromisoformat(state["last_weekly"])).days > 8):
+            add("Weekly check", f"last run {state.get('last_weekly', 'never')}")
+        days = panel_days(folder)
+        if (folder / "brand.json").exists():
+            age = (today - dt.date.fromisoformat(days[-1])).days if days else None
+            if age is None or age > cfg["panel_every_days"]:
+                add("AI panel", f"last run {days[-1] if days else 'never'}")
+        if (folder / "targets.csv").exists() or (folder / "tracker.csv").exists():
+            if today.day >= 3 and not (folder / "reports" / last_month / "report.pdf").exists():
+                add("Monthly report", f"{last_month} not produced")
+            q = (int(last_month[5:7]) - 1) // 3 + 1
+            quarter = f"{last_month[:4]}-Q{q}"
+            if last_month == sd.quarter_months(quarter)[-1] and not (folder / "reports" / quarter / "report.pdf").exists():
+                add("Quarterly review", f"{quarter} not produced")
+        else:
+            add("Targets", "no targets.csv yet: search-reporting targets init")
+        audits = sorted(p.name[:10] for p in (folder / "audits").glob("*-audit")) if (folder / "audits").exists() else []
+        if not audits:
+            add("Full analysis", "never run")
+        elif (today - dt.date.fromisoformat(audits[-1])).days > 90:
+            add("Re-audit", f"last full analysis {audits[-1]}")
+        plan = tracker.summarize(folder) if (folder / "tracker.csv").exists() else None
+        if plan:
+            if plan["overdue"]:
+                add("Overdue actions", ", ".join(r["id"] for r in plan["overdue"][:8]))
+            slow = [r for r in plan["waiting_client"] if (r["waiting_days"] or 0) > 14]
+            if slow:
+                add("Client asks waiting over 14 days", ", ".join(f"{r['id']} ({r['waiting_days']}d)" for r in slow))
+        alerts = folder / "monitoring" / "alerts.md"
+        if alerts.exists() and "\n## " in alerts.read_text(encoding="utf-8"):
+            add("Open alerts", str(alerts))
+    emit(rows, args.json, lambda rs: "\n".join(["| Client | Due | Detail |", "|---|---|---|"]
+                                                + [f"| {r['client']} | {r['item']} | {r['detail']} |" for r in rs])
+         if rs else "Nothing is due.")
+
+
+# ---------------------------------------------------------------- schedule
+
+def cmd_schedule(args) -> None:
+    uv = shutil.which("uv") or str(HOME / ".local" / "bin" / "uv")
+    stable = HOME / ".claude" / "skills" / "search-monitoring" / "scripts" / "monitor.py"
+    script = str(stable if stable.exists() else Path(__file__))
+    argv = [uv, "run", "--quiet", "--with", "requests", "--with", "google-auth", "python", "-I", script, "run", "--all"]
+    if sys.platform != "darwin":
+        line = f"0 {args.hour} * * {args.weekday} {' '.join(argv)} >> ~/.local/state/seo-aeo-geo-kit-monitor.log 2>&1"
+        emit({"platform": sys.platform, "crontab_line": line, "how": "crontab -e, then paste the line"}, True)
+        return
+    plist = {"Label": LABEL, "ProgramArguments": argv,
+             "StartCalendarInterval": {"Weekday": args.weekday, "Hour": args.hour, "Minute": 0},
+             "StandardOutPath": str(LOGS / "monitor.log"), "StandardErrorPath": str(LOGS / "monitor.log"),
+             "EnvironmentVariables": {"PATH": f"{Path(uv).parent}:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin"},
+             "RunAtLoad": False}
+    domain = f"gui/{os.getuid()}"
+    if args.action == "status":
+        loaded = subprocess.run(["launchctl", "print", f"{domain}/{LABEL}"], capture_output=True).returncode == 0
+        emit({"plist": str(PLIST), "installed": PLIST.exists(), "loaded": loaded, "log": str(LOGS / "monitor.log")}, True)
+    elif args.action == "remove":
+        subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
+        PLIST.unlink(missing_ok=True)
+        emit({"removed": str(PLIST)}, True)
+    elif args.dry_run:
+        print(plistlib.dumps(plist).decode())
+    else:
+        LOGS.mkdir(parents=True, exist_ok=True)
+        PLIST.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
+        PLIST.write_bytes(plistlib.dumps(plist))
+        r = subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], capture_output=True, text=True)
+        emit({"installed": str(PLIST), "loaded": r.returncode == 0, "detail": r.stderr.strip() or None,
+              "runs": f"weekday {args.weekday} at {args.hour:02d}:00", "log": str(LOGS / "monitor.log")}, True)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("enable"); p.add_argument("folder"); p.add_argument("--panel-max", type=float, default=1.0)
+    p.add_argument("--no-panel", action="store_true"); p.add_argument("--alert-drop", type=float, default=25)
+    p.add_argument("--min-clicks", type=int, default=50)
+    p = sub.add_parser("disable"); p.add_argument("folder")
+    p = sub.add_parser("list"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("run"); g = p.add_mutually_exclusive_group(); g.add_argument("--folder"); g.add_argument("--all", action="store_true")
+    p.add_argument("--weekly", action="store_true"); p.add_argument("--panel", action="store_true", help="run the panel now, even if not due")
+    p.add_argument("--quiet", action="store_true", help="no desktop notification"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("due"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("schedule"); p.add_argument("action", choices=["install", "remove", "status"])
+    p.add_argument("--dry-run", action="store_true"); p.add_argument("--weekday", type=int, default=1); p.add_argument("--hour", type=int, default=7)
+    args = ap.parse_args()
+    {"enable": cmd_enable, "disable": cmd_disable, "list": cmd_list, "run": cmd_run, "due": cmd_due,
+     "schedule": cmd_schedule}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    main()

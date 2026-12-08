@@ -26,7 +26,8 @@ One to two days per client. Nothing in the plan is measurable without these. The
 - [ ] Baseline numbers: 28-day and 90-day clicks, impressions, click-through rate and position; indexed vs submitted pages (a URL inspection sweep); referring domains from Search Console's Links report; AI referral sessions (ChatGPT tags its visits `utm_source=chatgpt.com`).
 - [ ] AI prompt portfolio: 20 to 40 buyer questions asked to ChatGPT, Perplexity, Gemini and Google AI Mode, recording who is named and cited (`ai-visibility`, with the method from `ai-seo`).
 - [ ] Business facts sheet: one name, address, phone, founding year and price list; find every listing that disagrees (`seo-local`).
-- [ ] Targets: fill a targets table with the client (now, realistic, stretch, owner per metric).
+- [ ] Targets: `search-reporting` measures the baselines into `targets.csv` and proposes realistic and stretch values; agree them with the client and name an owner per metric.
+- [ ] Tracker and monitoring: import the audit's plan into `tracker.csv` (`action-plan`) and enable the weekly check and monthly panel (`search-monitoring`).
 - [ ] Owners: who decides, who publishes, who does outreach, and how fast approvals come back.
 
 ## The 12-week plan
@@ -72,7 +73,7 @@ Gate: new assets indexed, first new referring domains visible in Search Console'
 - [ ] Refresh facts and dates on the top pages ahead of the client's peak season.
 - [ ] Re-run the AI prompt panel and compare with week 0 (`ai-visibility`, `report.py --compare`).
 - [ ] Re-check AI Overview appearances and citations for the target searches and compare with week 0 (`seo-dataforseo`).
-- [ ] Day-90 review against the targets table, then a re-audit (the full analysis again) and the next quarter's plan.
+- [ ] Day-90: a re-audit (the full analysis again), then the quarterly business review (`search-reporting --quarter`) against the targets, with next quarter's targets and plan.
 
 Gate: review done and next-quarter targets agreed.
 
@@ -82,13 +83,13 @@ About three hours of the client's or your time a week; Claude does the analysis 
 
 | When | What | Skill | Output |
 |---|---|---|---|
-| Monday | This week vs last: clicks, impressions, movers, newly unindexed pages | `seo-google` | Five-line summary and any fix |
-| Monday | Regression check on the top 20 pages | `seo-drift` | Alert only when something changed |
-| Tuesday | One content task: a new page, asset or rewrite | `seo-content-brief`, `seo-content`, `seo-geo` | Page live, indexing requested |
+| Monday (scheduled) | This week vs last, top pages' index status, sitemaps, robots.txt, crawler access | `search-monitoring` | `monitoring/<date>-weekly.md`, alerts only when something changed |
+| Monday | Read the alerts and the due list; regression check on changed pages | `search-monitoring`, `seo-drift` | Fixes added to the tracker |
+| Tuesday | One content task from the tracker: a new page, asset or rewrite | `action-plan`, `seo-content-brief`, `seo-content`, `seo-geo` | Page live, indexing requested, row marked done |
 | Wednesday | Two link actions | `link-building`, `directory-submissions` | Two submissions, logged |
-| Every 2 to 4 weeks | The tracked AI prompts | `ai-visibility` | Named and cited vs last run |
+| Monthly (scheduled) | The tracked AI prompts, within the client's cap | `search-monitoring`, `ai-visibility` | Named and cited vs last run |
 | Friday | AI referrals, conversions, leads or sales from organic | The client's analytics | Weekly funnel numbers |
-| First Monday of the month | Technical audit and speed | `seo-audit`, `seo-unlighthouse` | Prioritized fix list |
+| First week of the month | The monthly client report; technical audit and speed | `search-reporting`, `seo-audit`, `seo-unlighthouse` | Report PDF to the client; fix list into the tracker |
 
 ## The skill stack, ranked
 
@@ -99,7 +100,8 @@ Ranked by impact for a typical client. Unmarked skills come from [claude-seo](ht
 | 1 | `seo-client-setup` (kit) | Connects a site, drafts buyer questions and competitors, runs the full analysis | Week 0, then each re-audit |
 | 2 | `seo-audit` and the specialist passes | Full-site crawl and prioritized fix list | Inside the full analysis; monthly on its own |
 | 3 | `seo-google` | Search Console clicks, positions and movers; URL inspection; speed data | Weekly |
-| 4 | `ai-visibility` (kit) + `ai-seo` (mkt) | Who AI engines name and cite for buyer questions; what to change | Every 2 to 4 weeks |
+| 4 | `ai-visibility` (kit) + `ai-seo` (mkt) | Who AI engines name and cite for buyer questions; what to change | Monthly |
+| 4b | `action-plan`, `search-monitoring`, `search-reporting` (kit) | Work the plan with a tracker; weekly checks and alerts; monthly reports and QBRs | Every week |
 | 5 | `seo-content-brief` + `seo-content` | Briefs from real queries; E-E-A-T and quality review | Every page |
 | 6 | `seo-geo` | Quotable passages, AI crawler access, citability | Every page |
 | 7 | `seo-backlinks` + `link-building` + `directory-submissions` (mkt) | Link profile, outreach targets, directory listings | Weekly |

@@ -44,6 +44,9 @@ AGENCY = load_agency()
 # The login clients add to their tools (Search Console, GA4, Bing, Tag Manager).
 ACCESS_EMAIL = (AGENCY.get("access_email") or "").strip()
 
+# The Bing Webmaster Tools login that owns BING_WEBMASTER_API_KEY (defaults to the access email).
+BING_LOGIN = (AGENCY.get("bing_login") or ACCESS_EMAIL).strip()
+
 # Where client folders live. Own sites are found by --folder.
 CLIENT_ROOTS = [Path(os.path.expanduser(p)) for p in AGENCY.get("client_roots") or []]
 
@@ -51,8 +54,7 @@ CLIENT_ROOTS = [Path(os.path.expanduser(p)) for p in AGENCY.get("client_roots") 
 # is reported for review (it may be the client's own staff, or a stray user).
 # The service account is added where it's used (see service_account_email()).
 OUR_ACCOUNTS = {a.strip().lower() for a in AGENCY.get("our_accounts") or [] if a.strip()}
-if ACCESS_EMAIL:
-    OUR_ACCOUNTS.add(ACCESS_EMAIL.lower())
+OUR_ACCOUNTS |= {e.lower() for e in (ACCESS_EMAIL, BING_LOGIN) if e}
 
 GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 GA_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"

@@ -9,6 +9,8 @@ updated: {{TODAY}}
 
 Before any marketing work, read `.agents/product-marketing.md` (product, buyers, positioning, competitors, voice, proof). This file holds how we work with this client.
 
+At the start of a session, read `monitoring/alerts.md` if it exists and run the due list (search-monitoring: `monitor.py due`), then say what needs attention.
+
 ## Business
 - Site:
 - What they sell, to whom:
@@ -45,8 +47,12 @@ Our access email for this client's tools (Search Console, GA4, Tag Manager, Clou
 ## Working files
 - `prompts.csv`: buyer questions tracked monthly in ChatGPT, Perplexity, Gemini and AI Overviews
 - `competitors.txt`: competitors used in every comparison
-- `audits/YYYY-MM-DD/`: raw data from each audit
-- `reports/YYYY-MM/`: monthly reports and PDFs
+- `brand.json`: the AI panel's names, domains and competitors
+- `audits/YYYY-MM-DD-audit/`: each full analysis (ACTION-PLAN.md is its snapshot); `audits/YYYY-MM-DD/`: AI panel runs
+- `tracker.csv`: the live status of every action (action-plan skill); `worklog.csv`: what was done, when, with proof
+- `targets.csv`: agreed targets with baselines (search-reporting skill)
+- `monitoring/`: weekly checks and `alerts.md` (search-monitoring skill)
+- `reports/YYYY-MM/` and `reports/YYYY-Qn/`: monthly reports and quarterly reviews (search-reporting skill)
 
 ## Open questions
 -

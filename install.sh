@@ -18,7 +18,7 @@ MARKETING_SKILLS=(
   content-strategy copywriting conversion-tracking free-tools  # acting on the action plan
   reverse-engineer-marketing competitor-profiling           # competitor teardowns
 )
-KIT_SKILLS=(seo-client-setup client-onboarding ai-visibility)
+KIT_SKILLS=(seo-client-setup client-onboarding ai-visibility action-plan search-monitoring search-reporting)
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILLS_DIR="${HOME}/.claude/skills"

@@ -29,15 +29,18 @@ REQUIRED_KEYS = {
     "DATAFORSEO_USERNAME": "DataForSEO login (rankings, SERPs, backlinks, AI answers)",
     "DATAFORSEO_PASSWORD": "DataForSEO password",
     "BING_WEBMASTER_API_KEY": "Bing Webmaster Tools API key",
-    "MOZ_API_KEY": "Moz API key (domain authority, links)",
-    "PIXABAY_API_KEY": "Pixabay key (blog images)",
 }
-OPTIONAL_KEYS = {"GEMINI_API_KEY": "Gemini key (blog images, AI features)"}
+OPTIONAL_KEYS = {
+    "MOZ_API_KEY": "Moz API key (domain authority, a second link source)",
+    "PIXABAY_API_KEY": "Pixabay key (blog images)",
+    "GEMINI_API_KEY": "Gemini key (blog images, AI features)",
+}
 SKILLS = [
     "client-onboarding", "seo-client-setup", "product-marketing", "seo", "seo-audit", "seo-google",
     "seo-bing", "seo-dataforseo", "seo-geo", "seo-agentic", "seo-schema", "seo-technical", "ai-seo", "ai-visibility",
     "seo-content", "seo-sxo", "seo-local",
     "competitors", "link-building", "directory-submissions", "community-marketing", "conversion-tracking",
+    "action-plan", "search-monitoring", "search-reporting",
 ]
 TIMEOUT = 30
 
@@ -199,6 +202,9 @@ def next_steps(result: dict) -> list[str]:
         steps.append(f"Agency file: {result['agency']['detail']}")
     if result["env"]["missing_required"]:
         steps.append(f"Add to ~/.env (via the clipboard capture, never in chat): {', '.join(result['env']['missing_required'])}")
+    if result["env"]["missing_optional"]:
+        steps.append("Optional, not needed for audits: " + "; ".join(
+            f"{k} ({OPTIONAL_KEYS[k]})" for k in result["env"]["missing_optional"]))
     if not result["dataforseo"].get("ok"):
         steps.append(f"DataForSEO: {result['dataforseo'].get('detail')}")
     elif result["dataforseo"].get("low_balance"):
@@ -226,6 +232,7 @@ def next_steps(result: dict) -> list[str]:
 
 def render(r: dict) -> str:
     yes = lambda v: "yes" if v else ("n/a" if v is None else "NO")  # noqa: E731
+    opt = lambda c: "not set" if c.get("detail") == "missing" else yes(c.get("ok"))  # noqa: E731
     g = r["google"]
     lines = [
         "SHARED SETUP",
@@ -235,7 +242,7 @@ def render(r: dict) -> str:
         f"  Google service account: {g.get('service_account_email') or 'NOT SET'}",
         f"  Search Console API: {yes((g.get('search_console') or {}).get('ok'))}   GA4 Data API: {yes((g.get('ga4_data_api') or {}).get('enabled'))}   "
         f"GA4 Admin API: {yes((g.get('ga4_admin_api') or {}).get('enabled'))}",
-        f"  Bing key: {yes(r['bing'].get('ok'))} ({len(r['bing'].get('sites', []))} sites)   Pixabay: {yes(r['pixabay'].get('ok'))}   Moz: {yes(r['moz'].get('ok'))}",
+        f"  Bing key: {yes(r['bing'].get('ok'))} ({len(r['bing'].get('sites', []))} sites)   Pixabay: {opt(r['pixabay'])}   Moz: {opt(r['moz'])}",
         f"  Skills: {yes(r['skills']['ok'])}   claude-seo runtime: {yes(r['claude_seo_runtime'].get('ok'))}",
         "",
         "SITES (Search Console | GA4 | Bing | site list)",

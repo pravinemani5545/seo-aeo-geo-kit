@@ -1,4 +1,5 @@
-"""Score a panel run:  python report.py <folder> [YYYY-MM-DD] [--compare YYYY-MM-DD]   (writes audits/<day>/panel-summary.md)"""
+"""Score a panel run:  python report.py <folder> [YYYY-MM-DD] [--compare YYYY-MM-DD] [--json]
+(writes audits/<day>/panel-summary.md, and panel-summary.json with --json)"""
 import collections, json, os, re, sys
 from urllib.parse import urlparse
 folder = sys.argv[1]; cmp_day = sys.argv[sys.argv.index('--compare') + 1] if '--compare' in sys.argv else None
@@ -51,3 +52,16 @@ out.extend(['', '## Branded questions (never counted above)', ''])
 for r in ok:
     if r['intent'] == 'branded': out.append(f"- {r['engine']} | {r['question']} | named {r['mentioned'][:2]} | own pages cited {len(r['cited'])} | {', '.join(r['hosts'][:6])}")
 t = '\n'.join(out); open(os.path.join(folder, 'audits', day, 'panel-summary.md'), 'w').write(t); print(t)
+if '--json' in sys.argv:  # structured numbers for reports and monitoring
+    def counts(rs): return {'answers': len(rs), 'named': sum(bool(r['mentioned']) for r in rs), 'cited': sum(bool(r['cited']) for r in rs)}
+    def grouped(key): return {k: counts([r for r in vis if key(r) == k]) for k in sorted({key(r) for r in vis})}
+    comp = collections.Counter(c for r in vis for c in set(r['competitors'])); ours = sum(bool(r['mentioned']) for r in vis)
+    summary = {'day': day, 'answers': len(rows), 'failed': len(rows) - len(ok), **counts(vis),
+               'by_engine': grouped(lambda r: r['engine']), 'by_group': grouped(lambda r: r['group']), 'by_intent': grouped(lambda r: r['intent']),
+               'share_of_voice': {'definition': 'non-branded answers naming us / (those + answers naming each tracked competitor)',
+                                  'ours': ours, 'competitors': dict(comp.most_common()), 'value': round(ours / (ours + sum(comp.values())), 4) if ours + sum(comp.values()) else None},
+               'top_sources': dict(collections.Counter(h for r in vis for h in set(r['hosts'])).most_common(20))}
+    if cmp_day:
+        o = [r for r in old if (r['question'], r['engine']) in keys]; n = [r for r in vis if (r['question'], r['engine']) in keys]
+        summary['compare'] = {'day': cmp_day, 'pairs': len(keys), 'then': counts(o), 'now': counts(n)}
+    json.dump(summary, open(os.path.join(folder, 'audits', day, 'panel-summary.json'), 'w'), indent=1)

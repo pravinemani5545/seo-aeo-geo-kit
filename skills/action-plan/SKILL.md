@@ -1,0 +1,74 @@
+---
+name: action-plan
+description: Work through a client's SEO, AEO and GEO action plan after an audit, and keep its status current. Imports an audit's ACTION-PLAN.md into a live tracker, picks the next rows, routes each one to the right skill, enforces the approval gates (diffs before deploys, drafts before sends, account changes left to their owner), verifies fixes live, requests indexing and logs every piece of work for the monthly report. Use this whenever the user says "work on the action plan", "do row 5", "what's next for <client>", "what's left", "mark 3 done", "the client did X", "log that we published Y", or asks what is open, blocked or waiting on the client. Use it right after a full analysis to import the new plan.
+---
+
+# Action plan
+
+The full analysis (seo-client-setup, `references/full-analysis.md`) ends with `ACTION-PLAN.md`, a dated snapshot. This skill turns it into work: a live tracker, one row at a time, each change approved and logged, so the next report and the next re-audit know exactly what happened.
+
+```
+ACTION-PLAN.md --import--> tracker.csv --pick--> route to a skill --approve--> do it --log--> verify live --> index --> report
+```
+
+## Files (in the client folder, next to prompts.csv)
+
+| File | What it holds |
+|---|---|
+| `tracker.csv` | One row per action: `id, audit, priority, action, owner, due, status, status_date, evidence, notes`. The live status |
+| `worklog.csv` | One row per thing done: `date, id, type, summary, urls, by, proof`. The monthly report's "work completed" and its chart annotations |
+| `audits/<date>-audit/ACTION-PLAN.md` | The snapshot the tracker came from. Never edit it |
+
+Statuses: `open`, `in-progress`, `waiting-client` (the client or owner has to act), `blocked` (something else must happen first; say what in the note), `done`, `verified` (re-checked live after done), `wont-do` (with the reason), `superseded` (a newer audit's plan replaced it).
+
+## Commands
+
+```bash
+T="uv run --quiet python -I $HOME/.claude/skills/action-plan/scripts/tracker.py"
+$T import <folder>/audits/<date>-audit/ACTION-PLAN.md      # after every full analysis
+$T next --folder <folder>                                   # the next 5 open rows by priority, then due date
+$T list --folder <folder> --status waiting-client           # filters: --status --owner --priority --all
+$T set 5 done --folder <folder> --note "what changed" --proof "<commit, PR or URL>"
+$T log 5 "Rewrote the pricing FAQ" --type content --urls <url> --proof <commit> --folder <folder>
+$T log - "Requested indexing for 3 pages" --type indexing --folder <folder>   # work not tied to a row
+$T summary --folder <folder> --month YYYY-MM                # what the report reads
+```
+
+An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id>` for an older one. Importing a newer audit marks the older plan's open rows `superseded`; the re-audit already carried forward whatever still applies. Re-importing the same audit refreshes the text and keeps the statuses. Low rows import as `L1…`; "Leave alone" rows as `X1…` with status `wont-do`. Due dates come from the plan's Due column, or default to 7 days (Critical), 14 (High) and 30 (Medium) after the audit.
+
+## The loop for each row
+
+1. **Pick.** `next`, or the row the user names. Read its evidence (the findings file and line) before doing anything.
+2. **Route** it to the skill that does that kind of work:
+
+| Kind of action | Skill | Notes |
+|---|---|---|
+| Code: redirects, canonicals, robots.txt, headers, speed, rendering | Claude in the site's repo; `seo-technical` to re-check | Show the diff and wait for approval before any deploy |
+| Structured data | `seo-schema` | Validate after deploy |
+| New or rewritten pages and posts | `seo-content-brief`, then `blog-write` / `blog-rewrite` / `copywriting` | Facts only from the client's context file or a source you opened |
+| AI answer gaps: Access (can bots fetch it) and Extract (does the page answer plainly) | `ai-seo`, `seo-geo`, `seo-agentic` | Answer-first openings, plain facts with numbers and dates |
+| AI answer gaps: Corroborate (do other sites say it) | `link-building`, `directory-submissions`, `public-relations` | The panel's "Sources engines use" list is the target list. Outreach stays as drafts until the user says send |
+| Comparison and alternatives pages | `competitors`, `seo-competitor-pages` | Never rank the client first on its own "best of" list |
+| Citation assets (calculators, tools, data) | `free-tools` | |
+| Community presence | `community-marketing` | Named, disclosed accounts only |
+| Tracking (doubled or missing conversions, key events) | `conversion-tracking` | Tag Manager and GA4 changes are the owner's to make unless they gave edit access and approved |
+| Local listings, Business Profile | `seo-local`, `seo-maps` | Profile changes are the owner's |
+| Titles and snippets | `seo-page`, `seo-google` | Look at the live results page first: an AI Overview may be taking the click |
+
+3. **Approve.** Code shows the diff; content shows the draft; outreach stays a draft. Account changes (users, API settings, Cloudflare, Business Profile, Ads) go to their owner: set the row `waiting-client` with a note saying exactly what to click.
+4. **Do it**, then `set <id> done --proof <commit or URL>` and `log` anything worth reporting with its URLs.
+5. **Verify live.** Open the page, read the header, rerun the query or the check that found the issue. If it holds, `set <id> verified`. If not, back to `in-progress` with a note.
+6. **Index.** For changed or new URLs: IndexNow through `seo-bing` (Bing, Yandex and others). Google has no public API for ordinary pages, so "Request indexing" in Search Console's URL Inspection is a manual step for whoever has access: log it as `waiting-client` or do it if the user has the login.
+7. **Watch.** After page changes, set or refresh a `seo-drift` baseline on those pages so a later regression is caught.
+
+## Rules
+
+- Never mark a row `done` without proof (a commit, a URL, a screenshot path or the owner's word), and never `verified` without a live re-check.
+- Rows owned by the client go to `waiting-client`, never quietly dropped. Reports list them under "Needs from you" with how long they've waited.
+- One row at a time unless the user asks for a batch. Small, reviewable changes.
+- Everything in `rules` of the full analysis still applies: no fake reviews, testimonials or accounts; health clients get no unsupported claims; secrets never printed.
+- If a fix reveals that a finding was wrong, set `wont-do` with the reason; the next audit's history step reads it.
+
+## Handoff
+
+Reply with: what changed (with the proof), the row's new status, what's waiting on whom, and the next row from `next`.

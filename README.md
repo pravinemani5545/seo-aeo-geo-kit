@@ -2,7 +2,7 @@
 
 A Claude Code kit for auditing a website for **SEO** (ranking on Google and Bing), **AEO** (being the answer in AI Overviews and answer boxes) and **GEO** (being named and cited by ChatGPT, Perplexity, Gemini and Google AI Mode), then acting on what the audit finds. It was built from real client work, and every number in this README comes from those runs or from the providers' own pricing pages.
 
-You get three skills of its own, an installer for the open-source skill packs it builds on, a client folder template, and the operating playbook. Claude does the analysis and the drafting; you and the client make the account changes and approve every fix.
+You get six skills of its own covering the whole engagement (set up, audit, act, monitor, report), an installer for the open-source skill packs it builds on, a client folder template, and the operating playbook. Claude does the analysis and the drafting; you and the client make the account changes and approve every fix.
 
 ## How it works
 
@@ -14,8 +14,11 @@ install.sh  ->  agency.json, ~/.env keys,  1  Onboard         client-onboarding 
                                            4  Baseline        prompts.csv, competitors.txt, brand.json from real search data
                                            5  Full analysis   setup gate, 8 audit passes, AI answer panel, verify, report
                                                               -> FULL-AUDIT-REPORT.md and ACTION-PLAN.md (owners, deadlines)
-                                           6  Act             each plan row has a skill (table below), fixes approved first
-                                           7  Repeat          AI panel monthly, drift weekly, full re-audit quarterly
+                                           6  Targets         targets.csv: baselines, targets agreed with the client
+                                           7  Act             action-plan: tracker.csv, each row routed, approved, verified, logged
+                                           8  Monitor         search-monitoring: free weekly check, monthly AI panel, alerts, due list
+                                           9  Report          search-reporting: monthly report and quarterly business review (PDF)
+                                          10  Repeat          full re-audit each quarter; the tracker carries the history
 ```
 
 ## What's in the repo
@@ -25,7 +28,10 @@ install.sh  ->  agency.json, ~/.env keys,  1  Onboard         client-onboarding 
 | `skills/seo-client-setup/` | Checks the shared setup, connects a client's Search Console, GA4 and Bing, drafts the buyer questions and competitor list, and runs the full analysis (`references/full-analysis.md`) |
 | `skills/client-onboarding/` | Researches a client's website and public listings and writes their context files; holds the client folder template and `new_client.py` |
 | `skills/ai-visibility/` | Asks every buyer question to four AI engines, stores each answer with its sources, and scores whether the brand is named and cited |
-| `install.sh` | Installs the pinned third-party packs and the three skills above |
+| `skills/action-plan/` | Turns an audit's ACTION-PLAN.md into a live tracker and works through it: routing, approvals, live verification, indexing, a work log |
+| `skills/search-monitoring/` | The free weekly check, the capped monthly AI panel, alerts, a due list across clients, and a weekly schedule |
+| `skills/search-reporting/` | Targets, the monthly client report and the quarterly business review, as PDF with charts, to agency reporting standards |
+| `install.sh` | Installs the pinned third-party packs and the six skills above |
 | `config/agency.example.json` | Who "we" are: your access email, your accounts, where client folders live |
 | `config/env.example` | The global API keys, by name |
 | `docs/playbook.md` | The 90-day plan, weekly rhythm, ranked skill stack and setup FAQ |
@@ -41,8 +47,8 @@ Prices checked on 2026-12-08 from the providers' own pages (sources at the end o
 | DataForSEO | Required | Pay as you go. $50 minimum top-up, no subscription, balance never expires, $1 trial credit | One account covers every client. See the per-client costs below |
 | Google Cloud: Search Console API, GA4 Data and Admin APIs, PageSpeed Insights and Chrome UX Report APIs | Required | Free within Google's quotas | One project, one API key, one service account for every client |
 | Bing Webmaster Tools API | Required | Free | One key reads every site in your Bing login |
-| Moz API | Checked by `setup_check.py`, optional for audits | Free plan, 50 rows a month; paid from $20/month for 3,000 rows | A second backlink source and the Domain Authority score clients recognise |
-| Pixabay API | For blog images | Free | |
+| Moz API | Optional | Free plan, 50 rows a month; paid from $20/month for 3,000 rows | A second backlink source and the Domain Authority score clients recognise |
+| Pixabay API | Optional, for blog images | Free | |
 | Gemini API | Optional | Free tier | Blog images and AI features |
 | uv, Node.js, agent-browser, GitHub | Required tooling | Free | |
 
@@ -54,7 +60,8 @@ Prices checked on 2026-12-08 from the providers' own pages (sources at the end o
 | Audit passes during the full analysis | $1 or less (a hard cap in the workflow) |
 | AI answer panel | About $0.008 an answer. 20 questions x 4 engines = 80 answers, about $0.64. A 62-question run (310 answers) cost $2.56 |
 | A full first audit, end to end | About $4 to $5 |
-| Ongoing (monthly panel, checks, re-audits) | About $10 to $12 a month per client |
+| Weekly monitoring check, monthly report, quarterly review | Free (Search Console, GA4, Bing and URL Inspection are free); `--links` adds referring domains for about $0.02 |
+| Ongoing (monthly panel, checks, quarterly re-audits) | About $10 to $12 a month per client |
 
 The workflow states the estimate before every paid call and asks before anything over $3 (your cap; change it in the request). DataForSEO calls also go through claude-seo's budget tool, which approves calls under $0.50 and asks above that.
 
@@ -77,7 +84,7 @@ cd seo-aeo-geo-kit
 Prerequisites: `git` and [uv](https://docs.astral.sh/uv/getting-started/installation/) (every Python script runs through uv; nothing uses pip), [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), and Node.js for agent-browser. The installer:
 
 - installs claude-seo v2.6.2 (the `seo-*` skills, 21 audit agents and its own Python runtime), claude-blog v2.3.2 and 13 marketingskills skills at a pinned commit. See [THIRD_PARTY.md](THIRD_PARTY.md).
-- copies this kit's three skills into `~/.claude/skills/`.
+- copies this kit's six skills into `~/.claude/skills/`.
 - creates `~/.config/seo-aeo-geo-kit/agency.json` from the example.
 - backs up anything it replaces to `~/.claude/backups/`, and skips what's already installed. It's safe to rerun.
 
@@ -95,6 +102,8 @@ Edit `~/.config/seo-aeo-geo-kit/agency.json`. It holds no secrets.
 | `client_roots` | Folders that hold client folders. The first is where new clients go |
 | `teardowns_root` | Where earlier competitor and site research lives, if you keep any |
 | `playbook_url` | Optional link to a playbook doc with a section per client; the audit reads the client's section first |
+| `bing_login` | Optional: the Bing Webmaster login that owns your API key, if it isn't `access_email` |
+| `brand_color`, `logo_path` | Optional: white-label the client reports (a hex color and a PNG, JPG or SVG logo) |
 
 ### 3. API keys in `~/.env`
 
@@ -104,8 +113,8 @@ Add the names from [`config/env.example`](config/env.example) to `~/.env`, `chmo
 |---|---|
 | `DATAFORSEO_USERNAME`, `DATAFORSEO_PASSWORD` | Sign up at dataforseo.com, top up $50, then API Access in the dashboard. These are the API login and API password, not your account password |
 | `BING_WEBMASTER_API_KEY` | Sign in to Bing Webmaster Tools as your access email, then Settings, API access, generate |
-| `MOZ_API_KEY` | moz.com, API, free plan. Copy the base64 token |
-| `PIXABAY_API_KEY` | pixabay.com/api/docs after signing up |
+| `MOZ_API_KEY` (optional) | moz.com, API, free plan. Copy the base64 token |
+| `PIXABAY_API_KEY` (optional) | pixabay.com/api/docs after signing up |
 | `GEMINI_API_KEY` (optional) | aistudio.google.com |
 
 ### 4. Google Cloud: one API key and one service account
@@ -184,7 +193,10 @@ Start Claude Code anywhere. Once a client folder exists, starting it inside that
   audits/<date>-setup/           connect.md, serp.json
   audits/<date>/                 AI panel: panel-raw.jsonl, panel.csv, panel-summary.md
   audits/<date>-audit/           00-setup-gate.md, known.md, findings/, FULL-AUDIT-REPORT.md, ACTION-PLAN.md
-  reports/                       monthly reports and PDFs
+  tracker.csv  worklog.csv       live status of every action, and what was done when (action-plan)
+  targets.csv                    baselines and agreed targets (search-reporting)
+  monitoring/                    weekly checks, state.json, alerts.md (search-monitoring)
+  reports/YYYY-MM/  YYYY-Qn/     data.json, report.md, report.html, report.pdf, email.md (search-reporting)
 ```
 
 For your own sites, the same files go in the repo's `.agents/` folder; pass `--folder` to the scripts.
@@ -201,38 +213,59 @@ Say: **"Run the full analysis for <client>"**. Claude follows `skills/seo-client
 | 3. AI answer panel, in the background | Every buyer question to ChatGPT, Google AI Mode, Perplexity and Gemini; named vs cited | `audits/<date>/panel-*` |
 | 4. Verify | Every Critical and High finding re-checked live; scores checked against raw data | |
 | 5. Report and plan | Health score with category weights, AI panel headline, top 5 issues, quick wins, then the owner-by-owner plan | `FULL-AUDIT-REPORT.md`, `ACTION-PLAN.md`, `audit-data.json` |
-| 6. Hand off | A log line in the client's CLAUDE.md; a PDF if you ask (`google_report.py --type full`) | |
+| 6. Hand off | Imports the plan into the tracker, proposes targets if none exist, offers monitoring, logs the run; a PDF if you ask (`google_report.py --type full`) | `tracker.csv`, `targets.csv` |
 
 The whole run is read-only. Nothing on the site, in the code or in any account changes until you pick items from the plan.
 
+## Targets
+
+Right after the first audit, say **"set targets for <client>"**. search-reporting measures the baseline month (Search Console, GA4 including AI assistant visits, Bing, the AI panel) into `targets.csv`, proposes a realistic target and a stretch for each KPI from the client's starting point, and you confirm them with the client. It flags baselines that can't be trusted yet: analytics set up mid-month, or no key events tracked.
+
 ## Acting on the audit
 
-`ACTION-PLAN.md` sorts every action into Critical (this week), High (two weeks), Medium (this month), Low (backlog) and "Leave alone". Each row has an owner and the evidence behind it. Pick rows and ask Claude to do them:
+Say **"work on the action plan for <client>"** or **"do row 5"**. The action-plan skill keeps `tracker.csv` (one row per action: priority, owner, due date, status) and `worklog.csv` (what was done, when, with proof). For each row it:
 
-| Kind of action in the plan | Skill | Example request |
-|---|---|---|
-| Code fixes: redirects, canonicals, robots.txt, headers, speed | Claude in the site's repo; `seo-technical` re-checks | "Fix rows 1 to 3 of the action plan; show me the diff first" |
-| Structured data | `seo-schema` | "Add Organization and Service schema to the service pages" |
-| New or rewritten pages and posts | `seo-content-brief`, `blog-write`, `blog-rewrite`, `copywriting` | "Write a brief for 'bookkeeping training cost toronto', then the page" |
-| AI answer gaps: Access and Extract | `ai-seo`, `seo-geo` | "Rewrite the pricing page so it answers in the first two lines" |
-| AI answer gaps: Corroborate (third-party mentions) | `link-building`, `directory-submissions`, `public-relations` | "Draft pitches to the 10 pages engines cite for best-of questions" |
-| Comparison and alternatives pages | `competitors`, `seo-competitor-pages` | "Draft a '<client> vs <competitor>' page" |
-| Citation assets | `free-tools` | "Plan a free cost calculator that earns links" |
-| Tracking problems | `conversion-tracking` | "Audit the Tag Manager setup for doubled conversions" |
-| Local listings and Business Profile | `seo-local`, `seo-maps` | "List every directory where the phone number disagrees" |
-| Indexing after fixes | `seo-google`, `seo-bing` (IndexNow) | "Request indexing for the pages we changed" |
-| Monitoring | `seo-drift`, `ai-visibility` | "Set a drift baseline on the top 20 pages" |
+1. reads the evidence, then routes the work to the right skill:
 
-Rules the skills enforce: code changes show the diff before anything deploys; outreach stays as drafts until you say send; no fake reviews, testimonials, accounts or undisclosed posts; and the client is never ranked first on its own "best of" list. Account changes (adding users, enabling APIs, Cloudflare settings) are listed for their owner, never made by Claude.
+| Kind of action in the plan | Skill |
+|---|---|
+| Code fixes: redirects, canonicals, robots.txt, headers, speed | Claude in the site's repo; `seo-technical` re-checks |
+| Structured data | `seo-schema` |
+| New or rewritten pages and posts | `seo-content-brief`, `blog-write`, `blog-rewrite`, `copywriting` |
+| AI answer gaps: Access and Extract | `ai-seo`, `seo-geo`, `seo-agentic` |
+| AI answer gaps: Corroborate (third-party mentions) | `link-building`, `directory-submissions`, `public-relations` |
+| Comparison and alternatives pages | `competitors`, `seo-competitor-pages` |
+| Citation assets and community | `free-tools`, `community-marketing` |
+| Tracking problems | `conversion-tracking` |
+| Local listings and Business Profile | `seo-local`, `seo-maps` |
+
+2. gets approval: code shows the diff before any deploy, content shows the draft, outreach stays a draft until you say send, and account changes go to their owner as `waiting-client`
+3. does it, marks it `done` with proof, re-checks it live (`verified`), submits changed URLs through IndexNow (`seo-bing`), puts Google's manual "Request indexing" on the owner's list, and refreshes a `seo-drift` baseline
+
+The next re-audit starts from the tracker instead of rediscovering what changed. Rules the skills enforce: no fake reviews, testimonials, accounts or undisclosed posts, and the client is never ranked first on its own "best of" list.
+
+## Monitoring
+
+search-monitoring replaces remembering. Enable a client once (`monitor.py enable <folder> --panel-max 1.00`) and schedule the run (`monitor.py schedule install`: a macOS LaunchAgent, Mondays 07:00; it prints a crontab line on Linux). Each week, for free, it compares Google clicks week on week, inspects the index status of the top 20 pages, reads sitemap errors, watches robots.txt for changes, and requests the homepage as Googlebot, Bingbot, GPTBot, OAI-SearchBot, ClaudeBot and PerplexityBot. Alerts land in the client's `monitoring/alerts.md` with a desktop notification. Once a month it runs the AI panel within the client's spending cap and compares it with the last run.
+
+Say **"what's due"** at any time: it lists, across every client, missing weekly checks, AI panels older than 30 days, monthly reports and quarterly reviews not produced, targets not set, re-audits due (over 90 days), overdue actions and client asks waiting more than two weeks.
+
+## Reporting
+
+search-reporting produces the two reports agencies send, following common SEO reporting practice (the sources are in `skills/search-reporting/references/report-standards.md`):
+
+- **Monthly report** ("the November report for <client>"): the executive summary first, then a KPI scorecard (this month, last month, same month last year, target, status), 13 months of clicks split into brand and non-brand with numbered annotations (logged site work, Google core updates), the queries and pages that moved, AI search (AI assistant visits, named and cited rates by engine, share of voice, the independent sites engines cite), work completed, next month's priorities, what's needed from the client, and data notes.
+- **Quarterly business review** ("the Q4 QBR for <client>"): goals against results month by month, initiatives and outcomes, what worked and what didn't, the audit score change, the AI visibility trend, risks, proposed targets for next quarter, and the decisions needed.
+
+Scripts pull every number (`data.json` keeps them with their sources) and fill every table; Claude writes only the narrative, and rendering refuses until every narrative section is written. The output is a print-ready PDF with charts, an HTML copy and a cover email draft that is never sent automatically.
 
 ## Ongoing cadence
 
 | When | What |
 |---|---|
-| Weekly | Search Console movers (`seo-google`), drift check on the top 20 pages (`seo-drift`), one content task, two link actions |
-| Every 2 to 4 weeks | The AI panel, compared with the last run: `report.py <folder> <date> --compare <earlier date>`. Call a change real only when it holds across two runs |
-| Monthly | Technical audit and speed (`seo-audit`, `seo-unlighthouse`) |
-| Quarterly | The full analysis again: it reads the last ACTION-PLAN.md and reports what's fixed, still open and new |
+| Weekly (scheduled) | search-monitoring's check; one content task and two link actions from the tracker |
+| Monthly | The AI panel (scheduled), the monthly report in the first week, technical audit and speed (`seo-audit`, `seo-unlighthouse`) |
+| Quarterly | The full analysis again, then the QBR with next quarter's targets |
 
 The 12-week plan, the weekly rhythm in detail and the setup FAQ (Cloudflare vs DNS vs host, why one service account covers every client, GA4 and Tag Manager) are in [docs/playbook.md](docs/playbook.md).
 
@@ -244,10 +277,13 @@ The 12-week plan, the weekly rhythm in detail and the setup FAQ (Cloudflare vs D
 - **Prefer a Domain property in Search Console** (`sc-domain:example.com`, a DNS TXT record): it covers every subdomain and protocol.
 - **Bing site roles collect stray users** from old agencies and tools. `connect_site.py` lists them; removing one is the owner's call.
 - **One AI panel run is noisy.** Answers are asked logged out, from one country, with no memory; percentages under about 30 answers are anecdotes.
+- **GA4 set up mid-period gives partial numbers.** Reports and targets flag it ("GA4 data starts on ..."); reset baselines once a full month exists.
+- **Rotate any key that was ever pasted into a chat or printed in a tool output.** Session transcripts keep it on disk. Paste keys straight into `~/.env` instead.
+- **Uninstalling claude-seo deletes every `~/.claude/skills/seo-*` folder**, which includes a copied `seo-client-setup`. Rerun `./install.sh --skip-third-party` afterwards. With `--link` installs, only the symlink goes and your checkout keeps every file.
 
 ## Maintaining the kit
 
-If you maintain the kit, install with `./install.sh --link --skip-third-party`. The three kit skills become symlinks into your checkout, so every edit lands in git. Your own `setup-facts.md` and any `evals/` folders stay in the checkout but are gitignored. To move a third-party pin, follow "Updating a pin" in [THIRD_PARTY.md](THIRD_PARTY.md).
+If you maintain the kit, install with `./install.sh --link --skip-third-party`. The six kit skills become symlinks into your checkout, so every edit lands in git. Your own `setup-facts.md` and any `evals/` folders stay in the checkout but are gitignored. To move a third-party pin, follow "Updating a pin" in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## License
 

@@ -1,0 +1,232 @@
+"""Compute the metric catalog (references/metrics.md) for a client folder and a set of months.
+
+Shared by targets.py and report_data.py so a target and a report always measure the same thing.
+"""
+
+from __future__ import annotations
+
+import csv
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SKILLS = HERE.parents[1]
+sys.path.insert(0, str(SKILLS / "seo-client-setup" / "scripts"))
+sys.path.insert(0, str(SKILLS / "action-plan" / "scripts"))
+
+import requests  # noqa: E402
+
+import search_data as sd  # noqa: E402
+from common import GA_SCOPE, GSC_SCOPE, SEO_SCRIPTS, google_session, read_env  # noqa: E402
+
+LOWER_IS_BETTER = {"avg_position"}
+RATES = {"ctr", "ai_named_rate", "ai_cited_rate", "ai_share_of_voice"}
+LABELS = {
+    "organic_key_events": "Key events from Google search",
+    "organic_sessions": "Visits from Google search",
+    "ai_referral_sessions": "Visits from AI assistants",
+    "organic_clicks": "Clicks from Google search",
+    "nonbrand_clicks": "Non-brand clicks from Google",
+    "impressions": "Google search impressions",
+    "ctr": "Click-through rate",
+    "avg_position": "Average Google position",
+    "bing_clicks": "Clicks from Bing",
+    "ai_named_rate": "AI answers naming us",
+    "ai_cited_rate": "AI answers citing our pages",
+    "ai_share_of_voice": "AI share of voice",
+    "referring_domains": "Referring domains",
+}
+DEFAULT_KPIS = ["organic_key_events", "organic_sessions", "nonbrand_clicks", "organic_clicks",
+                "ai_referral_sessions", "ai_named_rate", "ai_share_of_voice"]
+TARGET_FIELDS = ["metric", "baseline", "baseline_period", "target", "stretch", "due", "owner", "notes"]
+
+
+def session():
+    s = google_session([GSC_SCOPE, GA_SCOPE])
+    if s is None:
+        sys.exit("Google service account not configured: run seo-client-setup's setup_check.py")
+    return s
+
+
+# ---------------------------------------------------------------- panel runs
+
+def panel_days(folder: Path) -> list[str]:
+    audits = folder / "audits"
+    if not audits.exists():
+        return []
+    return sorted(d.name for d in audits.iterdir() if (d / "panel-raw.jsonl").exists())
+
+
+def panel_summary(folder: Path, day: str, compare: str | None = None) -> dict:
+    """panel-summary.json for a run, written by ai-visibility's report.py --json when missing."""
+    path = folder / "audits" / day / "panel-summary.json"
+    if not path.exists() or compare:
+        script = SKILLS / "ai-visibility" / "scripts" / "report.py"
+        cmd = ["uv", "run", "--quiet", "--no-project", "--python", "3.12", "python", str(script), str(folder), day, "--json"]
+        if compare:
+            cmd += ["--compare", compare]
+        subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=True)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def panel_for(folder: Path, end: dt.date) -> tuple[str | None, str | None]:
+    """The latest panel run on or before `end`, and the run before it."""
+    days = [d for d in panel_days(folder) if d <= str(end)]
+    return (days[-1] if days else None, days[-2] if len(days) > 1 else None)
+
+
+def panel_metrics(summary: dict) -> dict:
+    n = summary.get("answers") or 0
+    return {"ai_named_rate": round(summary["named"] / n, 4) if n else None,
+            "ai_cited_rate": round(summary["cited"] / n, 4) if n else None,
+            "ai_share_of_voice": (summary.get("share_of_voice") or {}).get("value")}
+
+
+# ---------------------------------------------------------------- links (paid, optional)
+
+def referring_domains(domain: str) -> dict:
+    """DataForSEO backlinks summary: about $0.02, through the shared budget check."""
+    env = read_env()
+    creds = {k: env.get(k, "") for k in ("DATAFORSEO_USERNAME", "DATAFORSEO_PASSWORD")}
+    if not all(creds.values()):
+        return {"ok": False, "detail": "DataForSEO credentials missing"}
+    costs = SEO_SCRIPTS / "dataforseo_costs.py"
+
+    def budget(args):
+        if not costs.exists():
+            return {"status": "approved"}
+        p = subprocess.run([sys.executable, str(costs), *args], capture_output=True, text=True,
+                           env={**os.environ, **creds}, timeout=60)
+        try:
+            return json.loads(p.stdout or "{}")
+        except json.JSONDecodeError:
+            return {"status": "error"}
+
+    if budget(["check", "backlinks_summary", "--count", "1"]).get("status") not in ("approved", None):
+        return {"ok": False, "detail": "budget check did not approve the call"}
+    r = requests.post("https://api.dataforseo.com/v3/backlinks/summary/live",
+                      auth=(creds["DATAFORSEO_USERNAME"], creds["DATAFORSEO_PASSWORD"]),
+                      json=[{"target": domain, "include_subdomains": True, "internal_list_limit": 1}], timeout=120)
+    task = (r.json().get("tasks") or [{}])[0] if r.ok else {}
+    result = (task.get("result") or [{}])[0]
+    budget(["log", "backlinks_summary", f"{task.get('cost', 0.02):.4f}", "--note", f"search-reporting links, {domain}"])
+    if not result:
+        return {"ok": False, "detail": task.get("status_message") or f"HTTP {r.status_code}"}
+    return {"ok": True, "referring_domains": result.get("referring_domains"), "backlinks": result.get("backlinks")}
+
+
+# ---------------------------------------------------------------- one period
+
+def collect(folder: Path, site: dict, s, start: dt.date, end: dt.date, links: bool = False) -> dict:
+    """Every catalog metric for one period (a month or a quarter)."""
+    out: dict = {"period": f"{start} to {end}", "notes": []}
+    brand = sd.brand_regex(site["brand_names"])
+    if site["gsc_property"]:
+        g = sd.gsc_totals(s, site["gsc_property"], start, end, brand)
+        out.update({"organic_clicks": g["clicks"], "impressions": g["impressions"], "ctr": g["ctr"],
+                    "avg_position": g["position"], "nonbrand_clicks": g.get("nonbrand_clicks"),
+                    "brand_clicks": g.get("brand_clicks")})
+    else:
+        out["notes"].append("Search Console is not connected for this site")
+    if site["ga4_property"]:
+        try:
+            ch = sd.ga4_channels(s, site["ga4_property"], start, end)
+            ai = sd.ga4_ai_sessions(s, site["ga4_property"], start, end)
+            organic = ch.get("Organic Search", {})
+            out.update({"organic_sessions": organic.get("sessions", 0), "organic_key_events": organic.get("key_events", 0),
+                        "ai_referral_sessions": ai["sessions"], "ai_sources": ai["by_source"], "channels": ch,
+                        "all_key_events": sum(c["key_events"] for c in ch.values())})
+            if not ch:  # the property didn't exist yet, or recorded nothing: not measured, not zero
+                for k in ("organic_sessions", "organic_key_events", "ai_referral_sessions", "all_key_events"):
+                    out[k] = None
+                out["notes"].append(f"GA4 has no data for {start} to {end}")
+            else:
+                cov = sd.ga4_coverage(s, site["ga4_property"], start, end)
+                out["ga4_coverage"] = cov
+                if cov["first"] and cov["first"] > str(start):
+                    out["notes"].append(f"GA4 data starts on {cov['first']}: its numbers cover {cov['days']} of "
+                                        f"{cov['period_days']} days, so they are partial")
+        except requests.HTTPError as exc:
+            out["notes"].append(f"GA4 query failed ({exc.response.status_code})")
+    else:
+        out["notes"].append("GA4 is not connected for this site")
+    bing = sd.bing_traffic(site["domain"], start, end)
+    if bing.get("ok"):
+        out["bing_clicks"] = bing["clicks"]
+    day, _ = panel_for(folder, end)
+    if day:
+        summary = panel_summary(folder, day)
+        out.update(panel_metrics(summary))
+        out["panel_day"] = day
+    if links:
+        rd = referring_domains(site["domain"])
+        out["referring_domains"] = rd.get("referring_domains") if rd.get("ok") else None
+    return out
+
+
+# ---------------------------------------------------------------- targets
+
+def read_targets(folder: Path) -> list[dict]:
+    path = folder / "targets.csv"
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as f:
+        return [{k: (r.get(k) or "").strip() for k in TARGET_FIELDS} for r in csv.DictReader(f)]
+
+
+def _num(value) -> float | None:
+    try:
+        return float(str(value).replace(",", "").rstrip("%")) / (100 if str(value).strip().endswith("%") else 1)
+    except (TypeError, ValueError):
+        return None
+
+
+def target_status(metric: str, actual, row: dict, period_end: dt.date) -> str:
+    """The rule in references/metrics.md."""
+    target, baseline = _num(row.get("target")), _num(row.get("baseline"))
+    if actual is None:
+        return "Not measured"
+    if target is None:
+        return "No target"
+    lower = metric in LOWER_IS_BETTER
+    if (actual <= target) if lower else (actual >= target):
+        return "Achieved"
+    if baseline is None or target == baseline:
+        return "Behind"
+    progress = (actual - baseline) / (target - baseline)
+    try:
+        first = sd.month_range(row["baseline_period"][:7])[1]
+        due = dt.date.fromisoformat(row["due"])
+        elapsed = min(1.0, max(0.0, (period_end - first).days / max(1, (due - first).days)))
+    except (KeyError, ValueError):
+        elapsed = 1.0
+    if progress >= elapsed - 0.10:
+        return "On track"
+    return "At risk" if progress >= elapsed - 0.30 else "Behind"
+
+
+def fmt(metric: str, value) -> str:
+    if value is None:
+        return "n/a"
+    if metric in RATES:
+        return f"{value * 100:.1f}%" if value < 0.1 else f"{value * 100:.0f}%"
+    if metric == "avg_position":
+        return f"{value:.1f}"
+    return f"{int(round(value)):,}"
+
+
+def change(metric: str, now, before) -> str:
+    if now is None or before is None:
+        return "n/a"
+    if metric in RATES:
+        return f"{(now - before) * 100:+.1f} pts"
+    if metric == "avg_position":
+        d = now - before
+        return "no change" if abs(d) < 0.05 else f"{d:+.1f} ({'better' if d < 0 else 'worse'})"
+    if before == 0:
+        return "new" if now else "no change"
+    return f"{(now - before) / before * 100:+.0f}%"

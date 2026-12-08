@@ -1,6 +1,7 @@
 {
   "agency_name": "Acme SEO",
   "access_email": "you@your-agency.com",
+  "bing_login": "",
   "our_accounts": [
     "you@your-agency.com",
     "you.personal@gmail.com"
@@ -9,5 +10,7 @@
     "~/clients"
   ],
   "teardowns_root": "~/teardowns",
-  "playbook_url": ""
+  "playbook_url": "",
+  "brand_color": "#1f4e79",
+  "logo_path": ""
 }

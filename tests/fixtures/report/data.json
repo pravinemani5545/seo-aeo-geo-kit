@@ -1,0 +1,173 @@
+{
+ "client": "Acme",
+ "site": {
+  "domain": "acme.example",
+  "brand_names": [
+   "Acme"
+  ]
+ },
+ "period": {
+  "kind": "monthly",
+  "id": "2026-01",
+  "label": "January 2026",
+  "prev_label": "December 2025",
+  "yoy_label": "January 2025",
+  "months": [
+   "2026-01"
+  ],
+  "cur": [
+   "2026-01-01",
+   "2026-01-31"
+  ],
+  "prev": [
+   "2025-12-01",
+   "2025-12-31"
+  ],
+  "yoy": [
+   "2025-01-01",
+   "2025-01-31"
+  ]
+ },
+ "generated": "2026-02-04",
+ "series": [
+  {
+   "month": "2025-01",
+   "clicks": 100,
+   "impressions": 4000,
+   "brand_clicks": 20,
+   "nonbrand_clicks": 80
+  },
+  {
+   "month": "2025-02",
+   "clicks": 120,
+   "impressions": 4600,
+   "brand_clicks": 21,
+   "nonbrand_clicks": 99
+  },
+  {
+   "month": "2025-03",
+   "clicks": 140,
+   "impressions": 5200,
+   "brand_clicks": 22,
+   "nonbrand_clicks": 118
+  },
+  {
+   "month": "2025-04",
+   "clicks": 160,
+   "impressions": 5800,
+   "brand_clicks": 23,
+   "nonbrand_clicks": 137
+  },
+  {
+   "month": "2025-05",
+   "clicks": 180,
+   "impressions": 6400,
+   "brand_clicks": 24,
+   "nonbrand_clicks": 156
+  },
+  {
+   "month": "2025-06",
+   "clicks": 200,
+   "impressions": 7000,
+   "brand_clicks": 25,
+   "nonbrand_clicks": 175
+  },
+  {
+   "month": "2025-07",
+   "clicks": 220,
+   "impressions": 7600,
+   "brand_clicks": 26,
+   "nonbrand_clicks": 194
+  },
+  {
+   "month": "2025-08",
+   "clicks": 240,
+   "impressions": 8200,
+   "brand_clicks": 27,
+   "nonbrand_clicks": 213
+  },
+  {
+   "month": "2025-09",
+   "clicks": 260,
+   "impressions": 8800,
+   "brand_clicks": 28,
+   "nonbrand_clicks": 232
+  },
+  {
+   "month": "2025-10",
+   "clicks": 280,
+   "impressions": 9400,
+   "brand_clicks": 29,
+   "nonbrand_clicks": 251
+  },
+  {
+   "month": "2025-11",
+   "clicks": 300,
+   "impressions": 10000,
+   "brand_clicks": 30,
+   "nonbrand_clicks": 270
+  },
+  {
+   "month": "2025-12",
+   "clicks": 320,
+   "impressions": 10600,
+   "brand_clicks": 31,
+   "nonbrand_clicks": 289
+  },
+  {
+   "month": "2026-01",
+   "clicks": 340,
+   "impressions": 11200,
+   "brand_clicks": 32,
+   "nonbrand_clicks": 308
+  }
+ ],
+ "annotations": [
+  {
+   "month": "2025-06",
+   "date": "2025-06-30",
+   "text": "June 2025 core update (Google)",
+   "kind": "google"
+  },
+  {
+   "month": "2026-01",
+   "date": "2026-01",
+   "text": "4 site changes logged",
+   "kind": "work"
+  }
+ ],
+ "panel": {
+  "day": "2026-01-20",
+  "answers": 72,
+  "named": 18,
+  "cited": 25,
+  "by_engine": {
+   "chatgpt": {
+    "answers": 18,
+    "named": 7,
+    "cited": 6
+   },
+   "aimode": {
+    "answers": 18,
+    "named": 4,
+    "cited": 7
+   },
+   "perplexity": {
+    "answers": 18,
+    "named": 5,
+    "cited": 9
+   },
+   "gemini": {
+    "answers": 18,
+    "named": 2,
+    "cited": 3
+   }
+  },
+  "share_of_voice": {
+   "value": 0.24,
+   "competitors": {
+    "Rival Agency": 12
+   }
+  }
+ }
+}

@@ -24,12 +24,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import requests  # noqa: E402
 
 from common import (  # noqa: E402
-    ACCESS_EMAIL, GA_SCOPE, GSC_SCOPE, OUR_ACCOUNTS, emit, find_client_folder, google_session, host_of,
+    ACCESS_EMAIL, BING_LOGIN, GA_SCOPE, GSC_SCOPE, OUR_ACCOUNTS, emit, find_client_folder, google_session, host_of,
     load_config, normalize_domain, read_env, save_config, service_account_email, today,
 )
 
 # How the steps below name our access login when agency.json doesn't set one.
 ACCESS = ACCESS_EMAIL or "your access email (set access_email in agency.json)"
+BING_USER = BING_LOGIN or "your Bing login (set bing_login or access_email in agency.json)"
 TIMEOUT = 30
 ADMIN = "https://analyticsadmin.googleapis.com/v1beta"
 DATA = "https://analyticsdata.googleapis.com/v1beta"
@@ -225,8 +226,8 @@ def next_steps(r: dict, sa_email: str) -> list[str]:
         else:
             steps.append(f"Site owner: add {sa_email} as Viewer on the site's GA4 property and send its property ID; then rerun with --ga4 ID.")
     if not r["bing"].get("ok"):
-        steps.append(f"Bing: signed in to Bing Webmaster Tools as {ACCESS} (the API key's login), Add site, Import from Google Search Console; "
-                     f"or ask whoever owns {d} in Bing to add {ACCESS} under User management.")
+        steps.append(f"Bing: signed in to Bing Webmaster Tools as {BING_USER} (the API key's login), Add site, Import from Google Search Console; "
+                     f"or ask whoever owns {d} in Bing to add {BING_USER} under User management.")
     for u in r["bing"].get("users_to_review", []):
         steps.append(f"Review Bing user {u['email']} on {u['site']} (added {u['added']}): if nobody recognizes it, remove it under User management.")
     if not r.get("written") and r.get("entry_would_change"):
@@ -242,7 +243,7 @@ def render(r: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("domain")
-    ap.add_argument("--ga4", help="GA4 property ID, e.g. 565869465 or properties/565869465")
+    ap.add_argument("--ga4", help="GA4 property ID, e.g. 123456789 or properties/123456789")
     ap.add_argument("--folder", help="client folder (default: found under the client roots)")
     ap.add_argument("--known", default="", help="comma-separated emails that belong to the client")
     ap.add_argument("--write", action="store_true")
