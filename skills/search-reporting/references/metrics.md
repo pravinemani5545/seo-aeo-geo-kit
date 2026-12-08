@@ -82,7 +82,7 @@ For a metric with a baseline (`baseline`, from `baseline_period`), a `target` an
 - **Achieved**: the actual meets the target (at or above it, or at or below it for `avg_position`).
 - Otherwise, `progress = (actual − baseline) / (target − baseline)` and `elapsed` is the share of time from the end of the baseline period to `due` that has passed at the end of the reported period (0 to 1).
 - **On track**: progress ≥ elapsed − 0.10. **At risk**: progress ≥ elapsed − 0.30. **Behind**: below that.
-- **No target**: the metric is reported without a status. **Not measured**: there is no reading for the period.
+- **No target**: the metric is reported without a status. **Not measured**: there is no reading for the period. **No baseline**: a target exists but the baseline or due date is missing, so progress can't be judged (`targets.py set <folder> <metric> --baseline N --due YYYY-MM-DD`).
 
 `stretch` is shown beside the target, never used for status. A target set on a month with a one-off spike should be reset, not met by luck: the notes column says why a target is what it is.
 

@@ -79,9 +79,16 @@ def cmd_set(args) -> None:
     row = next((r for r in rows if r["metric"] == args.metric), None)
     if row is None:
         if args.metric not in LABELS and not args.metric.startswith("manual:"):
-            sys.exit(f"Unknown metric {args.metric!r}")
+            sys.exit(f"Unknown metric {args.metric!r} (see references/metrics.md)")
+        # a metric added later gets the same baseline month and due date as the rest, measured now
+        month = args.baseline_period or (rows[0]["baseline_period"] if rows else sd.last_full_month())
         row = {k: "" for k in TARGET_FIELDS}
-        row["metric"] = args.metric
+        row.update({"metric": args.metric, "baseline_period": month, "due": rows[0]["due"] if rows else ""})
+        if args.baseline is None:
+            value = collect(folder, sd.site_properties(folder, None), session(), *sd.month_range(month),
+                            period=month, months=[month]).get(args.metric)
+            if value is not None:
+                row["baseline"] = f"{value:.4f}" if isinstance(value, float) else str(value)
         rows.append(row)
     for key in ("target", "stretch", "due", "owner", "notes", "baseline", "baseline_period"):
         value = getattr(args, key, None)

@@ -202,7 +202,8 @@ CHARTS = {"clicks": chart_clicks, "impressions": chart_impressions, "ai_engines"
 # ---------------------------------------------------------------- page
 
 STATUS = {"Achieved": ("good", "&#10003;"), "On track": ("good", "&#9679;"), "At risk": ("warning", "&#9650;"),
-          "Behind": ("critical", "&#9660;"), "No target": ("muted", "&#8211;"), "Not measured": ("muted", "&#8211;")}
+          "Behind": ("critical", "&#9660;"), "No target": ("muted", "&#8211;"), "Not measured": ("muted", "&#8211;"),
+          "No baseline": ("muted", "&#8211;")}
 
 
 def css(brand: str, paper: str) -> str:

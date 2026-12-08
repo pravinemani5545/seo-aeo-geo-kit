@@ -292,6 +292,7 @@ def test_target_status_and_formats():
     assert metrics_lib.target_status("organic_clicks", 105, row, dt.date(2026, 3, 31)) == "Behind"
     assert metrics_lib.target_status("organic_clicks", None, row, dt.date(2026, 2, 28)) == "Not measured"
     assert metrics_lib.target_status("organic_clicks", 150, {"target": ""}, dt.date(2026, 2, 28)) == "No target"
+    assert metrics_lib.target_status("organic_clicks", 150, {"target": "200", "baseline": "", "due": ""}, dt.date(2026, 2, 28)) == "No baseline"
     lower = {"baseline": "20", "baseline_period": "2026-01", "target": "10", "due": "2026-05-01"}
     assert metrics_lib.target_status("avg_position", 9.5, lower, dt.date(2026, 2, 28)) == "Achieved"
     assert metrics_lib.fmt("ai_named_rate", 0.2917) == "29%" and metrics_lib.fmt("ctr", 0.0093) == "0.9%"

@@ -224,11 +224,12 @@ def collect(folder: Path, site: dict, s, start: dt.date, end: dt.date, links: bo
             if not ch:  # the property didn't exist yet, or recorded nothing: not measured, not zero
                 for k in ("organic_sessions", "organic_key_events", "ai_referral_sessions", "all_key_events"):
                     out[k] = None
-                out["notes"].append(f"GA4 has no data for {start} to {end}")
+                out["notes"].append("GA4 has no data for this period")
             else:
                 cov = sd.ga4_coverage(s, site["ga4_property"], start, end)
                 out["ga4_coverage"] = cov
-                if cov["first"] and cov["first"] > str(start):
+                out["ga4_partial"] = bool(cov["first"] and cov["first"] > str(start))
+                if out["ga4_partial"]:
                     out["notes"].append(f"GA4 data starts on {cov['first']}: its numbers cover {cov['days']} of "
                                         f"{cov['period_days']} days, so they are partial")
         except requests.HTTPError as exc:
@@ -276,8 +277,8 @@ def target_status(metric: str, actual, row: dict, period_end: dt.date) -> str:
     lower = metric in LOWER_IS_BETTER
     if (actual <= target) if lower else (actual >= target):
         return "Achieved"
-    if baseline is None or target == baseline:
-        return "Behind"
+    if baseline is None or target == baseline or not row.get("due"):
+        return "No baseline"          # progress can't be judged without a starting point and a date
     progress = (actual - baseline) / (target - baseline)
     try:
         first = sd.month_range(row["baseline_period"][:7])[1]

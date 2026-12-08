@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import requests  # noqa: E402
 
-from metrics_lib import (DEFAULT_KPIS, change, collect, fmt, label, panel_days, panel_for, panel_summary,  # noqa: E402
+from metrics_lib import (DEFAULT_KPIS, RATES, change, collect, fmt, label, panel_days, panel_for, panel_summary,  # noqa: E402
                          read_targets, sd, session, set_manual, target_status)
 from common import emit  # noqa: E402
 import tracker  # noqa: E402  (action-plan's tracker, path set up by metrics_lib)
@@ -35,7 +35,7 @@ import tracker  # noqa: E402  (action-plan's tracker, path set up by metrics_lib
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
                "October", "November", "December"]
 ENGINE_NAMES = {"chatgpt": "ChatGPT", "aimode": "Google AI Mode", "perplexity": "Perplexity", "gemini": "Gemini", "claude": "Claude"}
-PURPOSES = {"user": "fetched for a user's question", "search": "AI search index", "training": "model training"}
+GA4_METRICS = {"organic_sessions", "organic_key_events", "ai_referral_sessions"}
 
 
 def month_label(m: str) -> str:
@@ -120,7 +120,8 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
     last = p["months"][-1]
     first = sd.shift_month(last, -12)
     data = {"client": client_name(folder, site), "site": site,
-            "period": p | {"cur": [str(x) for x in p["cur"]], "prev": [str(x) for x in p["prev"]], "yoy": [str(x) for x in p["yoy"]]},
+            "period": p | {"cur": [str(x) for x in p["cur"]], "prev": [str(x) for x in p["prev"]], "yoy": [str(x) for x in p["yoy"]],
+                           "unfinished": dt.date.today() <= p["cur"][1]},
             "generated": str(dt.date.today()), "values": {"cur": cur, "prev": prev, "yoy": yoy}, "notes": []}
 
     if site["gsc_property"] and cur.get("organic_clicks") is not None:
@@ -198,10 +199,12 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
     metrics = [t["metric"] for t in targets] or [m for m in DEFAULT_KPIS if cur.get(m) is not None]
     metrics += [k for k in cur if k.startswith("manual:") and k not in metrics]  # numbers entered by hand always show
     by_metric = {t["metric"]: t for t in targets}
+    # Targets are monthly figures, so a quarter is judged on its last month, never on its three-month total
+    judged = data["monthly"][p["months"][-1]] if p["kind"] == "quarterly" else cur
     data["scorecard"] = [{"metric": m, "label": label(m), "cur": cur.get(m), "prev": prev.get(m), "yoy": yoy.get(m),
                           "target": by_metric.get(m, {}).get("target") or None,
                           "stretch": by_metric.get(m, {}).get("stretch") or None,
-                          "status": target_status(m, cur.get(m), by_metric[m], p["cur"][1]) if m in by_metric else "No target"}
+                          "status": target_status(m, judged.get(m), by_metric[m], p["cur"][1]) if m in by_metric else "No target"}
                          for m in metrics]
     data["targets"] = targets
 
@@ -215,7 +218,7 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
 
     # Data notes
     notes = data["notes"]
-    notes += [f"{n} ({p['label']})" for n in cur["notes"]] + [n for n in prev["notes"] + yoy["notes"] if n not in notes]
+    notes += [f"{n} ({p[key]})" for values, key in ((cur, "label"), (prev, "prev_label"), (yoy, "yoy_label")) for n in values["notes"]]
     if cur.get("all_key_events") == 0 and site["ga4_property"]:
         notes.append("GA4 recorded no key events at all in this period: conversions can't be measured until key events are set up")
     notes += [
@@ -242,15 +245,34 @@ def table(header: list[str], rows: list[list]) -> str:
     return "\n".join(out)
 
 
+def comparable(data: dict, metric: str, other: str) -> bool:
+    """False when GA4 started recording partway through either period: the two numbers cover different spans."""
+    v = data["values"]
+    return not (metric in GA4_METRICS and (v["cur"].get("ga4_partial") or v[other].get("ga4_partial")))
+
+
 def scorecard_md(data: dict) -> str:
     p = data["period"]
     rows = []
     for k in data["scorecard"]:
-        target = float(k["target"]) if k["target"] else None
-        rows.append([k["label"], fmt(k["metric"], k["cur"]), fmt(k["metric"], k["prev"]), change(k["metric"], k["cur"], k["prev"]),
-                     fmt(k["metric"], k["yoy"]), change(k["metric"], k["cur"], k["yoy"]),
-                     fmt(k["metric"], target) if target is not None else "–", k["status"]])
-    return table(["Metric", p["label"], p["prev_label"], "Change", p["yoy_label"], "Year on year", "Target", "Status"], rows)
+        m, target = k["metric"], float(k["target"]) if k["target"] else None
+
+        def cell(which: str) -> str:
+            text = fmt(m, k[which])
+            partial = m in GA4_METRICS and data["values"][which].get("ga4_partial") and k[which] is not None
+            return f"{text} (partial)" if partial else text
+
+        def delta(other: str) -> str:
+            if k["cur"] is None or k[other] is None:
+                return "n/a"
+            if p.get("unfinished") and m not in RATES and m != "avg_position":
+                return "period not finished"          # a part of a month against a whole one says nothing
+            return change(m, k["cur"], k[other]) if comparable(data, m, other) else "not comparable"
+        row = [k["label"], cell("cur"), cell("prev"), delta("prev"), cell("yoy"), delta("yoy")]
+        rows.append(row if p["kind"] == "quarterly" else row + [fmt(m, target) if target is not None else "–", k["status"]])
+    header = ["Metric", p["label"], p["prev_label"], "Change", p["yoy_label"], "Year on year"]
+    # a quarter's totals aren't comparable with monthly targets: those are judged in "Goals vs results"
+    return table(header if p["kind"] == "quarterly" else header + ["Target", "Status"], rows)
 
 
 def rankings_md(data: dict) -> str:
@@ -307,7 +329,8 @@ def ai_md(data: dict) -> str:
     if v["cur"].get("ai_referral_sessions") is not None:
         src = ", ".join(f"{k} {n}" for k, n in list(v["cur"].get("ai_sources", {}).items())[:5]) or "none"
         before = v["prev"].get("ai_referral_sessions")
-        vs = f" ({change('ai_referral_sessions', v['cur']['ai_referral_sessions'], before)} vs {p['prev_label']})" if before is not None else ""
+        vs = (f" ({change('ai_referral_sessions', v['cur']['ai_referral_sessions'], before)} vs {p['prev_label']})"
+              if before is not None and comparable(data, "ai_referral_sessions", "prev") else "")
         lines.append(f"Visits from AI assistants: {fmt('ai_referral_sessions', v['cur']['ai_referral_sessions'])} in {p['label']}{vs}. "
                      f"By source: {src}.")
         if data.get("ai_landing_pages"):
@@ -430,7 +453,8 @@ def qbr_targets_md(data: dict) -> str:
         target = float(t["target"]) if t.get("target") else None
         rows.append([k["label"], fmt(k["metric"], base)] + [fmt(k["metric"], monthly[m].get(k["metric"])) for m in months]
                     + [fmt(k["metric"], target) if target is not None else "–", k["status"]])
-    return table(["Metric", "Baseline"] + [short_month(m) for m in months] + ["Target", "Status"], rows)
+    return (table(["Metric", "Baseline"] + [short_month(m) for m in months] + ["Target", "Status"], rows)
+            + f"\n\nTargets are monthly figures: the status compares {short_month(months[-1])}, the quarter's last month, with the target.")
 
 
 def skeleton(data: dict) -> str:
