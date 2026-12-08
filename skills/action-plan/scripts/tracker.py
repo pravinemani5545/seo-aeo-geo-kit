@@ -165,6 +165,8 @@ def cmd_import(args) -> None:
     if not m:
         sys.exit("Can't tell the audit date: pass --audit YYYY-MM-DD")
     audit = m.group(1)
+    if not args.folder and plan.parent.parent.name != "audits":
+        sys.exit("Pass --folder: the plan isn't under <folder>/audits/<date>-audit/, so the client folder can't be worked out")
     folder = Path(args.folder).expanduser() if args.folder else plan.parents[2]
     path = folder / "tracker.csv"
     rows = read_csv(path, TRACKER_FIELDS)

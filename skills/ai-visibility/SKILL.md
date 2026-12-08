@@ -1,65 +1,113 @@
 ---
 name: ai-visibility
-description: Measure whether AI assistants (ChatGPT, Google AI Mode, Perplexity, Gemini) name or cite a brand, and turn the result into a ranked work list. Use when the user asks for an AI visibility audit, AEO or GEO baseline, "do we show up in ChatGPT", "who does AI recommend instead of us", share of AI answers, a monthly AI check, or a before and after for AI search work. Runs a fixed question panel with stored answers; pair with ai-seo for what to change and seo-google for Search Console.
+description: Measure whether AI assistants (ChatGPT, Google AI Mode, Perplexity, Gemini, optionally Claude) and Google's AI Overviews name or cite a brand, with 95% intervals, and turn the result into a ranked work list. Use when the user asks for an AI visibility audit, AEO or GEO baseline, "do we show up in ChatGPT", "who does AI recommend instead of us", share of AI answers, share of voice, a monthly AI check, whether a change in AI visibility is real, or a before and after for AI search work. Runs a fixed question panel with stored answers; pair with ai-seo for what to change and seo-google for Search Console.
 ---
 
 # AI visibility
 
-Asks a fixed set of buyer questions to four AI engines, stores every answer with its sources, and counts two things apart: **named** (the answer recommends or mentions the brand in its prose) and **cited** (a brand page is a source). Being cited without being named is common and is worth much less.
+Asks a fixed set of buyer questions to AI engines, stores every answer with its sources, and counts three things apart:
+- **Named:** the answer mentions the brand in its own words.
+- **Cited:** a brand page is one of the answer's sources. Being cited without being named is common and worth much less.
+- **Recommended:** after you read the answer, it really does put the brand forward for that question. This comes from the review step, not from string matching.
+
+Every rate comes with a 95% interval, and every change between two runs with a verdict. One run of 20 questions is a rough reading, and the summary says how rough.
 
 ## Files
 
-One folder per brand, kept in the client's folder (under a `client_roots` entry in `~/.config/seo-aeo-geo-kit/agency.json`) or an own site's `.agents/`.
+One folder per brand: the client's folder, or `.agents/` in an own site's repo.
 
 | File | What it holds |
 |---|---|
 | `prompts.csv` | `question,intent,priority,group`. Intents: best-of, compare, cost, how-to, rules, branded. `group` is a brand or site section |
-| `brand.json` | Country, our names, our domains, competitors with their domains |
+| `brand.json` | Country, language, our names, our domains, competitors with their domains. Optional `gemini_model`, `perplexity_model`, `claude_model` |
 | `audits/<date>/panel-raw.jsonl` | Every answer, verbatim, with sources. Never edit |
 | `audits/<date>/panel.csv` | One row per answer |
 | `audits/<date>/panel-summary.md` | The scored report |
+| `audits/<date>/panel-summary.json` | The same numbers for reports and monitoring (`--json`) |
+| `audits/<date>/panel-review.csv` | Your verdict on each answer that names the brand (`--review`) |
+
+`prompts.csv` and `brand.json` come from seo-client-setup (part 3 and `ai_panel_prep.py`), which works for any country and language DataForSEO supports.
 
 ## Run
 
 ```bash
 cd <folder>
 P=~/.claude/skills/ai-visibility/scripts
-uv run --no-project --python 3.12 python $P/panel.py . --dry-run        # counts calls, spends nothing
-uv run --no-project --python 3.12 python $P/panel.py .                  # resumes if interrupted
-uv run --no-project --python 3.12 python $P/report.py . <date> --compare <earlier date>
+uv run --no-project --python 3.12 python $P/panel.py . --dry-run        # counts calls, estimates cost, spends nothing
+uv run --no-project --python 3.12 python $P/panel.py .                  # resumes if interrupted; failed answers are retried on the next run
+uv run --no-project --python 3.12 python $P/report.py . <date> --json --review --compare <earlier date>
 ```
 
-- Options: `--engines chatgpt,aimode,perplexity,gemini`, `--runs N`, `--group NAME`, `--limit N`.
-- Cost: about $0.008 an answer. 62 questions (310 answers, ChatGPT asked twice) cost $2.56 on 2026-12-02. Say the cost before a run over $5.
-- Time: ChatGPT goes through the DataForSEO queue, several minutes for 80 questions. Run it in the background.
-- Credentials: `DATAFORSEO_USERNAME` and `DATAFORSEO_PASSWORD` in `~/.env`. Never print them.
+- `--engines chatgpt,aimode,perplexity,gemini,aio` is the default. Add `claude` when the client's buyers use it.
+- `--runs N` asks every question N times (tighter intervals, N times the cost). `--group NAME`, `--limit N`.
+- Credentials: `DATAFORSEO_USERNAME` and `DATAFORSEO_PASSWORD` from the environment or `~/.env`. Never print them.
+- ChatGPT goes through DataForSEO's queue: several minutes for 80 questions. Run it in the background.
+
+## Engines and cost
+
+| Engine | What it is | Cost per answer (measured, December 2026) |
+|---|---|---|
+| `chatgpt` | ChatGPT with search, through DataForSEO's ChatGPT reader. Also records the searches ChatGPT ran (fan-out) | $0.0024 |
+| `aimode` | Google AI Mode | $0.004 |
+| `perplexity` | Perplexity (`sonar`), an API answer with web search | $0.006 |
+| `gemini` | Gemini (`gemini-3.8-flash`) with web search | $0.031 |
+| `aio` | Google's results page for the question: the AI Overview if one shows, our organic rank, the featured snippet, People Also Ask, forum threads | $0.004 |
+| `claude` | Claude (`claude-haiku-5-5`) with web search. Opt-in | $0.0125 |
+
+- 20 questions on the five default engines cost about $0.95; with Claude about $1.20. Gemini is about two thirds of that: a cheaper `gemini_model` in brand.json cuts it.
+- `--dry-run` prints the estimate from the folder's own last run. Say the cost before a run over $5.
+- The run's spend is added to claude-seo's shared DataForSEO log when that tool is installed.
+- `aio` rows are the AEO measurement and are reported in their own section. They never count in the assistant rates, so baselines taken before `aio` existed stay comparable.
 
 ## Method
 
 1. **Baseline before changing anything.** Keep the same questions for the life of the engagement; add new ones at the end, never reword old ones.
 2. **Write questions buyers ask**, about 20 a section: half best-of ("best X agency for Y"), the rest compare, cost, how-to and rules. Add 4 to 6 branded ones; they are reported apart because every engine can answer them.
-3. **Run the panel, then read the answers.** Open `panel-raw.jsonl` for every NAMED hit and for five misses a section. Check each hit is a real recommendation, not a source label or image caption.
-4. **Sort the gap into four levers.** Access (can bots fetch it), Extract (does the page answer in a plain sentence), Corroborate (do other sites say it), Remember (branded search, video, community). Most agencies fail on Corroborate.
-5. **Build the target list from `Sources engines use`.** Independent pages cited for best-of questions are the outreach list. Leave out competitors' own lists.
-6. **Re-run monthly** with `--compare`. One run is noisy: call a change real only when it holds over two runs.
-7. **Report in plain words**: named x of y, cited x of y, who is named instead, what to do, what was not measured.
+3. **Run the panel, then review it.** `report.py --review` writes `panel-review.csv` with an excerpt of every answer that names the brand. Give each a verdict:
+   - `recommended`: the answer puts the brand forward as an option for the question
+   - `mentioned`: named in passing, as an example or a source label
+   - `negative`: named with a warning or a complaint
+   - `not-us`: another organisation with the same name
+
+   Put `wrong` in the `facts` column, with a note, when the answer states something false about the brand (price, location, what it offers). Rerun `report.py`: the summary then reports "recommended" and lists the wrong facts. Read five misses a section as well.
+4. **Sort the gap into four levers.** Access (can bots fetch it), Extract (does the page answer in a plain sentence), Corroborate (do other sites say it), Remember (branded search, video, community). Most brands fail on Corroborate.
+5. **Build the target list.** From `Sources engines use`, the independent pages cited for best-of questions are the outreach list; leave out competitors' own lists. `Threads and videos the engines cite` is the community list. `What ChatGPT searched for` shows the searches a page has to match. `People Also Ask` on Google's results gives the next questions to answer.
+6. **Re-run monthly** with `--compare`. Report a change only when its verdict is "likely real", and confirm it on the next run before calling it a trend.
+7. **Report in plain words**: named x of y with the interval, cited x of y, who is named instead, what to do, what was not measured.
+
+## Reading the numbers
+
+- **Intervals.** "Named in 21 of 72 (29%; 95% interval 17% to 43%)" means the true rate for these questions is probably between 17% and 43%. Answers to one question are related, so the interval resamples whole questions, not single answers. Wide intervals are honest: they shrink with more questions or repeat runs.
+- **Change verdicts** (`--compare`), on the question and engine pairs asked both times:
+  - `likely real`: the 95% interval of the change excludes zero
+  - `within noise`: it doesn't; report "no clear change"
+  - `no change`: identical counts
+  - `too few questions to tell`: under 5 questions in common
+- **How precise is this.** The summary ends with the run's precision, the size of move that is just noise between two separate runs, and how many questions (asked once or three times) would pin the rate to ±10 or ±5 points, with the cost. Use it when a client wants firmer numbers.
+- **Share of voice:** answers naming us, divided by those plus the answers naming each tracked competitor. It moves when a competitor is added to `brand.json`, so say when that happens.
+- **Position:** when the brand is named, where it first appears among the tracked brands in the answer.
+- **Per-engine rates are not comparable with each other.** Engines search, read and cite in different ways; compare an engine with itself over time.
+
+The research behind these choices, with sources, is in `references/evidence.md`.
 
 ## Rules
 
 - Never rank the client first on its own "best of" list. Lily Ray's June 2026 sample found brands left out of 224 of 323 (69%) answers that cited their own self-promotional list: https://lilyraynyc.substack.com/p/why-calling-yourself-the-best-could
 - Never invent reviews, ratings, case numbers or quotes. Missing proof goes on the owner's list.
 - No fake accounts or undisclosed posts on Reddit, Quora or review sites.
-- Correlation studies (Ahrefs on mentions and YouTube, vendor citation studies) are direction, not proof. Say so.
+- Correlation studies (vendor citation studies above all) are direction, not proof. Say so.
 - Outreach stays as drafts until the user says send.
-- Google says llms.txt and special markup are not needed for AI features: https://developers.google.com/search/docs/fundamentals/ai-optimization-guide . Do not sell them as fixes.
+- Google says special files and markup are not needed for its AI features: "You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide). Do not sell llms.txt as a fix.
+- Growth in visits from AI assistants is not proof that the work caused it: assistant usage is growing everywhere. The panel's rates don't depend on that growth, so they are the measure of the work.
 
 ## Limits to state in every report
 
-- **Google rank checks through DataForSEO are unreliable as of 2026-12**: live results come back as `google.com/goto` links, so the ranking domain is hidden. Use Search Console for positions. AI Mode citations are undercounted for the same reason.
-- Answers are asked logged out, from one country, with no memory. A real user's answer differs.
-- Gemini and Perplexity are API answers with web search, not their apps.
-- Scores come from the stored prose: images, citations and URLs are stripped first, names are matched case-sensitively as whole words.
-- Percentages under about 30 answers are anecdotes.
+- Answers are asked without an account, history or memory, from one country. A real user's answer differs. The ChatGPT answers do use web search (most carry sources and the searches it ran).
+- Gemini, Perplexity and Claude are API answers with web search, not their apps.
+- Google wraps most result links, so a site cited in an AI Overview is often known only by its name. A citation of ours is counted when the name matches one in `brand.json`; some are missed.
+- Names are matched in the answer's own words, case-sensitively and as whole words (anywhere, for Chinese, Japanese and Korean names). Images, citation labels and URLs are stripped first. The review step is what separates a mention from a recommendation.
+- Rates from fewer than about 30 answers are anecdotes: read the interval, not the percentage.
+- The panel covers the questions you chose. It says nothing about questions you didn't ask.
 
 ## Reading a result
 
@@ -68,5 +116,8 @@ uv run --no-project --python 3.12 python $P/report.py . <date> --compare <earlie
 | Not named, not cited | Nothing to cite, or nobody else mentions the brand | Service and industry pages for the exact question, then third-party mentions |
 | Cited, not named | Our page informs the answer but nobody vouches for us | Reviews, independent lists, case studies. More articles will not fix it |
 | Named on branded only | Entity is known but not trusted for the category | Third-party pages that pair the name with the category |
+| Named but `mentioned`, not `recommended` | The brand appears as a source or an aside | The same proof work as "cited, not named" |
+| Wrong facts about us | An old page, a listing or a third party says it | Fix the source the answer cites, then our own page, then re-run |
 | Mixed up with another company | Same name elsewhere, thin entity facts | One company entity in schema, About facts, matching profiles |
 | Cited at the old domain | Migration not yet recrawled | Check redirects, wait, re-run in four weeks |
+| AI Overview shows but leaves us out, and we rank in the top 10 | The page doesn't answer the question in a liftable passage | Answer in the first lines, with numbers and dates |

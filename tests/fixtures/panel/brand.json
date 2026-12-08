@@ -1,0 +1,20 @@
+{
+ "location_code": 2840,
+ "language_code": "en",
+ "country": "US",
+ "any_names": [
+  "Acme",
+  "Acme Dental"
+ ],
+ "own_domains": [
+  "acme.example"
+ ],
+ "competitors": {
+  "Rival Dental": [
+   "rival.example"
+  ],
+  "Smile Co": [
+   "smileco.example"
+  ]
+ }
+}

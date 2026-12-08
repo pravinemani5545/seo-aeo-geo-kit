@@ -32,7 +32,7 @@ API = 'https://api.dataforseo.com/v3/'
 ENGINES = ('chatgpt', 'aimode', 'perplexity', 'gemini', 'aio', 'claude')
 DEFAULT_ENGINES = 'chatgpt,aimode,perplexity,gemini,aio'
 # USD per answer, measured on real runs in December 2026. A folder's own last run replaces these.
-COST = {'chatgpt': 0.0024, 'aimode': 0.004, 'perplexity': 0.006, 'gemini': 0.031, 'aio': 0.004, 'claude': 0.05}
+COST = {'chatgpt': 0.0024, 'aimode': 0.004, 'perplexity': 0.006, 'gemini': 0.031, 'aio': 0.004, 'claude': 0.0125}
 LLM = {'perplexity': ('perplexity', 'sonar'), 'gemini': ('gemini', 'gemini-3.8-flash'), 'claude': ('claude', 'claude-haiku-5-5')}
 SPEND_LOG = os.path.expanduser('~/.claude/skills/seo/scripts/dataforseo_costs.py')
 DOMAIN = re.compile(r'(?<![\w@-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?![\w-])', re.I)
@@ -65,10 +65,11 @@ def http(path, body=None, timeout=240):
     return json.load(urllib.request.urlopen(req, timeout=timeout))
 
 
-def call(path, body):
-    """One live task, retried twice: DataForSEO returns the odd transient error at no charge."""
+def call(path, body, attempts=3):
+    """One live task, retried: DataForSEO returns the odd transient error (40101 on Google results
+    most of all) at no charge."""
     err = 'no response'
-    for attempt in range(3):
+    for attempt in range(attempts):
         try:
             t = (http(path, body).get('tasks') or [{}])[0]
             if t.get('status_code') == 20000 and t.get('result'):
@@ -76,8 +77,19 @@ def call(path, body):
             err = f"{t.get('status_code')} {t.get('status_message')}"
         except Exception as e:
             err = repr(e)[:160]
-        time.sleep(3 * (attempt + 1))
+        if attempt < attempts - 1:
+            time.sleep(4 * 2 ** attempt)
     return {'error': err, 'cost': 0}
+
+
+def latest(rows):
+    """One row per question, engine and run: a later answer replaces an earlier failed try."""
+    out = {}
+    for r in rows:
+        key = (r['question'], r['engine'], r.get('run', 0))
+        if key not in out or not r.get('error') or out[key].get('error'):
+            out[key] = r
+    return list(out.values())
 
 
 # ---------------------------------------------------------------- text and sources
@@ -90,6 +102,7 @@ def prose(text, protect=()):
     t = re.sub(r'\[\[?\d+\]?\]\([^)]*\)', ' ', t)                # [1](url)
     t = re.sub(r'\]\([^)]*\)', ']', t)                             # keep link text, drop target
     t = re.sub(r'https?://\S+', ' ', t)
+    t = re.sub(r'\[Highlight (?:start|end)\]', ' ', t)             # Google's emphasis markers in AI Overviews
     keep = {p.lower() for p in protect}
     return DOMAIN.sub(lambda m: m.group(0) if m.group(0).lower() in keep else ' ', t)
 
@@ -183,7 +196,7 @@ def ask_aio(q, cfg):
     """Google's results page: the AI Overview, plus the search features around it."""
     t = call('serp/google/organic/live/advanced',
              [{'keyword': q, 'location_code': cfg.get('location_code', 2840), 'language_code': cfg.get('language_code', 'en'),
-               'depth': 10, 'device': 'desktop', 'load_async_ai_overview': True}])
+               'depth': 10, 'device': 'desktop', 'load_async_ai_overview': True}], attempts=5)
     serp = {'aio': False, 'own_rank': None, 'top': [], 'featured_snippet': None, 'paa': [], 'forums': [], 'local_pack': []}
     text, src, names = [], [], []
     own = cfg.get('own_domains') or []
@@ -374,7 +387,7 @@ def main():
             raw.flush()
             if i % 40 == 0:
                 print(f'  {i}/{len(jobs)}', flush=True)
-    res = [json.loads(line) for line in open(raw_path, encoding='utf-8')]
+    res = latest(json.loads(line) for line in open(raw_path, encoding='utf-8'))
     with open(os.path.join(out, 'panel.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(['group', 'intent', 'priority', 'question', 'engine', 'run', 'mentioned', 'cited', 'competitors', 'sources', 'error'])

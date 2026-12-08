@@ -1,0 +1,8 @@
+question,intent,priority,group
+best dentist in springfield,best-of,1,core
+best cosmetic dentist near me,best-of,1,core
+how much do dental implants cost,cost,1,core
+how to choose a dentist,how-to,1,core
+acme dental vs rival dental,compare,1,core
+emergency dentist open now,best-of,1,core
+is acme dental good,branded,1,core

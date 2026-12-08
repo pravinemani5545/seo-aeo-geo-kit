@@ -47,7 +47,8 @@ Our access email for this client's tools (Search Console, GA4, Tag Manager, Clou
 ## Working files
 - `prompts.csv`: buyer questions tracked monthly in ChatGPT, Perplexity, Gemini and AI Overviews
 - `competitors.txt`: competitors used in every comparison
-- `brand.json`: the AI panel's names, domains and competitors
+- `brand.json`: the AI panel's names, domains, competitors and market (country, language)
+- `keywords.csv`: the tracked searches, with the page meant to rank and a priority
 - `audits/YYYY-MM-DD-audit/`: each full analysis (ACTION-PLAN.md is its snapshot); `audits/YYYY-MM-DD/`: AI panel runs
 - `tracker.csv`: the live status of every action (action-plan skill); `worklog.csv`: what was done, when, with proof
 - `targets.csv`: agreed targets with baselines (search-reporting skill)

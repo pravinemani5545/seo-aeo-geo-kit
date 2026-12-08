@@ -1,0 +1,290 @@
+{
+ "day": "2026-02-10",
+ "total_rows": 20,
+ "failed": 1,
+ "answers": 13,
+ "named": 10,
+ "cited": 5,
+ "named_interval": [
+  0.4167,
+  1.0
+ ],
+ "cited_interval": [
+  0.0833,
+  0.6923
+ ],
+ "by_engine": {
+  "chatgpt": {
+   "answers": 6,
+   "named": 5,
+   "cited": 3,
+   "named_interval": [
+    0.5,
+    1.0
+   ],
+   "cited_interval": [
+    0.1667,
+    0.8333
+   ]
+  },
+  "gemini": {
+   "answers": 1,
+   "named": 1,
+   "cited": 0,
+   "named_interval": [
+    0.2065,
+    1.0
+   ],
+   "cited_interval": [
+    0.0,
+    0.7935
+   ]
+  },
+  "perplexity": {
+   "answers": 6,
+   "named": 4,
+   "cited": 2,
+   "named_interval": [
+    0.3333,
+    1.0
+   ],
+   "cited_interval": [
+    0.0,
+    0.6667
+   ]
+  }
+ },
+ "by_group": {
+  "core": {
+   "answers": 13,
+   "named": 10,
+   "cited": 5,
+   "named_interval": [
+    0.4167,
+    1.0
+   ],
+   "cited_interval": [
+    0.0833,
+    0.6923
+   ]
+  }
+ },
+ "by_intent": {
+  "best-of": {
+   "answers": 7,
+   "named": 6,
+   "cited": 5,
+   "named_interval": [
+    0.5,
+    1.0
+   ],
+   "cited_interval": [
+    0.5,
+    1.0
+   ]
+  },
+  "compare": {
+   "answers": 2,
+   "named": 0,
+   "cited": 0,
+   "named_interval": [
+    0.0,
+    0.7935
+   ],
+   "cited_interval": [
+    0.0,
+    0.7935
+   ]
+  },
+  "cost": {
+   "answers": 2,
+   "named": 2,
+   "cited": 0,
+   "named_interval": [
+    0.2065,
+    1.0
+   ],
+   "cited_interval": [
+    0.0,
+    0.7935
+   ]
+  },
+  "how-to": {
+   "answers": 2,
+   "named": 2,
+   "cited": 0,
+   "named_interval": [
+    0.2065,
+    1.0
+   ],
+   "cited_interval": [
+    0.0,
+    0.7935
+   ]
+  }
+ },
+ "share_of_voice": {
+  "definition": "non-branded answers naming us / (those + answers naming each tracked competitor)",
+  "ours": 10,
+  "competitors": {
+   "Rival Dental": 10,
+   "Smile Co": 7
+  },
+  "value": 0.3704,
+  "low": 0.3,
+  "high": 0.4286
+ },
+ "position": {
+  "answers": 10,
+  "first": 5,
+  "median": 2.0
+ },
+ "top_sources": {
+  "healthlist.example": 8,
+  "reddit.com": 7,
+  "acme.example": 5,
+  "rival.example": 5
+ },
+ "sources": {
+  "answers_with_sources": 13,
+  "by_type": {
+   "Our site": 5,
+   "Competitors": 5,
+   "Reddit": 7,
+   "Other sites": 8
+  },
+  "threads": [
+   {
+    "url": "reddit.com/r/dentistry/comments/abc123/best_dentist",
+    "answers": 7,
+    "engines": [
+     "chatgpt",
+     "google results",
+     "perplexity"
+    ],
+    "question": "how much do dental implants cost"
+   }
+  ]
+ },
+ "fanout": [
+  "best dentist in springfield reviews 2026",
+  "best cosmetic dentist near me reviews 2026",
+  "how much do dental implants cost reviews 2026",
+  "how to choose a dentist reviews 2026",
+  "acme dental vs rival dental reviews 2026",
+  "emergency dentist open now reviews 2026"
+ ],
+ "google": {
+  "questions": 4,
+  "rows": 4,
+  "shown": {
+   "k": 3,
+   "n": 4,
+   "low": 0.25,
+   "high": 1.0
+  },
+  "named": {
+   "k": 2,
+   "n": 3,
+   "low": 0.0,
+   "high": 1.0
+  },
+  "cited": {
+   "k": 2,
+   "n": 3,
+   "low": 0.0,
+   "high": 1.0
+  },
+  "own_top3": 1,
+  "own_top10": 2,
+  "featured_snippets": 2,
+  "own_featured_snippets": 1,
+  "cited_instead": {
+   "healthlist.example": 1,
+   "Health List": 1,
+   "rival.example": 1,
+   "Rival Dental": 1
+  },
+  "people_also_ask": [
+   "How much is a checkup?",
+   "Is a dentist worth it?"
+  ],
+  "not_shown_for": [
+   "how much do dental implants cost"
+  ]
+ },
+ "review": null,
+ "consistency": null,
+ "precision": {
+  "half_width": 0.2916,
+  "noise_between_runs": 0.4112,
+  "questions": 6,
+  "engines": [
+   "chatgpt",
+   "gemini",
+   "perplexity"
+  ],
+  "cost_per_question": 0.015,
+  "plans": [
+   {
+    "within": 0.1,
+    "questions_1_run": 61,
+    "questions_3_runs": 55,
+    "cost_1_run": 0.91,
+    "cost_3_runs": 2.47
+   },
+   {
+    "within": 0.05,
+    "questions_1_run": 244,
+    "questions_3_runs": 220,
+    "cost_1_run": 3.66,
+    "cost_3_runs": 9.9
+   }
+  ]
+ },
+ "cost": 0.095,
+ "compare": {
+  "day": "2026-01-10",
+  "named": {
+   "pairs": 12,
+   "now": {
+    "k": 9,
+    "n": 12
+   },
+   "then": {
+    "k": 3,
+    "n": 12
+   },
+   "diff": 0.5,
+   "low": 0.1667,
+   "high": 0.8333,
+   "verdict": "likely real"
+  },
+  "pairs": 12,
+  "cited": {
+   "pairs": 12,
+   "now": {
+    "k": 5,
+    "n": 12
+   },
+   "then": {
+    "k": 1,
+    "n": 12
+   },
+   "diff": 0.3333,
+   "low": 0.0833,
+   "high": 0.6667,
+   "verdict": "likely real"
+  },
+  "then": {
+   "answers": 12,
+   "named": 3,
+   "cited": 1
+  },
+  "now": {
+   "answers": 12,
+   "named": 9,
+   "cited": 5
+  }
+ }
+}

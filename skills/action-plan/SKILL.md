@@ -54,6 +54,9 @@ An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id
 | Tracking (doubled or missing conversions, key events) | `conversion-tracking` | Tag Manager and GA4 changes are the owner's to make unless they gave edit access and approved |
 | Local listings, Business Profile | `seo-local`, `seo-maps` | Profile changes are the owner's |
 | Titles and snippets | `seo-page`, `seo-google` | Look at the live results page first: an AI Overview may be taking the click |
+| A tracked keyword slipping (from monitoring or the report's Rankings table) | `seo-page`, `seo-sxo` | Check what Google ranks for it now before rewriting: the intent may have shifted |
+| Wrong facts about the brand in AI answers (from the panel review) | `ai-seo`, then the page or listing at fault | Fix the source the answer cites first (an old page, a directory listing), then say it plainly on our own page, then re-run the panel |
+| Agent readiness: Markdown delivery, WebMCP, llms.txt | `seo-agentic` | Optional extras. Google says they aren't needed for its AI features: never present them as a ranking fix |
 
 3. **Approve.** Code shows the diff; content shows the draft; outreach stays a draft. Account changes (users, API settings, Cloudflare, Business Profile, Ads) go to their owner: set the row `waiting-client` with a note saying exactly what to click.
 4. **Do it**, then `set <id> done --proof <commit or URL>` and `log` anything worth reporting with its URLs.

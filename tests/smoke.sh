@@ -7,11 +7,17 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home"
 mkdir -p "$HOME"
+# No real keys may leak in from the shell that runs the test.
+unset DATAFORSEO_USERNAME DATAFORSEO_PASSWORD BING_WEBMASTER_API_KEY MOZ_API_KEY PIXABAY_API_KEY GEMINI_API_KEY SEO_KIT_AGENCY CLAUDE_SEO_PROFILE_DIR
 PY="uv run --quiet --with requests --with google-auth python -I"
+PLAIN="uv run --quiet --no-project --python 3.12 python"
 SK="$HOME/.claude/skills"
 
 echo "== compile every script"
-uv run --quiet --python 3.12 python -m py_compile $(find "$KIT/skills" -name '*.py')
+uv run --quiet --python 3.12 python -m py_compile $(find "$KIT/skills" "$KIT/tests" -name '*.py')
+
+echo "== unit tests"
+uv run --quiet --with requests python "$KIT/tests/test_kit.py"
 
 echo "== installer: syntax, then the kit skills into an empty home"
 bash -n "$KIT/install.sh"
@@ -20,16 +26,35 @@ for s in seo-client-setup client-onboarding ai-visibility action-plan search-mon
   test -f "$SK/$s/SKILL.md" || { echo "missing skill $s"; exit 1; }
 done
 test -f "$HOME/.config/seo-aeo-geo-kit/agency.json"
+test ! -e "$SK/seo-client-setup/references/setup-facts.md"   # an operator's own facts file is never shipped
+
+echo "== every script answers --help"
+for script in seo-client-setup/scripts/{setup_check,connect_site,serp_landscape,verify_domains,ai_panel_prep}.py \
+              action-plan/scripts/tracker.py search-monitoring/scripts/{monitor,crawler_hits}.py \
+              search-reporting/scripts/{targets,report_data}.py client-onboarding/scripts/new_client.py; do
+  $PY "$SK/$script" --help > /dev/null || { echo "--help failed: $script"; exit 1; }
+done
+uv run --quiet --with markdown python -I "$SK/search-reporting/scripts/render.py" --help > /dev/null
+$PLAIN "$SK/ai-visibility/scripts/panel.py" --help > /dev/null
+$PLAIN "$SK/ai-visibility/scripts/report.py" --help > /dev/null
 
 echo "== setup check with nothing configured reports next steps"
 $PY "$SK/seo-client-setup/scripts/setup_check.py" > "$TMP/check.txt"
 grep -q "NEXT STEPS" "$TMP/check.txt"
 grep -q "still has the example values" "$TMP/check.txt"
+grep -q "Skills: NO" "$TMP/check.txt"                         # the third-party packs aren't installed here
+
+echo "== keys are read from the environment, and never printed"
+DATAFORSEO_USERNAME=someone@example.com DATAFORSEO_PASSWORD=not-a-real-password-123 \
+  $PY "$SK/seo-client-setup/scripts/setup_check.py" > "$TMP/check-env.txt"
+grep -q "DATAFORSEO_PASSWORD" "$TMP/check-env.txt"            # the name is reported as found
+if grep -q "not-a-real-password-123" "$TMP/check-env.txt"; then echo "a key value was printed"; exit 1; fi   # the value never is
 
 echo "== new client from the template"
 uv run --quiet python -I "$SK/client-onboarding/scripts/new_client.py" acme > /dev/null
 C="$HOME/clients/acme"
 grep -q "you@your-agency.com" "$C/access.md"
+test -f "$C/keywords.csv"
 test "$(stat -c %a "$C/.env" 2>/dev/null || stat -f %Lp "$C/.env")" = "600"
 
 echo "== tracker: import, update, summarize"
@@ -46,6 +71,22 @@ grep -q '"done": 1' "$TMP/summary.json"
 grep -q '"waiting-client": 1' "$TMP/summary.json"
 grep -q "2026-01-22" "$C/tracker.csv"   # Critical row 1 defaults to 7 days after the audit
 
+echo "== AI panel: dry run, scoring with a comparison, review file"
+cp -R "$KIT/tests/fixtures/panel/." "$C/"
+(cd "$C" && $PLAIN "$SK/ai-visibility/scripts/panel.py" . --dry-run > "$TMP/dry.txt")
+grep -q "7 questions, 35 calls" "$TMP/dry.txt"
+grep -qF 'estimate $' "$TMP/dry.txt"
+$PLAIN "$SK/ai-visibility/scripts/report.py" "$C" 2026-02-10 --compare 2026-01-10 --json --review > "$TMP/panel.txt"
+grep -q "Named in 10 of 13" "$TMP/panel.txt"
+grep -q "likely real" "$TMP/panel.txt"
+test -f "$C/audits/2026-02-10/panel-summary.json"
+test "$(wc -l < "$C/audits/2026-02-10/panel-review.csv" | tr -d ' ')" = "13"   # header + 12 answers naming the brand
+
+echo "== AI crawler hits from a server log"
+uv run --quiet python -I "$SK/search-monitoring/scripts/crawler_hits.py" "$KIT/tests/fixtures/access.log" --folder "$C" > "$TMP/crawl.txt"
+grep -q "| ChatGPT-User | OpenAI | user | 3 |" "$TMP/crawl.txt"
+test -f "$C/monitoring/ai-crawlers.json"
+
 echo "== report renders to HTML with charts"
 R="$TMP/report"
 cp -R "$KIT/tests/fixtures/report" "$R"
@@ -54,10 +95,15 @@ grep -q "<svg" "$R/report.html"
 grep -q "On track" "$R/report.html"
 test -f "$R/email.md"
 
-echo "== monitoring: due list and schedule preview"
+echo "== monitoring: due list, enabling, schedule preview"
 M="$PY $SK/search-monitoring/scripts/monitor.py"
 $M due > "$TMP/due.txt"
 grep -q "acme" "$TMP/due.txt"
+$M enable "$C" --panel-max 2 --engines chatgpt,aio > "$TMP/enable.json"
+grep -q '"panel_engines": "chatgpt,aio"' "$TMP/enable.json"
+$M list > "$TMP/list.txt"
+grep -qF 'cap $2.00' "$TMP/list.txt"
+if $M enable "$TMP" > /dev/null 2>&1; then echo "enabled a folder with no site"; exit 1; fi
 $M schedule install --dry-run > "$TMP/schedule.txt"
 grep -qE "com.seo-aeo-geo-kit.monitor|crontab_line" "$TMP/schedule.txt"
 

@@ -17,8 +17,10 @@ Phase 0 setup gate -> 1 history -> 2 audit passes (parallel) + 3 AI panel (backg
 <folder>/
   product-marketing.md (own sites) or the client's context files
   prompts.csv  competitors.txt  brand.json        baseline inputs (kept for the life of the engagement)
+  keywords.csv                                    the tracked searches (keyword,page,priority,notes)
   audits/<date>-setup/                            connect.md, serp.json (setup and baseline)
-  audits/<date>/                                  ai-visibility panel: panel-raw.jsonl, panel.csv, panel-summary.md
+  audits/<date>/                                  ai-visibility panel: panel-raw.jsonl, panel.csv, panel-summary.md and .json,
+                                                  panel-review.csv
   audits/<date>-audit/
     00-setup-gate.md  known.md
     findings/<pass>.md   raw/
@@ -39,15 +41,15 @@ Nothing is audited until this passes. Write the result to `audits/<date>-audit/0
 | 4 | Search Console | `$S/connect_site.py <domain> --folder <folder> --write`: read access proven with 28-day totals | Yes, unless the user asks for a public-data-only audit |
 | 5 | GA4 and Bing | Same connect run | No. Missing ones go in "Not checked" and on the access list |
 | 6 | Stray users | Connect lists Bing users who aren't ours or the client's | No. Goes on the owner's list |
-| 7 | Buyer questions and competitors | `prompts.csv` (20+ questions) and `competitors.txt` exist. If not, build them with SKILL.md part 3 (about $0.02) | Yes, but fixable here |
-| 8 | AI panel files | `$S/ai_panel_prep.py <folder> --names "<Brand>,<Other name>" --domains <domain> --country <CC>`. Fix any guessed competitor names in competitors.txt (`domain  # Name`, written the way answers write it), then rerun with `--write` | Yes, but fixable here |
+| 7 | Buyer questions, tracked keywords and competitors | `prompts.csv` (20+ questions), `keywords.csv` (10 to 30 target searches) and `competitors.txt` exist. If not, build them with SKILL.md part 3 (about $0.02) | Yes, but fixable here |
+| 8 | AI panel files | `$S/ai_panel_prep.py <folder> --names "<Brand>,<Other name>" --domains <domain> --country <CC> --language <code>` (any country and language DataForSEO supports; it names any engine that doesn't cover the market). Fix any guessed competitor names in competitors.txt (`domain  # Name`, written the way answers write it), then rerun with `--write` | Yes, but fixable here |
 | 9 | Earlier work | The latest `audits/*-audit/` and its ACTION-PLAN.md, the project memory or the client's CLAUDE.md log, and, if agency.json sets `playbook_url`, the client's section of that playbook doc (for a Claude Doc, through the Claude Docs connector; load the docs skill first) | No, but always read when present |
 
 Rules for the gate:
 - **Fixable here:** context files, baseline inputs and panel files are local files, so build them and continue.
 - **Needs a person:** missing Search Console access, account settings or a site that's down. Stop after the gate. Tell the user exactly who does what (use connect's steps) and don't start the passes.
 - **Existing buyer questions:** never reword them, because the panel compares runs question by question. Only add new ones at the end.
-- **Budget:** state the estimate before any paid call. Typically setup about $0.02, audit passes $1 (hard cap), and the panel about $0.008 an answer (20 questions × 4 engines is about $0.64). Continue without asking when the total is under the user's cap (default $3); otherwise ask.
+- **Budget:** state the estimate before any paid call. Typically setup about $0.02, audit passes $1 (hard cap), and the panel about $0.95 for 20 questions on its five default engines (`panel.py --dry-run` prints the estimate from the client's own last run). Continue without asking when the total is under the user's cap (default $3); otherwise ask.
 
 ## Phase 1: history and what's already known
 
@@ -70,7 +72,7 @@ Spawn these with the Agent tool in one message.
 | `seo-schema` | Every JSON-LD type, validity, @id linking, entity consistency, misleading markup | Always |
 | `seo-geo` | AI crawler access at every layer (code, CDN or Cloudflare, host), llms.txt, citability of key pages, entity clarity, agent readiness (also covers seo-agentic) | Always |
 | `seo-google` | Search Console 90 days vs the previous 90 (queries, pages, dates, brand vs non-brand), URL inspection of sitemap URLs (max 2,000 a day), sitemaps, CrUX and PageSpeed, GA4 channels including "AI Assistant" and organic landing pages | When Search Console is connected |
-| `general-purpose`: AI visibility and authority | DataForSEO over REST with uv. Google AI Overviews for every prompts.csv question (`load_async_ai_overview`; the real domain is in `breadcrumb`), LLM mentions for the brand and 2-3 core topics, ranked keywords, domain competitors, backlinks summary compared with the last audit, Bing query and link stats. Budget-check every batch with `~/.claude/skills/seo/scripts/dataforseo_costs.py check/log`. Hard cap $1 | Always |
+| `general-purpose`: AI visibility and authority | DataForSEO over REST with uv. Google AI Overviews and Google results for every prompts.csv question come from the panel's `aio` rows (phase 3): read them, don't call the results API again. LLM mentions for the brand and 2-3 core topics, ranked keywords, domain competitors, backlinks summary compared with the last audit, Bing query and link stats. Budget-check every batch with `~/.claude/skills/seo/scripts/dataforseo_costs.py check/log`. Hard cap $1 | Always |
 | `seo-sxo` | Search experience: what Google ranks for the top money searches vs the client's target page, page-type mismatch, which page should own which search, calls to action | Always |
 | `seo-local` | Business Profiles (duplicates, eligibility), NAP consistency, reviews, citations, local schema | When there's an address, a service area or a Business Profile |
 | `seo-ecommerce` / `seo-backlinks` / `seo-maps` / `seo-drift` / `seo-cluster` | Product schema / Moz link data / geo-grid ranks (DataForSEO, extra cost) / regression against a stored baseline / topic clusters | Only when the site type or the question calls for it |
@@ -89,21 +91,22 @@ If a pass hits its turn limit, continue it with SendMessage instead of starting 
 
 ## Phase 3: AI answer panel (background, alongside phase 2)
 
-Uses the ai-visibility skill. It asks every prompts.csv question to ChatGPT, Google AI Mode, Perplexity and Gemini, then scores two things: whether the answer **names** the brand and whether it **cites** the brand's pages.
+Uses the ai-visibility skill. It asks every prompts.csv question to ChatGPT, Google AI Mode, Perplexity and Gemini, and checks Google's results page for each (the `aio` engine: AI Overview, organic rank, featured snippet, People Also Ask). It scores whether an answer **names** the brand and whether it **cites** the brand's pages, each with a 95% interval. Add `claude` to `--engines` when the client's buyers use Claude (about $0.0125 an answer).
 
 ```bash
 cd <folder>; P=~/.claude/skills/ai-visibility/scripts
-uv run --no-project --python 3.12 python $P/panel.py . --dry-run     # free: counts the calls
+uv run --no-project --python 3.12 python $P/panel.py . --dry-run     # free: counts the calls and estimates the cost
 uv run --no-project --python 3.12 python $P/panel.py .               # run in the background; it resumes if interrupted
-uv run --no-project --python 3.12 python $P/report.py . <date> [--compare <earlier date>]
+uv run --no-project --python 3.12 python $P/report.py . <date> --json --review [--compare <earlier date>]
 ```
 
 Then follow ai-visibility's method:
-- Read every named hit and five misses.
+- Fill `panel-review.csv`: read every answer that names the brand and give it a verdict (recommended, mentioned, negative, not-us) and mark wrong facts. Rerun `report.py` so the summary reports "recommended". Read five misses too.
 - Sort the gaps into its four levers: Access, Extract, Corroborate, Remember.
-- List the independent pages engines cite for best-of questions. That's the outreach list.
+- The outreach list is the independent pages engines cite for best-of questions, plus the threads and videos the summary lists.
+- Wrong facts about the brand become plan rows (the page or listing the wrong fact comes from).
 
-On the first run, say it's the baseline. On later runs, call a change real only if it holds across two runs.
+On the first run, say it's the baseline. On later runs, report a change only when its verdict is "likely real" (its 95% interval excludes zero), and confirm it on the next run before calling it a trend.
 
 ## Phase 4: verify before reporting
 

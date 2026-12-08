@@ -14,7 +14,7 @@ import argparse, collections, csv, json, math, os, random, re, statistics, sys
 from urllib.parse import urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from panel import cost_rates, host, is_own, name_pattern, names_in, prose  # noqa: E402
+from panel import cost_rates, host, is_own, latest, name_pattern, names_in, prose  # noqa: E402
 
 VERDICTS = ('recommended', 'mentioned', 'negative', 'not-us')
 REVIEW_FIELDS = ['question', 'engine', 'run', 'verdict', 'facts', 'note', 'excerpt']
@@ -41,7 +41,7 @@ def panel_days(folder):
 
 
 def load(folder, day):
-    return [json.loads(line) for line in open(os.path.join(folder, 'audits', day, 'panel-raw.jsonl'), encoding='utf-8')]
+    return latest(json.loads(line) for line in open(os.path.join(folder, 'audits', day, 'panel-raw.jsonl'), encoding='utf-8'))
 
 
 def first_offset(body, name):
