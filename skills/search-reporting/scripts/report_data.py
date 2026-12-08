@@ -89,6 +89,17 @@ def client_name(folder: Path, site: dict) -> str:
     return site["domain"]
 
 
+def scorecard(cur: dict, prev: dict, yoy: dict, judged: dict, targets: list[dict], period_end: dt.date) -> list[dict]:
+    """One row per KPI: the targets' metrics (else the defaults that have a reading), plus numbers entered by hand."""
+    metrics = [t["metric"] for t in targets] or [m for m in DEFAULT_KPIS if cur.get(m) is not None]
+    metrics += [k for k in cur if k.startswith("manual:") and k not in metrics]
+    by_metric = {t["metric"]: t for t in targets}
+    return [{"metric": m, "label": label(m), "cur": cur.get(m), "prev": prev.get(m), "yoy": yoy.get(m),
+             "target": by_metric.get(m, {}).get("target") or None, "stretch": by_metric.get(m, {}).get("stretch") or None,
+             "status": target_status(m, judged.get(m), by_metric[m], period_end) if m in by_metric else "No target"}
+            for m in metrics]
+
+
 def crawler_hits(folder: Path, start: dt.date, end: dt.date) -> dict | None:
     """AI crawler hits in the period, from the file search-monitoring's crawler_hits.py writes."""
     path = folder / "monitoring" / "ai-crawlers.json"
@@ -194,19 +205,13 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
         + [{"month": m, "date": m, "text": f"{n} site change{'s' if n != 1 else ''} logged", "kind": "work"}
            for m, n in work_by_month.items()], key=lambda a: a["date"])
 
-    # Targets and the scorecard
+    # Targets and the scorecard. Targets are monthly figures, so a quarter is judged on its last month,
+    # never on its three-month total.
     targets = read_targets(folder)
-    metrics = [t["metric"] for t in targets] or [m for m in DEFAULT_KPIS if cur.get(m) is not None]
-    metrics += [k for k in cur if k.startswith("manual:") and k not in metrics]  # numbers entered by hand always show
-    by_metric = {t["metric"]: t for t in targets}
-    # Targets are monthly figures, so a quarter is judged on its last month, never on its three-month total
     judged = data["monthly"][p["months"][-1]] if p["kind"] == "quarterly" else cur
-    data["scorecard"] = [{"metric": m, "label": label(m), "cur": cur.get(m), "prev": prev.get(m), "yoy": yoy.get(m),
-                          "target": by_metric.get(m, {}).get("target") or None,
-                          "stretch": by_metric.get(m, {}).get("stretch") or None,
-                          "status": target_status(m, judged.get(m), by_metric[m], p["cur"][1]) if m in by_metric else "No target"}
-                         for m in metrics]
+    data["scorecard"] = scorecard(cur, prev, yoy, judged, targets, p["cur"][1])
     data["targets"] = targets
+    metrics = [k["metric"] for k in data["scorecard"]]
 
     # Full audits up to the period end
     audits = []
@@ -349,18 +354,18 @@ def ai_md(data: dict) -> str:
                   if later else "No AI answer panel has run yet for this client."]
         return "\n".join(lines)
     n = panel["answers"]
+    lines += ["", f"**AI answer panel, run of {panel['day']}**", ""]
     if n:
         sov = panel["share_of_voice"]
-        lines += ["", f"AI answer panel, run of {panel['day']}: named in {panel['named']} of {n} answers "
-                      f"({panel['named'] / n:.0%}; 95% interval {interval(panel.get('named_interval'))}), a brand page cited in "
-                      f"{panel['cited']} ({panel['cited'] / n:.0%}; 95% interval {interval(panel.get('cited_interval'))}), "
-                      f"share of voice {fmt('ai_share_of_voice', sov['value'])}."]
+        lines += [f"- Named in {panel['named']} of {n} answers ({panel['named'] / n:.0%}; 95% interval {interval(panel.get('named_interval'))}).",
+                  f"- A brand page cited in {panel['cited']} of {n} ({panel['cited'] / n:.0%}; 95% interval {interval(panel.get('cited_interval'))}).",
+                  f"- Share of voice: {fmt('ai_share_of_voice', sov['value'])}."]
     review = panel.get("review") or {}
     if review.get("recommended"):
         rec = review["recommended"]
-        lines.append(f"After reading every answer that names the brand: a real recommendation in {rec['k']} of {rec['n']} ({rec['k'] / rec['n']:.0%}).")
+        lines.append(f"- After reading every answer that names the brand: a real recommendation in {rec['k']} of {rec['n']} ({rec['k'] / rec['n']:.0%}).")
     if review.get("wrong_facts"):
-        lines.append(f"{len(review['wrong_facts'])} answer(s) state wrong facts about the brand; they are listed in the panel summary.")
+        lines.append(f"- {len(review['wrong_facts'])} answer(s) state wrong facts about the brand; they are listed in the panel summary.")
     if panel.get("compare"):
         c = panel["compare"]
         for key in ("named", "cited"):
@@ -368,18 +373,18 @@ def ai_md(data: dict) -> str:
             if x.get("diff") is None:
                 continue
             rng = f", 95% interval {x['low'] * 100:+.0f} to {x['high'] * 100:+.0f} pts" if x.get("low") is not None else ""
-            lines.append(f"{key.capitalize()}, same {x['pairs']} question and engine pairs as the run of {c['day']}: "
+            lines.append(f"- {key.capitalize()}, on the same {x['pairs']} question and engine pairs as the run of {c['day']}: "
                          f"{x['then']['k']} then, {x['now']['k']} now ({x['diff'] * 100:+.0f} pts{rng}): {x['verdict']}.")
     lines += ["", "{{chart:ai_engines}}", ""]
     comp = list(panel["share_of_voice"]["competitors"].items())[:6]
     if comp:
-        lines.append("Named instead of us most often: " + ", ".join(f"{k} ({n} answers)" for k, n in comp) + ".")
+        lines.append("- Named instead of us most often: " + ", ".join(f"{k} ({n} answers)" for k, n in comp) + ".")
     src = list(panel.get("top_sources_independent", {}).items())[:8]
     if src:
-        lines.append("Independent sites the engines cite most (the outreach list): " + ", ".join(f"{k} ({n})" for k, n in src) + ".")
+        lines.append("- Independent sites the engines cite most (the outreach list): " + ", ".join(f"{k} ({n})" for k, n in src) + ".")
     threads = [t for t in (panel.get("sources") or {}).get("threads") or [] if t["answers"]][:5]
     if threads:
-        lines.append("Community threads and videos behind the answers: " + "; ".join(t["url"] for t in threads) + ".")
+        lines.append("- Community threads and videos behind the answers: " + "; ".join(t["url"] for t in threads) + ".")
     return "\n".join(lines)
 
 

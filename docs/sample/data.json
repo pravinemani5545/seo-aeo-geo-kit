@@ -1,0 +1,1076 @@
+{
+ "client": "Acme Dental",
+ "generated": "2026-03-03",
+ "site": {
+  "domain": "acme.example",
+  "brand_names": [
+   "Acme",
+   "Acme Dental"
+  ]
+ },
+ "period": {
+  "kind": "monthly",
+  "id": "2026-02",
+  "label": "February 2026",
+  "months": [
+   "2026-02"
+  ],
+  "prev_label": "January 2026",
+  "yoy_label": "February 2025",
+  "cur": [
+   "2026-02-01",
+   "2026-02-28"
+  ],
+  "unfinished": false
+ },
+ "values": {
+  "cur": {
+   "organic_clicks": 838,
+   "nonbrand_clicks": 717,
+   "brand_clicks": 121,
+   "impressions": 46900,
+   "ctr": 0.0179,
+   "avg_position": 12.9,
+   "organic_sessions": 934,
+   "organic_key_events": 38,
+   "all_key_events": 47,
+   "ai_referral_sessions": 212,
+   "ai_sources": {
+    "chatgpt.com": 173,
+    "perplexity.ai": 23,
+    "gemini.google.com": 16
+   },
+   "channels": {
+    "Organic Search": {
+     "sessions": 934,
+     "key_events": 38
+    }
+   },
+   "bing_clicks": 75,
+   "manual:leads": 41,
+   "notes": [],
+   "ranking": {
+    "top3": 96,
+    "p4_10": 214,
+    "p11_20": 188,
+    "p21_plus": 402,
+    "top10": 310,
+    "queries": 900
+   },
+   "queries_top3": 96,
+   "queries_top10": 310,
+   "ai_named_rate": 0.7692,
+   "ai_cited_rate": 0.3846,
+   "ai_share_of_voice": 0.3704,
+   "ai_recommended_rate": null,
+   "aio_shown_rate": 0.75,
+   "aio_named_rate": 0.6667,
+   "aio_cited_rate": 0.6667,
+   "tracked_top10": 3
+  },
+  "prev": {
+   "organic_clicks": 742,
+   "nonbrand_clicks": 624,
+   "brand_clicks": 118,
+   "impressions": 41200,
+   "ctr": 0.018,
+   "avg_position": 13.4,
+   "organic_sessions": 842,
+   "organic_key_events": 31,
+   "all_key_events": 40,
+   "ai_referral_sessions": 171,
+   "ai_sources": {
+    "chatgpt.com": 140,
+    "perplexity.ai": 18,
+    "gemini.google.com": 13
+   },
+   "channels": {
+    "Organic Search": {
+     "sessions": 842,
+     "key_events": 31
+    }
+   },
+   "bing_clicks": 66,
+   "manual:leads": 33,
+   "notes": [],
+   "ranking": {
+    "top3": 81,
+    "p4_10": 190,
+    "p11_20": 176,
+    "p21_plus": 371,
+    "top10": 271,
+    "queries": 818
+   },
+   "queries_top3": 81,
+   "queries_top10": 271,
+   "ai_named_rate": 0.25,
+   "ai_cited_rate": 0.0833,
+   "ai_share_of_voice": 0.25,
+   "ai_recommended_rate": null,
+   "aio_shown_rate": null,
+   "aio_named_rate": null,
+   "aio_cited_rate": null,
+   "tracked_top10": 2
+  },
+  "yoy": {
+   "organic_clicks": 310,
+   "nonbrand_clicks": 222,
+   "brand_clicks": 88,
+   "impressions": 14200,
+   "ctr": 0.0218,
+   "avg_position": 19.5,
+   "organic_sessions": 371,
+   "organic_key_events": 12,
+   "all_key_events": 21,
+   "ai_referral_sessions": 22,
+   "ai_sources": {
+    "chatgpt.com": 18,
+    "perplexity.ai": 2,
+    "gemini.google.com": 2
+   },
+   "channels": {
+    "Organic Search": {
+     "sessions": 371,
+     "key_events": 12
+    }
+   },
+   "bing_clicks": 27,
+   "manual:leads": 15,
+   "notes": [],
+   "ranking": {
+    "top3": 30,
+    "p4_10": 71,
+    "p11_20": 90,
+    "p21_plus": 221,
+    "top10": 101,
+    "queries": 412
+   },
+   "queries_top3": 30,
+   "queries_top10": 101
+  }
+ },
+ "series": [
+  {
+   "month": "2025-02",
+   "clicks": 310,
+   "impressions": 14200,
+   "brand_clicks": 88,
+   "nonbrand_clicks": 222
+  },
+  {
+   "month": "2025-03",
+   "clicks": 335,
+   "impressions": 15100,
+   "brand_clicks": 90,
+   "nonbrand_clicks": 245
+  },
+  {
+   "month": "2025-04",
+   "clicks": 320,
+   "impressions": 14800,
+   "brand_clicks": 85,
+   "nonbrand_clicks": 235
+  },
+  {
+   "month": "2025-05",
+   "clicks": 360,
+   "impressions": 16900,
+   "brand_clicks": 92,
+   "nonbrand_clicks": 268
+  },
+  {
+   "month": "2025-06",
+   "clicks": 372,
+   "impressions": 17400,
+   "brand_clicks": 95,
+   "nonbrand_clicks": 277
+  },
+  {
+   "month": "2025-07",
+   "clicks": 401,
+   "impressions": 19800,
+   "brand_clicks": 96,
+   "nonbrand_clicks": 305
+  },
+  {
+   "month": "2025-08",
+   "clicks": 455,
+   "impressions": 23100,
+   "brand_clicks": 101,
+   "nonbrand_clicks": 354
+  },
+  {
+   "month": "2025-09",
+   "clicks": 498,
+   "impressions": 25600,
+   "brand_clicks": 104,
+   "nonbrand_clicks": 394
+  },
+  {
+   "month": "2025-10",
+   "clicks": 540,
+   "impressions": 28900,
+   "brand_clicks": 108,
+   "nonbrand_clicks": 432
+  },
+  {
+   "month": "2025-11",
+   "clicks": 610,
+   "impressions": 33400,
+   "brand_clicks": 110,
+   "nonbrand_clicks": 500
+  },
+  {
+   "month": "2025-12",
+   "clicks": 655,
+   "impressions": 36800,
+   "brand_clicks": 112,
+   "nonbrand_clicks": 543
+  },
+  {
+   "month": "2026-01",
+   "clicks": 742,
+   "impressions": 41200,
+   "brand_clicks": 118,
+   "nonbrand_clicks": 624
+  },
+  {
+   "month": "2026-02",
+   "clicks": 838,
+   "impressions": 46900,
+   "brand_clicks": 121,
+   "nonbrand_clicks": 717
+  }
+ ],
+ "rankings": {
+  "cur": {
+   "top3": 96,
+   "p4_10": 214,
+   "p11_20": 188,
+   "p21_plus": 402,
+   "top10": 310,
+   "queries": 900
+  },
+  "prev": {
+   "top3": 81,
+   "p4_10": 190,
+   "p11_20": 176,
+   "p21_plus": 371,
+   "top10": 271,
+   "queries": 818
+  },
+  "tracked": [
+   {
+    "keyword": "dentist springfield",
+    "priority": "1",
+    "page": "/",
+    "position": 4.2,
+    "position_before": 9.0,
+    "clicks": 64,
+    "impressions": 2100
+   },
+   {
+    "keyword": "emergency dentist springfield",
+    "priority": "1",
+    "page": "/emergency",
+    "position": 6.8,
+    "position_before": 14.1,
+    "clicks": 31,
+    "impressions": 880
+   },
+   {
+    "keyword": "dental implants cost",
+    "priority": "1",
+    "page": "/implants/cost",
+    "position": 8.9,
+    "position_before": 17.4,
+    "clicks": 22,
+    "impressions": 1340
+   },
+   {
+    "keyword": "teeth whitening springfield",
+    "priority": "2",
+    "page": "/whitening",
+    "position": 12.6,
+    "position_before": 9.8,
+    "clicks": 7,
+    "impressions": 610
+   },
+   {
+    "keyword": "invisalign springfield",
+    "priority": "3",
+    "page": "",
+    "position": null,
+    "position_before": null,
+    "clicks": 0,
+    "impressions": 0
+   }
+  ]
+ },
+ "movers": {
+  "query": {
+   "gained": [
+    {
+     "key": "dental implants cost",
+     "clicks": 22,
+     "clicks_before": 6,
+     "change": 16,
+     "position": 8.9
+    },
+    {
+     "key": "emergency dentist springfield",
+     "clicks": 31,
+     "clicks_before": 17,
+     "change": 14,
+     "position": 6.8
+    },
+    {
+     "key": "dentist springfield",
+     "clicks": 64,
+     "clicks_before": 52,
+     "change": 12,
+     "position": 4.2
+    }
+   ],
+   "lost": [
+    {
+     "key": "teeth whitening springfield",
+     "clicks": 7,
+     "clicks_before": 16,
+     "change": -9,
+     "position": 12.6
+    },
+    {
+     "key": "acme dental",
+     "clicks": 71,
+     "clicks_before": 75,
+     "change": -4,
+     "position": 1.1
+    }
+   ]
+  },
+  "page": {
+   "gained": [
+    {
+     "key": "https://acme.example/implants/cost",
+     "clicks": 61,
+     "clicks_before": 12,
+     "change": 49,
+     "position": 8.1
+    },
+    {
+     "key": "https://acme.example/emergency",
+     "clicks": 58,
+     "clicks_before": 0,
+     "change": 58,
+     "position": 7.4
+    }
+   ],
+   "lost": [
+    {
+     "key": "https://acme.example/whitening",
+     "clicks": 19,
+     "clicks_before": 28,
+     "change": -9,
+     "position": 12.2
+    }
+   ]
+  }
+ },
+ "top": {
+  "query": [
+   {
+    "key": "acme dental",
+    "clicks": 71,
+    "impressions": 410,
+    "ctr": 0.173,
+    "position": 1.1
+   },
+   {
+    "key": "dentist springfield",
+    "clicks": 64,
+    "impressions": 2100,
+    "ctr": 0.03,
+    "position": 4.2
+   },
+   {
+    "key": "emergency dentist springfield",
+    "clicks": 31,
+    "impressions": 880,
+    "ctr": 0.035,
+    "position": 6.8
+   }
+  ],
+  "page": [
+   {
+    "key": "https://acme.example/",
+    "clicks": 244,
+    "impressions": 9800,
+    "ctr": 0.025,
+    "position": 6.3
+   },
+   {
+    "key": "https://acme.example/implants/cost",
+    "clicks": 61,
+    "impressions": 3900,
+    "ctr": 0.016,
+    "position": 8.1
+   },
+   {
+    "key": "https://acme.example/emergency",
+    "clicks": 58,
+    "impressions": 2700,
+    "ctr": 0.021,
+    "position": 7.4
+   }
+  ]
+ },
+ "ai_landing_pages": [
+  {
+   "page": "/implants/cost",
+   "sessions": 84
+  },
+  {
+   "page": "/emergency",
+   "sessions": 51
+  },
+  {
+   "page": "/",
+   "sessions": 33
+  }
+ ],
+ "crawlers": {
+  "days": 28,
+  "by_purpose": {
+   "user": 412,
+   "search": 1260,
+   "training": 2890
+  },
+  "user_bots": {
+   "ChatGPT-User": 331,
+   "Perplexity-User": 58,
+   "Claude-User": 23
+  },
+  "top_user_pages": []
+ },
+ "panel": {
+  "day": "2026-02-10",
+  "total_rows": 20,
+  "failed": 1,
+  "answers": 13,
+  "named": 10,
+  "cited": 5,
+  "named_interval": [
+   0.4167,
+   1.0
+  ],
+  "cited_interval": [
+   0.0833,
+   0.6923
+  ],
+  "by_engine": {
+   "chatgpt": {
+    "answers": 6,
+    "named": 5,
+    "cited": 3,
+    "named_interval": [
+     0.5,
+     1.0
+    ],
+    "cited_interval": [
+     0.1667,
+     0.8333
+    ]
+   },
+   "gemini": {
+    "answers": 1,
+    "named": 1,
+    "cited": 0,
+    "named_interval": [
+     0.2065,
+     1.0
+    ],
+    "cited_interval": [
+     0.0,
+     0.7935
+    ]
+   },
+   "perplexity": {
+    "answers": 6,
+    "named": 4,
+    "cited": 2,
+    "named_interval": [
+     0.3333,
+     1.0
+    ],
+    "cited_interval": [
+     0.0,
+     0.6667
+    ]
+   }
+  },
+  "by_group": {
+   "core": {
+    "answers": 13,
+    "named": 10,
+    "cited": 5,
+    "named_interval": [
+     0.4167,
+     1.0
+    ],
+    "cited_interval": [
+     0.0833,
+     0.6923
+    ]
+   }
+  },
+  "by_intent": {
+   "best-of": {
+    "answers": 7,
+    "named": 6,
+    "cited": 5,
+    "named_interval": [
+     0.5,
+     1.0
+    ],
+    "cited_interval": [
+     0.5,
+     1.0
+    ]
+   },
+   "compare": {
+    "answers": 2,
+    "named": 0,
+    "cited": 0,
+    "named_interval": [
+     0.0,
+     0.7935
+    ],
+    "cited_interval": [
+     0.0,
+     0.7935
+    ]
+   },
+   "cost": {
+    "answers": 2,
+    "named": 2,
+    "cited": 0,
+    "named_interval": [
+     0.2065,
+     1.0
+    ],
+    "cited_interval": [
+     0.0,
+     0.7935
+    ]
+   },
+   "how-to": {
+    "answers": 2,
+    "named": 2,
+    "cited": 0,
+    "named_interval": [
+     0.2065,
+     1.0
+    ],
+    "cited_interval": [
+     0.0,
+     0.7935
+    ]
+   }
+  },
+  "share_of_voice": {
+   "definition": "non-branded answers naming us / (those + answers naming each tracked competitor)",
+   "ours": 10,
+   "competitors": {
+    "Rival Dental": 10,
+    "Smile Co": 7
+   },
+   "value": 0.3704,
+   "low": 0.3,
+   "high": 0.4286
+  },
+  "position": {
+   "answers": 10,
+   "first": 5,
+   "median": 2.0
+  },
+  "top_sources": {
+   "healthlist.example": 8,
+   "reddit.com": 7,
+   "rival.example": 5,
+   "acme.example": 5
+  },
+  "sources": {
+   "answers_with_sources": 13,
+   "by_type": {
+    "Our site": 5,
+    "Competitors": 5,
+    "Reddit": 7,
+    "Other sites": 8
+   },
+   "threads": [
+    {
+     "url": "reddit.com/r/dentistry/comments/abc123/best_dentist",
+     "answers": 7,
+     "engines": [
+      "chatgpt",
+      "google results",
+      "perplexity"
+     ],
+     "question": "how much do dental implants cost"
+    }
+   ]
+  },
+  "fanout": [
+   "best dentist in springfield reviews 2026",
+   "best cosmetic dentist near me reviews 2026",
+   "how much do dental implants cost reviews 2026",
+   "how to choose a dentist reviews 2026",
+   "acme dental vs rival dental reviews 2026",
+   "emergency dentist open now reviews 2026"
+  ],
+  "google": {
+   "questions": 4,
+   "rows": 4,
+   "shown": {
+    "k": 3,
+    "n": 4,
+    "low": 0.25,
+    "high": 1.0
+   },
+   "named": {
+    "k": 2,
+    "n": 3,
+    "low": 0.0,
+    "high": 1.0
+   },
+   "cited": {
+    "k": 2,
+    "n": 3,
+    "low": 0.0,
+    "high": 1.0
+   },
+   "own_top3": 1,
+   "own_top10": 2,
+   "featured_snippets": 2,
+   "own_featured_snippets": 1,
+   "cited_instead": {
+    "healthlist.example": 1,
+    "Health List": 1,
+    "rival.example": 1,
+    "Rival Dental": 1
+   },
+   "people_also_ask": [
+    "How much is a checkup?",
+    "Is a dentist worth it?"
+   ],
+   "not_shown_for": [
+    "how much do dental implants cost"
+   ]
+  },
+  "review": null,
+  "consistency": null,
+  "precision": {
+   "half_width": 0.2916,
+   "noise_between_runs": 0.4112,
+   "questions": 6,
+   "engines": [
+    "chatgpt",
+    "gemini",
+    "perplexity"
+   ],
+   "cost_per_question": 0.015,
+   "plans": [
+    {
+     "within": 0.1,
+     "questions_1_run": 61,
+     "questions_3_runs": 55,
+     "cost_1_run": 0.91,
+     "cost_3_runs": 2.47
+    },
+    {
+     "within": 0.05,
+     "questions_1_run": 244,
+     "questions_3_runs": 220,
+     "cost_1_run": 3.66,
+     "cost_3_runs": 9.9
+    }
+   ]
+  },
+  "cost": 0.095,
+  "compare": {
+   "day": "2026-01-10",
+   "named": {
+    "pairs": 12,
+    "now": {
+     "k": 9,
+     "n": 12
+    },
+    "then": {
+     "k": 3,
+     "n": 12
+    },
+    "diff": 0.5,
+    "low": 0.1667,
+    "high": 0.8333,
+    "verdict": "likely real"
+   },
+   "pairs": 12,
+   "cited": {
+    "pairs": 12,
+    "now": {
+     "k": 5,
+     "n": 12
+    },
+    "then": {
+     "k": 1,
+     "n": 12
+    },
+    "diff": 0.3333,
+    "low": 0.0833,
+    "high": 0.6667,
+    "verdict": "likely real"
+   },
+   "then": {
+    "answers": 12,
+    "named": 3,
+    "cited": 1
+   },
+   "now": {
+    "answers": 12,
+    "named": 9,
+    "cited": 5
+   }
+  },
+  "top_sources_independent": {
+   "healthlist.example": 8,
+   "reddit.com": 7
+  }
+ },
+ "panel_first": "2026-01-10",
+ "panel_runs": [
+  {
+   "day": "2026-01-10",
+   "answers": 12,
+   "named": 3,
+   "cited": 1,
+   "sov": 0.25
+  },
+  {
+   "day": "2026-02-10",
+   "answers": 13,
+   "named": 10,
+   "cited": 5,
+   "sov": 0.3704
+  }
+ ],
+ "plan": {
+  "audit": "2026-01-15",
+  "month": "2026-02",
+  "counts": {
+   "open": 3,
+   "in-progress": 0,
+   "waiting-client": 1,
+   "blocked": 0,
+   "done": 1,
+   "verified": 2,
+   "wont-do": 0
+  },
+  "total": 7,
+  "finished": [
+   {
+    "id": "3",
+    "audit": "2026-01-15",
+    "priority": "high",
+    "action": "Add Organization and Service schema",
+    "owner": "Claude",
+    "due": "2026-01-29",
+    "status": "done",
+    "status_date": "2026-02-06",
+    "evidence": "",
+    "notes": ""
+   },
+   {
+    "id": "7",
+    "audit": "2026-01-15",
+    "priority": "high",
+    "action": "Rewrite the implant cost page to answer the price in its first lines",
+    "owner": "Claude",
+    "due": "2026-02-12",
+    "status": "verified",
+    "status_date": "2026-02-11",
+    "evidence": "",
+    "notes": ""
+   }
+  ],
+  "work": [
+   {
+    "date": "2026-02-06",
+    "id": "2026-01-15:3",
+    "type": "schema",
+    "summary": "Added Organization and Service schema to 6 pages",
+    "urls": "https://acme.example/services",
+    "by": "operator",
+    "proof": ""
+   },
+   {
+    "date": "2026-02-11",
+    "id": "2026-01-15:7",
+    "type": "content",
+    "summary": "Rewrote the implant cost page",
+    "urls": "https://acme.example/implants/cost",
+    "by": "operator",
+    "proof": ""
+   },
+   {
+    "date": "2026-02-19",
+    "id": "-",
+    "type": "content",
+    "summary": "Published the emergency dentist page",
+    "urls": "https://acme.example/emergency",
+    "by": "operator",
+    "proof": ""
+   }
+  ],
+  "waiting_client": [
+   {
+    "id": "2",
+    "audit": "2026-01-15",
+    "priority": "critical",
+    "action": "Decide which of the two Business Profiles is real",
+    "owner": "Sam (client)",
+    "due": "2026-01-20",
+    "status": "waiting-client",
+    "status_date": "2026-02-10",
+    "evidence": "",
+    "notes": "",
+    "waiting_days": 18
+   }
+  ],
+  "overdue": [],
+  "next": [
+   {
+    "id": "4",
+    "audit": "2026-01-15",
+    "priority": "medium",
+    "action": "Publish the crowns service page",
+    "owner": "Claude",
+    "due": "2026-03-15",
+    "status": "open",
+    "status_date": "2026-01-15",
+    "evidence": "",
+    "notes": ""
+   },
+   {
+    "id": "5",
+    "audit": "2026-01-15",
+    "priority": "medium",
+    "action": "Publish the whitening service page",
+    "owner": "Claude",
+    "due": "2026-03-15",
+    "status": "open",
+    "status_date": "2026-01-15",
+    "evidence": "",
+    "notes": ""
+   },
+   {
+    "id": "6",
+    "audit": "2026-01-15",
+    "priority": "medium",
+    "action": "Ask the two local directories the engines cite to list Acme",
+    "owner": "Operator",
+    "due": "2026-03-20",
+    "status": "open",
+    "status_date": "2026-01-15",
+    "evidence": "",
+    "notes": ""
+   }
+  ]
+ },
+ "annotations": [
+  {
+   "month": "2025-06",
+   "date": "2025-06-30",
+   "text": "June 2025 core update (Google)",
+   "kind": "google"
+  },
+  {
+   "month": "2026-01",
+   "date": "2026-01",
+   "text": "1 site change logged",
+   "kind": "work"
+  },
+  {
+   "month": "2026-02",
+   "date": "2026-02",
+   "text": "3 site changes logged",
+   "kind": "work"
+  },
+  {
+   "month": "2026-02",
+   "date": "2026-02-09",
+   "text": "February 2026 core update (Google)",
+   "kind": "google"
+  }
+ ],
+ "audits": [
+  {
+   "date": "2026-01-15",
+   "score": 68,
+   "previous": null,
+   "previous_audit": null
+  }
+ ],
+ "targets": [
+  {
+   "metric": "manual:leads",
+   "baseline": "29",
+   "baseline_period": "2025-11",
+   "target": "50",
+   "stretch": "60",
+   "due": "2026-05-31",
+   "owner": "Sam",
+   "notes": "enquiries logged at the front desk"
+  },
+  {
+   "metric": "organic_key_events",
+   "baseline": "24",
+   "baseline_period": "2025-11",
+   "target": "45",
+   "stretch": "60",
+   "due": "2026-05-31",
+   "owner": "Claude",
+   "notes": "form sends and call clicks"
+  },
+  {
+   "metric": "nonbrand_clicks",
+   "baseline": "512",
+   "baseline_period": "2025-11",
+   "target": "800",
+   "stretch": "1000",
+   "due": "2026-05-31",
+   "owner": "Claude",
+   "notes": ""
+  },
+  {
+   "metric": "queries_top10",
+   "baseline": "228",
+   "baseline_period": "2025-11",
+   "target": "350",
+   "stretch": "",
+   "due": "2026-05-31",
+   "owner": "Claude",
+   "notes": ""
+  },
+  {
+   "metric": "ai_referral_sessions",
+   "baseline": "118",
+   "baseline_period": "2025-11",
+   "target": "",
+   "stretch": "",
+   "due": "2026-05-31",
+   "owner": "",
+   "notes": "context, no target: assistant usage is growing everywhere"
+  },
+  {
+   "metric": "ai_named_rate",
+   "baseline": "0.25",
+   "baseline_period": "2025-11",
+   "target": "0.5",
+   "stretch": "",
+   "due": "2026-05-31",
+   "owner": "Operator",
+   "notes": "panel of 6 questions; grow it before trusting small moves"
+  },
+  {
+   "metric": "aio_cited_rate",
+   "baseline": "0.33",
+   "baseline_period": "2025-11",
+   "target": "0.6",
+   "stretch": "",
+   "due": "2026-05-31",
+   "owner": "Claude",
+   "notes": ""
+  }
+ ],
+ "notes": [
+  "Every number in this sample is invented: Acme Dental does not exist",
+  "Google numbers are Search Console web search, final data, 2026-02-01 to 2026-02-28; brand queries match Acme, Acme Dental, non-brand is the rest",
+  "Rankings count the queries the site appeared for, by Search Console's average position rounded to a whole position",
+  "Visits from AI assistants are GA4's AI Assistant channel plus Referral visits from known AI sites",
+  "AI answers come from the panel run of 2026-02-10 (13 non-branded answers across 3 assistants), asked logged out from one country. Rates carry 95% intervals; a change counts only when its interval excludes zero and the next run agrees",
+  "Leads are entered by hand from the client's own count"
+ ],
+ "scorecard": [
+  {
+   "metric": "manual:leads",
+   "label": "Leads",
+   "cur": 41,
+   "prev": 33,
+   "yoy": 15,
+   "target": "50",
+   "stretch": "60",
+   "status": "On track"
+  },
+  {
+   "metric": "organic_key_events",
+   "label": "Key events from Google search",
+   "cur": 38,
+   "prev": 31,
+   "yoy": 12,
+   "target": "45",
+   "stretch": "60",
+   "status": "On track"
+  },
+  {
+   "metric": "nonbrand_clicks",
+   "label": "Non-brand clicks from Google",
+   "cur": 717,
+   "prev": 624,
+   "yoy": 222,
+   "target": "800",
+   "stretch": "1000",
+   "status": "On track"
+  },
+  {
+   "metric": "queries_top10",
+   "label": "Queries in Google's top 10",
+   "cur": 310,
+   "prev": 271,
+   "yoy": 101,
+   "target": "350",
+   "stretch": null,
+   "status": "On track"
+  },
+  {
+   "metric": "ai_referral_sessions",
+   "label": "Visits from AI assistants",
+   "cur": 212,
+   "prev": 171,
+   "yoy": 22,
+   "target": null,
+   "stretch": null,
+   "status": "No target"
+  },
+  {
+   "metric": "ai_named_rate",
+   "label": "AI answers naming us",
+   "cur": 0.7692,
+   "prev": 0.25,
+   "yoy": null,
+   "target": "0.5",
+   "stretch": null,
+   "status": "Achieved"
+  },
+  {
+   "metric": "aio_cited_rate",
+   "label": "AI Overviews citing our pages",
+   "cur": 0.6667,
+   "prev": null,
+   "yoy": null,
+   "target": "0.6",
+   "stretch": null,
+   "status": "Achieved"
+  }
+ ]
+}

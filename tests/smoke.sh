@@ -95,6 +95,13 @@ grep -q "<svg" "$R/report.html"
 grep -q "On track" "$R/report.html"
 test -f "$R/email.md"
 
+echo "== a full sample report assembles from made-up data"
+uv run --quiet --with requests --with markdown python "$KIT/tests/make_sample.py" --out "$TMP/sample" --no-pdf > /dev/null
+grep -q "On track" "$TMP/sample/report.html"
+grep -q "Google AI Overviews" "$TMP/sample/report.html"
+grep -q "Tracked keywords" "$TMP/sample/report.html"
+test "$(grep -c '<svg' "$TMP/sample/report.html")" -ge 1
+
 echo "== monitoring: due list, enabling, schedule preview"
 M="$PY $SK/search-monitoring/scripts/monitor.py"
 $M due > "$TMP/due.txt"
