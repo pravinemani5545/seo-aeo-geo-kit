@@ -1,0 +1,9 @@
+# Operator-specific files. They live in the skill folders when the skills are
+# symlinked from this repo (install.sh --link), but never get committed.
+skills/seo-client-setup/references/setup-facts.md
+skills/*/evals/
+agency.json
+.env
+__pycache__/
+*.pyc
+.DS_Store

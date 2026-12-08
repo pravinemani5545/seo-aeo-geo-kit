@@ -1,0 +1,272 @@
+"""Check the shared SEO tool setup live and print what works and what's missing.
+
+Usage:
+  uv run --quiet --with requests --with google-auth python -I setup_check.py [--json] [--deep]
+
+--deep also spends one Moz API row to prove the Moz key works.
+Nothing here changes any account or file.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import requests  # noqa: E402
+
+from common import (  # noqa: E402
+    ACCESS_EMAIL, AGENCY, AGENCY_PATH, CLIENT_ROOTS, CONFIG_PATH, GA_SCOPE, GSC_SCOPE, HOME, SEO_SCRIPTS, emit,
+    google_session, host_of, load_config, read_env, service_account_email, service_account_path,
+    service_account_project,
+)
+
+REQUIRED_KEYS = {
+    "DATAFORSEO_USERNAME": "DataForSEO login (rankings, SERPs, backlinks, AI answers)",
+    "DATAFORSEO_PASSWORD": "DataForSEO password",
+    "BING_WEBMASTER_API_KEY": "Bing Webmaster Tools API key",
+    "MOZ_API_KEY": "Moz API key (domain authority, links)",
+    "PIXABAY_API_KEY": "Pixabay key (blog images)",
+}
+OPTIONAL_KEYS = {"GEMINI_API_KEY": "Gemini key (blog images, AI features)"}
+SKILLS = [
+    "client-onboarding", "seo-client-setup", "product-marketing", "seo", "seo-audit", "seo-google",
+    "seo-bing", "seo-dataforseo", "seo-geo", "seo-agentic", "seo-schema", "seo-technical", "ai-seo", "ai-visibility",
+    "seo-content", "seo-sxo", "seo-local",
+    "competitors", "link-building", "directory-submissions", "community-marketing", "conversion-tracking",
+]
+TIMEOUT = 30
+
+
+def check_env() -> dict:
+    env = read_env()
+    return {
+        "present": sorted(k for k in list(REQUIRED_KEYS) + list(OPTIONAL_KEYS) if env.get(k)),
+        "missing_required": sorted(k for k in REQUIRED_KEYS if not env.get(k)),
+        "missing_optional": sorted(k for k in OPTIONAL_KEYS if not env.get(k)),
+    }
+
+
+def check_dataforseo() -> dict:
+    env = read_env()
+    user, password = env.get("DATAFORSEO_USERNAME"), env.get("DATAFORSEO_PASSWORD")
+    if not (user and password):
+        return {"ok": False, "detail": "DATAFORSEO_USERNAME or DATAFORSEO_PASSWORD missing from ~/.env"}
+    try:
+        data = requests.get("https://api.dataforseo.com/v3/appendix/user_data", auth=(user, password), timeout=TIMEOUT).json()
+    except requests.RequestException as exc:
+        return {"ok": False, "detail": f"request failed: {type(exc).__name__}"}
+    if data.get("status_code") != 20000:
+        return {"ok": False, "detail": f"{data.get('status_code')} {data.get('status_message')}"}
+    money = ((data.get("tasks") or [{}])[0].get("result") or [{}])[0].get("money") or {}
+    balance = money.get("balance")
+    mcp = "dataforseo" in (json.loads((HOME / ".claude.json").read_text()).get("mcpServers") or {}) if (HOME / ".claude.json").exists() else False
+    return {"ok": True, "balance_usd": round(balance, 2) if isinstance(balance, (int, float)) else None,
+            "low_balance": isinstance(balance, (int, float)) and balance < 10, "mcp_connector_registered": mcp}
+
+
+def check_google() -> dict:
+    cfg = load_config()
+    sa_path = service_account_path()
+    out = {
+        "config_file": CONFIG_PATH.exists(),
+        "api_key_set": bool(cfg.get("api_key")),
+        "service_account_file": bool(sa_path and sa_path.exists()),
+        "service_account_email": service_account_email(),
+        "sites_map": cfg.get("sites") or {},
+    }
+    session = google_session([GSC_SCOPE, GA_SCOPE])
+    if session is None:
+        out["search_console"] = {"ok": False, "detail": "no service account configured"}
+        return out
+    r = session.get("https://www.googleapis.com/webmasters/v3/sites", timeout=TIMEOUT)
+    if r.ok:
+        out["search_console"] = {"ok": True, "properties": [
+            {"property": s["siteUrl"], "permission": s["permissionLevel"]} for s in r.json().get("siteEntry", [])]}
+    else:
+        out["search_console"] = {"ok": False, "detail": f"HTTP {r.status_code}"}
+    # GA4 Data API: a probe on a property we can't see returns 403 "permissions" when the API is on.
+    r = session.post("https://analyticsdata.googleapis.com/v1beta/properties/1:runReport",
+                     json={"dateRanges": [{"startDate": "yesterday", "endDate": "today"}], "metrics": [{"name": "sessions"}]},
+                     timeout=TIMEOUT)
+    msg = (r.json().get("error") or {}).get("message", "") if not r.ok else ""
+    out["ga4_data_api"] = {"enabled": r.ok or "permission" in msg.lower(), "detail": msg[:160] if msg and "permission" not in msg.lower() else ""}
+    r = session.get("https://analyticsadmin.googleapis.com/v1beta/accountSummaries", timeout=TIMEOUT)
+    if r.ok:
+        props = [{"account": a.get("displayName"), "property": p.get("property"), "name": p.get("displayName")}
+                 for a in r.json().get("accountSummaries", []) for p in a.get("propertySummaries", [])]
+        out["ga4_admin_api"] = {"enabled": True, "properties_shared_with_service_account": props}
+    else:
+        msg = (r.json().get("error") or {}).get("message", "")
+        disabled = "has not been used" in msg or "disabled" in msg
+        out["ga4_admin_api"] = {"enabled": not disabled, "detail": "Analytics Admin API is off in the service account's project" if disabled else msg[:160]}
+    return out
+
+
+def check_bing() -> dict:
+    key = read_env().get("BING_WEBMASTER_API_KEY")
+    if not key:
+        return {"ok": False, "detail": "BING_WEBMASTER_API_KEY missing from ~/.env"}
+    try:
+        r = requests.get("https://ssl.bing.com/webmaster/api.svc/json/GetUserSites", params={"apikey": key}, timeout=TIMEOUT)
+    except requests.RequestException as exc:
+        return {"ok": False, "detail": f"request failed: {type(exc).__name__}"}
+    if not r.ok:
+        return {"ok": False, "detail": f"HTTP {r.status_code}"}
+    sites = [{"site": s.get("Url"), "verified": s.get("IsVerified")} for s in (r.json().get("d") or [])]
+    return {"ok": True, "sites": sites}
+
+
+def check_pixabay() -> dict:
+    key = read_env().get("PIXABAY_API_KEY")
+    if not key:
+        return {"ok": False, "detail": "missing"}
+    try:
+        r = requests.get("https://pixabay.com/api/", params={"key": key, "q": "network", "per_page": 3}, timeout=TIMEOUT)
+        return {"ok": r.ok, "detail": "" if r.ok else f"HTTP {r.status_code}"}
+    except requests.RequestException as exc:
+        return {"ok": False, "detail": type(exc).__name__}
+
+
+def check_moz(deep: bool) -> dict:
+    key = read_env().get("MOZ_API_KEY")
+    if not key:
+        return {"ok": False, "detail": "missing"}
+    if not deep:
+        return {"ok": None, "detail": "key present; run with --deep to test it (uses 1 Moz row)"}
+    try:
+        r = requests.post("https://lsapi.seomoz.com/v2/url_metrics", json={"targets": ["moz.com"]},
+                          headers={"Authorization": f"Basic {key}"}, timeout=TIMEOUT)
+        return {"ok": r.ok, "detail": "" if r.ok else f"HTTP {r.status_code}"}
+    except requests.RequestException as exc:
+        return {"ok": False, "detail": type(exc).__name__}
+
+
+def check_agency() -> dict:
+    missing = [k for k, v in (("access_email", ACCESS_EMAIL), ("client_roots", CLIENT_ROOTS)) if not v]
+    if not AGENCY_PATH.exists():
+        return {"ok": False, "detail": f"{AGENCY_PATH} not found: copy config/agency.example.json there and fill it in"}
+    if missing:
+        return {"ok": False, "detail": f"{AGENCY_PATH} is missing: {', '.join(missing)}"}
+    if ACCESS_EMAIL.endswith("@your-agency.com"):
+        return {"ok": False, "detail": f"{AGENCY_PATH} still has the example values: fill in your own"}
+    return {"ok": True, "access_email": ACCESS_EMAIL, "client_roots": [str(p) for p in CLIENT_ROOTS],
+            "agency_name": AGENCY.get("agency_name")}
+
+
+def check_skills() -> dict:
+    root = HOME / ".claude" / "skills"
+    missing = [s for s in SKILLS if not (root / s / "SKILL.md").exists()]
+    return {"ok": not missing, "missing": missing}
+
+
+def check_claude_seo_runtime() -> dict:
+    launcher = SEO_SCRIPTS / "claude-seo"
+    if not launcher.exists():
+        return {"ok": False, "detail": "claude-seo launcher not found"}
+    try:
+        proc = subprocess.run([str(launcher), "doctor", "--json"], capture_output=True, text=True, timeout=120)
+        return {"ok": proc.returncode == 0, "detail": "" if proc.returncode == 0 else "run: ~/.claude/skills/seo/scripts/claude-seo setup"}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"ok": False, "detail": type(exc).__name__}
+
+
+def site_matrix(google: dict, bing: dict) -> list[dict]:
+    sites_map = google.get("sites_map") or {}
+    gsc_props = [p["property"] for p in (google.get("search_console") or {}).get("properties", [])]
+    bing_sites = [s["site"] for s in bing.get("sites", [])] if bing.get("ok") else []
+    domains = sorted({host_of(d) for d in list(sites_map) + gsc_props + bing_sites} - {""})
+    rows = []
+    for d in domains:
+        entry = next((v for k, v in sites_map.items() if host_of(k) == d), {})
+        rows.append({
+            "domain": d,
+            "search_console": next((p for p in gsc_props if host_of(p) == d), None),
+            "ga4_property": entry.get("ga4_property_id"),
+            "bing": any(host_of(s) == d for s in bing_sites),
+            "site_list_entry": bool(entry),
+        })
+    return rows
+
+
+def next_steps(result: dict) -> list[str]:
+    steps = []
+    if not result["agency"]["ok"]:
+        steps.append(f"Agency file: {result['agency']['detail']}")
+    if result["env"]["missing_required"]:
+        steps.append(f"Add to ~/.env (via the clipboard capture, never in chat): {', '.join(result['env']['missing_required'])}")
+    if not result["dataforseo"].get("ok"):
+        steps.append(f"DataForSEO: {result['dataforseo'].get('detail')}")
+    elif result["dataforseo"].get("low_balance"):
+        steps.append("DataForSEO balance is under $10: top it up before an audit")
+    g = result["google"]
+    if not g.get("service_account_file"):
+        steps.append("Google service account key file missing: see references/setup-facts.md")
+    if g.get("ga4_admin_api", {}).get("enabled") is False:
+        project = service_account_project() or "<your-project-id>"
+        steps.append("Optional: turn on the Analytics Admin API (https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com"
+                     f"?project={project}, signed in as the project owner) so GA4 property IDs are found automatically")
+    if not result["bing"].get("ok"):
+        steps.append(f"Bing: {result['bing'].get('detail')}")
+    if not result["skills"]["ok"]:
+        steps.append(f"Missing skills: {', '.join(result['skills']['missing'])}")
+    if not result["claude_seo_runtime"].get("ok"):
+        steps.append(f"claude-seo runtime: {result['claude_seo_runtime'].get('detail')}")
+    for row in result["sites"]:
+        gaps = [name for name, ok in (("Search Console", row["search_console"]), ("GA4", row["ga4_property"]),
+                                      ("Bing", row["bing"]), ("site list", row["site_list_entry"])) if not ok]
+        if gaps:
+            steps.append(f"{row['domain']}: missing {', '.join(gaps)} (run connect_site.py {row['domain']})")
+    return steps
+
+
+def render(r: dict) -> str:
+    yes = lambda v: "yes" if v else ("n/a" if v is None else "NO")  # noqa: E731
+    g = r["google"]
+    lines = [
+        "SHARED SETUP",
+        f"  Agency file: {r['agency'].get('access_email') or 'NO: ' + r['agency'].get('detail', '')}",
+        f"  Keys in ~/.env: {', '.join(r['env']['present']) or 'none'}",
+        f"  DataForSEO: {'ok, $' + str(r['dataforseo'].get('balance_usd')) if r['dataforseo'].get('ok') else 'NO: ' + r['dataforseo'].get('detail', '')}",
+        f"  Google service account: {g.get('service_account_email') or 'NOT SET'}",
+        f"  Search Console API: {yes((g.get('search_console') or {}).get('ok'))}   GA4 Data API: {yes((g.get('ga4_data_api') or {}).get('enabled'))}   "
+        f"GA4 Admin API: {yes((g.get('ga4_admin_api') or {}).get('enabled'))}",
+        f"  Bing key: {yes(r['bing'].get('ok'))} ({len(r['bing'].get('sites', []))} sites)   Pixabay: {yes(r['pixabay'].get('ok'))}   Moz: {yes(r['moz'].get('ok'))}",
+        f"  Skills: {yes(r['skills']['ok'])}   claude-seo runtime: {yes(r['claude_seo_runtime'].get('ok'))}",
+        "",
+        "SITES (Search Console | GA4 | Bing | site list)",
+    ]
+    on = lambda v: "yes" if v else "NO"  # noqa: E731
+    for s in r["sites"]:
+        lines.append(f"  {s['domain']:28} {on(s['search_console']):4} | {s['ga4_property'] or 'NO':22} | {on(s['bing']):4} | {on(s['site_list_entry'])}")
+    lines += ["", "NEXT STEPS"] + [f"  - {s}" for s in r["next_steps"] or ["none"]]
+    return "\n".join(lines)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--deep", action="store_true", help="also test the Moz key (uses 1 row)")
+    args = ap.parse_args()
+    result = {
+        "agency": check_agency(),
+        "env": check_env(),
+        "dataforseo": check_dataforseo(),
+        "google": check_google(),
+        "bing": check_bing(),
+        "pixabay": check_pixabay(),
+        "moz": check_moz(args.deep),
+        "skills": check_skills(),
+        "claude_seo_runtime": check_claude_seo_runtime(),
+    }
+    result["sites"] = site_matrix(result["google"], result["bing"])
+    result["next_steps"] = next_steps(result)
+    emit(result, args.json, render)
+
+
+if __name__ == "__main__":
+    main()

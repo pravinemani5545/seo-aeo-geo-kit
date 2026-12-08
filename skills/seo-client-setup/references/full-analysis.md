@@ -1,0 +1,154 @@
+# Full SEO, AEO and GEO analysis
+
+The end-to-end run for one site: a setup gate, history, specialist audit passes, the AI answer panel, live verification, the report, an owner-by-owner action plan, and a record in the playbook doc. Written from a real first audit (2026-11-26) that set the standard: 8 passes, Search Console, GA4, Bing and DataForSEO data, scores, and a plan with owners.
+
+Use it for "full analysis", "first audit", "audit <client> end to end", and the monthly or quarterly re-audit. Use plain seo-audit only when the user wants a quick generic audit.
+
+```
+Phase 0 setup gate -> 1 history -> 2 audit passes (parallel) + 3 AI panel (background)
+  -> 4 verify -> 5 report and action plan -> 6 record and hand off
+```
+
+## Where files go
+
+`<folder>` is the site's folder (see "Finding the folder" in SKILL.md): `.agents/` in an own-site repo, the client folder root for clients.
+
+```
+<folder>/
+  product-marketing.md (own sites) or the client's context files
+  prompts.csv  competitors.txt  brand.json        baseline inputs (kept for the life of the engagement)
+  audits/<date>-setup/                            connect.md, serp.json (setup and baseline)
+  audits/<date>/                                  ai-visibility panel: panel-raw.jsonl, panel.csv, panel-summary.md
+  audits/<date>-audit/
+    00-setup-gate.md  known.md
+    findings/<pass>.md   raw/
+    FULL-AUDIT-REPORT.md  ACTION-PLAN.md  audit-data.json
+```
+
+## Phase 0: setup gate
+
+Nothing is audited until this passes. Write the result to `audits/<date>-audit/00-setup-gate.md` as a table (check, status, proof, blocking or not) and show it to the user.
+
+`S=~/.claude/skills/seo-client-setup/scripts`. Run each command with `uv run --quiet --with requests --with google-auth python -I`.
+
+| # | Check | How | Blocking? |
+|---|---|---|---|
+| 1 | The folder and its context file | Read the folder's CLAUDE.md. Own sites: `.agents/product-marketing.md`. Clients: the context files from client-onboarding | Yes. If missing, create it (client-onboarding or product-marketing) |
+| 2 | Shared tools | `$S/setup_check.py`. DataForSEO works with at least $5 balance; the Google service account works; claude-seo runtime is OK; seo-audit, ai-visibility and the seo-* agents are installed | Yes. Moz, Pixabay and the Analytics Admin API are not blocking |
+| 3 | The site is reachable | Homepage returns 200 to a normal browser user agent; robots.txt loads | Yes |
+| 4 | Search Console | `$S/connect_site.py <domain> --folder <folder> --write`: read access proven with 28-day totals | Yes, unless the user asks for a public-data-only audit |
+| 5 | GA4 and Bing | Same connect run | No. Missing ones go in "Not checked" and on the access list |
+| 6 | Stray users | Connect lists Bing users who aren't ours or the client's | No. Goes on the owner's list |
+| 7 | Buyer questions and competitors | `prompts.csv` (20+ questions) and `competitors.txt` exist. If not, build them with SKILL.md part 3 (about $0.02) | Yes, but fixable here |
+| 8 | AI panel files | `$S/ai_panel_prep.py <folder> --names "<Brand>,<Other name>" --domains <domain> --country <CC>`. Fix any guessed competitor names in competitors.txt (`domain  # Name`, written the way answers write it), then rerun with `--write` | Yes, but fixable here |
+| 9 | Earlier work | The latest `audits/*-audit/` and its ACTION-PLAN.md, the project memory or the client's CLAUDE.md log, and, if agency.json sets `playbook_url`, the client's section of that playbook doc (for a Claude Doc, through the Claude Docs connector; load the docs skill first) | No, but always read when present |
+
+Rules for the gate:
+- **Fixable here:** context files, baseline inputs and panel files are local files, so build them and continue.
+- **Needs a person:** missing Search Console access, account settings or a site that's down. Stop after the gate. Tell the user exactly who does what (use connect's steps) and don't start the passes.
+- **Existing buyer questions:** never reword them, because the panel compares runs question by question. Only add new ones at the end.
+- **Budget:** state the estimate before any paid call. Typically setup about $0.02, audit passes $1 (hard cap), and the panel about $0.008 an answer (20 questions × 4 engines is about $0.64). Continue without asking when the total is under the user's cap (default $3); otherwise ask.
+
+## Phase 1: history and what's already known
+
+Write `audits/<date>-audit/known.md` before any pass starts:
+- **Settled facts and decisions** that passes must not re-report as new: intentional noindex pages, known redirects, owner decisions. Pull them from memory, CLAUDE.md files and earlier reports.
+- **The previous action plan, item by item:** fixed, still open, or can't tell. Check cheap items live (open the page, rerun the query).
+- **Open questions** for the owner. If the project's memory says to ask something every session, ask it now.
+- **The business context** in five lines: offer, market, price, brand rules (for example "no dashes in copy"), and what makes them different.
+
+Every pass prompt includes known.md.
+
+## Phase 2: audit passes (run in parallel)
+
+Spawn these with the Agent tool in one message.
+
+| Pass (agent type) | Scope | When |
+|---|---|---|
+| `seo-technical` | Crawl and indexability of every sitemap URL, robots, canonicals, redirect chains, status codes, intentional noindex, internal link depth and orphans, caching headers, security headers, rendering without JavaScript, lab Core Web Vitals on 3 templates | Always |
+| `seo-content` | Content quality and on-page: E-E-A-T, unsupported claims, templated or duplicated FAQs, titles and meta, headings, facts that disagree across pages (prices, dates, phone) | Always |
+| `seo-schema` | Every JSON-LD type, validity, @id linking, entity consistency, misleading markup | Always |
+| `seo-geo` | AI crawler access at every layer (code, CDN or Cloudflare, host), llms.txt, citability of key pages, entity clarity, agent readiness (also covers seo-agentic) | Always |
+| `seo-google` | Search Console 90 days vs the previous 90 (queries, pages, dates, brand vs non-brand), URL inspection of sitemap URLs (max 2,000 a day), sitemaps, CrUX and PageSpeed, GA4 channels including "AI Assistant" and organic landing pages | When Search Console is connected |
+| `general-purpose`: AI visibility and authority | DataForSEO over REST with uv. Google AI Overviews for every prompts.csv question (`load_async_ai_overview`; the real domain is in `breadcrumb`), LLM mentions for the brand and 2-3 core topics, ranked keywords, domain competitors, backlinks summary compared with the last audit, Bing query and link stats. Budget-check every batch with `~/.claude/skills/seo/scripts/dataforseo_costs.py check/log`. Hard cap $1 | Always |
+| `seo-sxo` | Search experience: what Google ranks for the top money searches vs the client's target page, page-type mismatch, which page should own which search, calls to action | Always |
+| `seo-local` | Business Profiles (duplicates, eligibility), NAP consistency, reviews, citations, local schema | When there's an address, a service area or a Business Profile |
+| `seo-ecommerce` / `seo-backlinks` / `seo-maps` / `seo-drift` / `seo-cluster` | Product schema / Moz link data / geo-grid ranks (DataForSEO, extra cost) / regression against a stored baseline / topic clusters | Only when the site type or the question calls for it |
+
+Prompt template for each pass (fill in the brackets):
+
+```
+<Pass name> for https://<domain> (<one-line business description>). Business context: <folder>/product-marketing.md (or the client context file). Already known, don't re-report as new (say if still true or fixed): <folder>/audits/<date>-audit/known.md.
+Scope: <scope from the table, plus anything site-specific>.
+Rules: read-only; don't edit code, config, sites or accounts. Python through uv (`uv run --with <pkg> python ...`), never system pip. agent-browser only with your own session (AGENT_BROWSER_SESSION=<slug>-audit-<pass>) and close it when done. Never print secrets; read keys from ~/.env inside scripts.
+Write findings to <folder>/audits/<date>-audit/findings/<pass>.md: a partial file after your first pass, then the complete version. Each finding: title, severity (Critical/High/Medium/Low), evidence (URL, header, file:line or data row), and the specific fix. Save raw data under .../raw/.
+Reply in under 400 words: a 0-100 score for your category, top findings by severity, what's in good shape, and anything you couldn't check.
+```
+
+If a pass hits its turn limit, continue it with SendMessage instead of starting it again. Its partial findings file is already saved.
+
+## Phase 3: AI answer panel (background, alongside phase 2)
+
+Uses the ai-visibility skill. It asks every prompts.csv question to ChatGPT, Google AI Mode, Perplexity and Gemini, then scores two things: whether the answer **names** the brand and whether it **cites** the brand's pages.
+
+```bash
+cd <folder>; P=~/.claude/skills/ai-visibility/scripts
+uv run --no-project --python 3.12 python $P/panel.py . --dry-run     # free: counts the calls
+uv run --no-project --python 3.12 python $P/panel.py .               # run in the background; it resumes if interrupted
+uv run --no-project --python 3.12 python $P/report.py . <date> [--compare <earlier date>]
+```
+
+Then follow ai-visibility's method:
+- Read every named hit and five misses.
+- Sort the gaps into its four levers: Access, Extract, Corroborate, Remember.
+- List the independent pages engines cite for best-of questions. That's the outreach list.
+
+On the first run, say it's the baseline. On later runs, call a change real only if it holds across two runs.
+
+## Phase 4: verify before reporting
+
+- Re-check every Critical and High finding live: open the page, read the header or rerun the query. Mark the confirmed ones "(checked live)", and downgrade or drop the ones that don't hold up.
+- Check scores and counts against the raw files, not just the pass summaries.
+- Make sure no finding contradicts known.md without saying so explicitly.
+
+## Phase 5: report and action plan
+
+**`FULL-AUDIT-REPORT.md`**
+1. **Header:** date, passes run, data sources, DataForSEO spend, and the earlier audits it builds on.
+2. **Executive summary:**
+   - the SEO Health Score with seo-audit's category weights (Technical 22, Content 23, On-page 20, Schema 10, Core Web Vitals 10, AI readiness 10, Images 5)
+   - Local reported separately, not weighted
+   - the AI panel headline: named x of y, cited x of y
+3. **Since the last audit:** fixed, still open, new. Score change by category.
+4. **Top issues (max 5), then quick wins:** code changes under an hour each.
+5. **Category summaries:** one short paragraph each, pointing to `findings/<pass>.md`.
+6. **Not checked:** everything skipped, missing access, or measured from one location or day.
+
+**`ACTION-PLAN.md`**
+- **Owners line:** name the real people, for example "Sam, the owner (business decisions and Google accounts), Alex, the consultant (accounts, outreach), Claude (code and content changes in the repo, deployed after Alex approves)". When you work through another agency: the client contact, you or that agency, Claude.
+- **Sections:** Critical (this week), High (within two weeks), Medium (this month), Low (backlog), and "Leave alone", listing things that look like issues but aren't worth doing, with the reason.
+- **Rows:** # | action | owner | evidence (findings file and line, or URL). Each row is one concrete action, with a deadline where one exists.
+- **Questions:** anything only the owner can answer goes in as an action for them.
+
+**`audit-data.json`:** seo-audit's shape (`summary`, `categories`, `action_plan`, `artifacts`), so `claude-seo run google_report.py --type full` can make the PDF.
+
+## Phase 6: record and hand off
+
+- **Playbook doc:** add a dated "Audit <date>" section to the client's tab with the score, AI panel headline, top 5 actions, spend and the folder path. Don't rewrite other sections.
+- **Clients:** add a log line to their CLAUDE.md. **Own repos:** add or update a project memory note pointing to the ACTION-PLAN. Follow the project's own rule for where manual to-dos go (an admin portal, a task tracker).
+- **PDF:** offer it (`google_report.py --type full`). Don't make it unasked.
+- **The reply** to the user:
+  1. Score, and the change since last time.
+  2. The AI panel headline.
+  3. Top 5 issues, with "checked live" where it applies.
+  4. **Next steps by owner:** what you do, what the client or owner does, and what Claude can do next once approved, with the exact first fix it would make.
+  5. Anything blocked on access or a decision.
+  6. Spend, and the file paths.
+
+## Rules for the whole run
+
+- **Read-only until the plan is approved.** No code edits, deploys, account changes, outreach or posts during the analysis. Fixes come after the user picks them from the action plan, and code fixes show the diff before deploying.
+- **Facts come from a script result or a page you opened.** Write "not checked" rather than guessing. Third-party numbers carry their source and date.
+- **Health-industry clients:** no fake reviews, testimonials, Reddit accounts or undisclosed posts in any recommendation.
+- **Tooling:** if the DataForSEO connector isn't loaded, use its REST API from Python with uv. Never print credentials. The PullPush Reddit archive refuses automated scraping, so don't use it.
+- **Browsers:** close every agent-browser session you opened before finishing.

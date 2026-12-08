@@ -1,0 +1,13 @@
+{
+  "agency_name": "Acme SEO",
+  "access_email": "you@your-agency.com",
+  "our_accounts": [
+    "you@your-agency.com",
+    "you.personal@gmail.com"
+  ],
+  "client_roots": [
+    "~/clients"
+  ],
+  "teardowns_root": "~/teardowns",
+  "playbook_url": ""
+}

@@ -1,0 +1,250 @@
+"""Shared helpers for the seo-client-setup scripts.
+
+Rules every script follows:
+- Secrets come from ~/.env and the claude-seo config and are never printed.
+  Everything that reaches stdout goes through emit(), which redacts any
+  secret value it finds.
+- The claude-seo config (~/.config/claude-seo/google-api.json) keeps the
+  format the existing seo-google scripts read, including the `sites` map.
+- Who "we" are (access email, our accounts, client folders) comes from the
+  agency file, ~/.config/seo-aeo-geo-kit/agency.json. It holds no secrets.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+HOME = Path.home()
+ENV_PATH = HOME / ".env"
+CONFIG_DIR = Path(os.environ.get("CLAUDE_SEO_PROFILE_DIR") or HOME / ".config" / "claude-seo")
+CONFIG_PATH = CONFIG_DIR / "google-api.json"
+SEO_SCRIPTS = HOME / ".claude" / "skills" / "seo" / "scripts"
+AGENCY_PATH = Path(os.environ.get("SEO_KIT_AGENCY") or HOME / ".config" / "seo-aeo-geo-kit" / "agency.json")
+
+
+def load_agency() -> dict:
+    """The agency file as a dict, or {} when it's missing or unreadable."""
+    try:
+        data = json.loads(AGENCY_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+AGENCY = load_agency()
+
+# The login clients add to their tools (Search Console, GA4, Bing, Tag Manager).
+ACCESS_EMAIL = (AGENCY.get("access_email") or "").strip()
+
+# Where client folders live. Own sites are found by --folder.
+CLIENT_ROOTS = [Path(os.path.expanduser(p)) for p in AGENCY.get("client_roots") or []]
+
+# Accounts that belong to us. Anything else with access to a client's tools
+# is reported for review (it may be the client's own staff, or a stray user).
+# The service account is added where it's used (see service_account_email()).
+OUR_ACCOUNTS = {a.strip().lower() for a in AGENCY.get("our_accounts") or [] if a.strip()}
+if ACCESS_EMAIL:
+    OUR_ACCOUNTS.add(ACCESS_EMAIL.lower())
+
+GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
+GA_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
+
+
+# ---------------------------------------------------------------- env and secrets
+
+def read_env() -> dict[str, str]:
+    """Return NAME -> value from ~/.env (export lines or plain NAME=value)."""
+    values: dict[str, str] = {}
+    if not ENV_PATH.exists():
+        return values
+    for raw in ENV_PATH.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):]
+        if "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            values[name] = value
+    return values
+
+
+def _secret_values() -> list[str]:
+    secrets = [v for v in read_env().values() if len(v) >= 8]
+    cfg = load_config()
+    for key in ("api_key", "client_secret"):
+        if isinstance(cfg.get(key), str) and len(cfg[key]) >= 8:
+            secrets.append(cfg[key])
+    return sorted(set(secrets), key=len, reverse=True)
+
+
+def redact(obj):
+    """Replace any known secret value inside strings with <redacted>."""
+    secrets = _secret_values()
+
+    def clean(value):
+        if isinstance(value, str):
+            for secret in secrets:
+                if secret in value:
+                    value = value.replace(secret, "<redacted>")
+            return re.sub(r"(apikey|api_key|key|password)=([^&\s\"']+)", r"\1=<redacted>", value, flags=re.I)
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        return value
+
+    return clean(obj)
+
+
+def emit(obj, as_json: bool, render=None) -> None:
+    """Print a result, redacted. JSON when asked, else render(obj) text."""
+    safe = redact(obj)
+    if as_json or render is None:
+        print(json.dumps(safe, indent=2, default=str))
+    else:
+        print(render(safe))
+
+
+# ---------------------------------------------------------------- claude-seo config
+
+def load_config() -> dict:
+    try:
+        return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_config(cfg: dict) -> str:
+    """Back up once per day, then write atomically with 0600 permissions."""
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    backup = CONFIG_PATH.with_name(f"{CONFIG_PATH.name}.bak-{dt.date.today().isoformat()}")
+    if CONFIG_PATH.exists() and not backup.exists():
+        shutil.copy2(CONFIG_PATH, backup)
+        os.chmod(backup, 0o600)
+    fd, tmp = tempfile.mkstemp(dir=CONFIG_DIR, prefix=".google-api.", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(cfg, fh, indent=2)
+            fh.write("\n")
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, CONFIG_PATH)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    return str(backup) if backup.exists() else ""
+
+
+def service_account_path() -> Path | None:
+    raw = load_config().get("service_account_path")
+    return Path(os.path.expanduser(raw)) if raw else None
+
+
+def _service_account_field(name: str) -> str | None:
+    """Read one public field of the key file; the file also holds a private key."""
+    path = service_account_path()
+    if not path or not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get(name)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def service_account_email() -> str | None:
+    return _service_account_field("client_email")
+
+
+def service_account_project() -> str | None:
+    return _service_account_field("project_id")
+
+
+def google_session(scopes: list[str]):
+    """AuthorizedSession for the service account, or None if it isn't set up."""
+    path = service_account_path()
+    if not path or not path.exists():
+        return None
+    from google.auth.transport.requests import AuthorizedSession
+    from google.oauth2 import service_account
+
+    creds = service_account.Credentials.from_service_account_file(str(path), scopes=scopes)
+    return AuthorizedSession(creds)
+
+
+# ---------------------------------------------------------------- domains
+
+def normalize_domain(value: str) -> str:
+    """Bare hostname without www, lowercase: 'https://www.X.com/a' -> 'x.com'."""
+    text = value.strip()
+    if text.startswith("sc-domain:"):
+        text = text[len("sc-domain:"):]
+    host = urlsplit(text if "://" in text else f"//{text}").hostname
+    if not host:
+        raise ValueError(f"Not a domain or URL: {value!r}")
+    host = host.rstrip(".").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def host_of(url: str) -> str:
+    try:
+        return normalize_domain(url)
+    except ValueError:
+        return ""
+
+
+# ---------------------------------------------------------------- folders
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def find_client_folder(name_or_domain: str) -> Path | None:
+    """Find a client folder by slug, name or the domain mentioned in its CLAUDE.md."""
+    wanted = _slug(name_or_domain.split(".")[0]) if "." in name_or_domain else _slug(name_or_domain)
+    domain = ""
+    if "." in name_or_domain:
+        try:
+            domain = normalize_domain(name_or_domain)
+        except ValueError:
+            domain = ""
+    candidates = []
+    for root in CLIENT_ROOTS:
+        if not root.exists():
+            continue
+        for folder in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(("_", "."))):
+            if _slug(folder.name) == wanted or (wanted and _slug(folder.name).startswith(wanted)):
+                candidates.append(folder)
+                continue
+            if domain:
+                claude_md = folder / "CLAUDE.md"
+                # The domain as a site, not inside an email address such as you@example.com.
+                pattern = re.compile(r"(?<![@\w.-])(www\.)?" + re.escape(domain) + r"(?![\w-])")
+                try:
+                    if claude_md.exists() and pattern.search(claude_md.read_text(encoding="utf-8", errors="ignore").lower()):
+                        candidates.append(folder)
+                except OSError:
+                    pass
+    return candidates[0] if candidates else None
+
+
+def today() -> str:
+    return dt.date.today().isoformat()
+
+
+def die(message: str, code: int = 1) -> None:
+    print(json.dumps({"error": message}), file=sys.stderr)
+    sys.exit(code)

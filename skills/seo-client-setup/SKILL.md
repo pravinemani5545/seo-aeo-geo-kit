@@ -1,0 +1,144 @@
+---
+name: seo-client-setup
+description: Check and connect the SEO, AEO and GEO setup for a client or one of your own sites, draft the inputs a first audit needs, and run the full end-to-end analysis. Use this whenever the user asks whether the SEO tools or keys are set up or working, says a client has given access (Search Console, GA4, Bing), wants a site connected or added to claude-seo, asks for buyer questions, AI prompts to track or a competitor list, wants a site ready for its first audit, or asks for a full SEO/AEO/GEO analysis, a first audit, a re-audit or "audit <client> end to end". The full analysis gates on setup first, then runs the seo-audit passes and the ai-visibility panel and ends with an owner-by-owner action plan and next steps. It runs live checks (DataForSEO, the Google service account, Bing, Moz), records what is connected, flags stray users and lists exactly what the user or client still has to do. Use it even when the user just says "is everything connected for X", "X sent access" or "run the full analysis for X".
+---
+
+# SEO client setup
+
+This skill takes a site from "context files written" to "ready for its first audit", and runs the full analysis. It works for client sites and your own sites.
+
+```
+client-onboarding (context files) -> seo-client-setup: check + connect + baseline inputs -> full analysis
+```
+
+It has four parts. Run the ones the request needs:
+1. **Check**: is the shared setup working?
+2. **Connect**: is this site's Search Console, GA4 and Bing access live? Record it.
+3. **Baseline inputs**: the buyer questions (`prompts.csv`), competitor list (`competitors.txt`) and AI panel file (`brand.json`).
+4. **Full analysis**: for "full analysis", "first audit", "re-audit" or "audit X end to end", read `references/full-analysis.md` and follow it phase by phase. It starts with a setup gate built from parts 1 to 3 and stops if anything blocking is missing, then runs the seo-audit passes and the ai-visibility panel and ends with the report, the action plan and next steps.
+
+Read `references/setup-facts.md` first. It says where every key, login and config lives and lists the gotchas already found. If it doesn't exist yet, this is a new install: read `references/setup-facts.example.md` and help the user create theirs as setup goes. The scripts check everything live, so trust their output over that file for status.
+
+Agency details live in `~/.config/seo-aeo-geo-kit/agency.json` (no secrets): `access_email` (the login clients add to their tools), `our_accounts`, `client_roots`, `teardowns_root` and an optional `playbook_url`. The scripts read it; `setup_check.py` reports it if it's missing.
+
+## Running the scripts
+
+All scripts live in `~/.claude/skills/seo-client-setup/scripts/`. Run them with uv from any folder:
+
+```bash
+S=~/.claude/skills/seo-client-setup/scripts
+uv run --quiet --with requests --with google-auth python -I $S/<script>.py <args>
+```
+
+Add `--json` when you need to parse the output. The scripts read secrets from `~/.env` and the claude-seo config and redact them from everything they print. Never print or paste a key yourself: if a step needs a key's value, pass it inside a script, not on a command line you show.
+
+## Finding the folder
+
+Work out where the site's files belong before writing anything:
+- **Client:** `<client root>/<slug>/`, under one of the `client_roots` in agency.json. If the folder already has its own CLAUDE.md (a build project or a team's rules), add files next to it and never replace it.
+- **Own site:** the repo, with files in `.agents/`. Pass `--folder` to the scripts.
+
+`connect_site.py` finds client folders by name or domain on its own. If none matches and the site is a client, offer to run client-onboarding first.
+
+## 1. Check the shared setup
+
+```bash
+uv run --quiet --with requests --with google-auth python -I $S/setup_check.py
+```
+
+It reports:
+- the key names in `~/.env` (never values)
+- the DataForSEO balance
+- the service account and what it can read in Search Console
+- whether the GA4 Data and Admin APIs are on
+- the Bing key's sites
+- Pixabay and Moz (Moz is only tested with `--deep`, which uses one Moz row)
+- installed skills and the claude-seo runtime
+- a per-site table: Search Console, GA4, Bing, site list
+
+Nothing changes. Show the user the table and the next steps in plain words. Don't paste the raw JSON.
+
+## 2. Connect a site
+
+Use this when a client says they've granted access, or the user asks whether a site is connected.
+
+1. Run a dry run first:
+   ```bash
+   uv run --quiet --with requests --with google-auth python -I $S/connect_site.py example.com [--ga4 123456789] [--known owner@client.com]
+   ```
+   - **Search Console:** finds the property (Domain property first) and proves read access with 28 days of totals and top queries.
+   - **GA4:** tests the property ID given, or the one already in the site list. Without either, it looks the property up through the Analytics Admin API, which only works once that API is on (see setup-facts). Otherwise, ask the user once for the property ID: it's the plain number under Admin, then Property details, not the `G-` tag.
+   - **Bing:** confirms the site is in the key's Bing login and lists everyone with access. Users who aren't ours and aren't at the client's domain come back as "users to review". Emails in the client's CLAUDE.md count as the client's; pass any others with `--known`.
+2. If anything is connected, rerun with `--write`. It records the site in the claude-seo `sites` map, with a dated backup and 0600 permissions. It marks the matching Pending rows in the client's `access.md` and saves `audits/<date>-setup/connect.md`. These are local files only, and they're what "connect" means, so no extra confirmation is needed.
+3. Report back:
+   - a short table of Search Console, GA4 and Bing
+   - the Search Console clicks and impressions as proof
+   - GA4's "AI Assistant" channel, if it has sessions
+   - any Bing users to review
+   - who has to do what next, using the script's exact steps
+
+Never add or remove users in Google or Bing yourself, and never sign in for the user. Those are account changes the owner makes.
+
+## 3. Baseline inputs: buyer questions and competitors
+
+These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Overviews name) and every comparison later. They need to sound like real buyers, so build them from evidence, not imagination.
+
+1. **Context first.** Read `.agents/product-marketing.md`. If it's missing, create it: client-onboarding for clients, product-marketing for own sites. Take the market (city or country), the offer and the brand name from it.
+2. **Real searches.** Pull 90 days of Search Console queries (Search Console must be connected):
+   ```bash
+   ~/.claude/skills/seo/scripts/claude-seo run gsc_query.py --property sc-domain:example.com --days 90 --dimensions query --limit 300 --json
+   ```
+   Use the property connect found. `--domain example.com` also works once the site is in the site list.
+   Split brand from non-brand. Note the buying words people use (course, training, cost, near me, best, vs, legit, reviews).
+3. **The results page.** Pick 5 to 8 non-brand buying searches from step 2, adding the market where it fits ("bookkeeping training toronto"). Run them through Google results:
+   ```bash
+   uv run --quiet --with requests python -I $S/serp_landscape.py "search one" "search two" --location "Toronto,Ontario,Canada" --out <folder>/audits/<date>-setup/serp.json
+   ```
+   It costs about $0.002 a search and checks the shared DataForSEO budget first. If it exits with "needs approval", tell the user the estimate and rerun with `--yes` only after they agree. The output shows:
+   - map-pack businesses
+   - top titles
+   - whether an AI Overview appears and which sites it cites
+   - People Also Ask questions
+4. **Competitors.** Collect candidates from the map pack, the organic titles, the AI Overview sources and the context file. Google hides most result domains, so guess each business's domain and confirm it:
+   ```bash
+   uv run --quiet --with requests python -I $S/verify_domains.py "Business Name=domain.com" ...
+   ```
+   Write `competitors.txt`: confirmed domains one per line under `#` group headings, and unconfirmed names as comments. Leave out directories, job boards, Reddit and Quora; they're channels, not competitors.
+5. **Buyer questions.** Write `prompts.csv` with the header `question,intent,priority,group`, the format the ai-visibility panel reads. Write 20 questions unless the user asks for 40.
+   - **Phrasing:** each question is how a person would ask an AI assistant, in their words: "best bookkeeping course in Canada", "how much does bookkeeping training cost in Toronto".
+   - **Evidence:** each one traces to a real Search Console query, a People Also Ask question or the results page. Don't invent demand.
+   - **Mix for 20:** about 8 `best-of` ("best X in <market>", "X course online"), 3 `cost`, 3 `branded` ("is <brand> legit", "<brand> reviews"), 2 `compare`, and 4 `how-to` questions that lead to the offer ("how to become…", "is X worth it"). Use `rules` for questions about regulations or eligibility. Branded questions are reported apart and never count toward visibility.
+   - **Priority:** 1 for the closest to a purchase and for reputation risks, 2 for the rest of the core, 3 for nice-to-track.
+   - **Group:** `core`, or a section name when one brand has several offers (for example `health`, `media`).
+   - **Competitor names** in no more than two questions. AI answers name competitors on their own; that's what we measure.
+   - **Once used, never reword a question.** Runs are compared question by question, so add new ones at the end instead.
+6. **Where files go.**
+   - **Client folders:** the folder root, as in the template. **Own sites:** `.agents/`.
+   - **If a file already has real content:** merge new rows and say what was added, rather than overwriting.
+   - **For clients:** add a Log line to their CLAUDE.md, for example `2026-11-26: buyer questions and competitors drafted (seo-client-setup)`.
+7. **AI panel files.** The ai-visibility panel also needs `brand.json`: country, our names, our domains and competitor names. Build it, and bring an older `prompts.csv` (intents buyer, brand, comparison, research, no group) into the panel format:
+   ```bash
+   uv run --quiet --with requests python -I $S/ai_panel_prep.py <folder> --names "Brand,Other Name" --domains example.com --country CA
+   ```
+   - The dry run shows the plan. Competitor names it had to guess from homepages are marked; answers are matched on names as whole words, case-sensitively.
+   - Write any corrected names into competitors.txt as `domain  # Name`, then rerun with `--write`. It keeps dated backups, merges into an existing brand.json and never rewords a question.
+   - It also prints the panel cost (about $0.008 an answer, 4 engines).
+
+## Rules
+
+- **Secrets:** read only from `~/.env` and the claude-seo config, inside scripts. Never echo them.
+- **Paid calls:** go through the budget check. Anything that needs approval waits for the user's yes.
+- **Live changes** to a site (an IndexNow key file, robots.txt, tags) and **account changes** (adding or removing users, enabling APIs, importing sites) are proposed, not done.
+- **Facts:** every claim in a report comes from a script result or a page you opened. Write "not checked" rather than guessing.
+
+## Handoff
+
+End with:
+- **Status:** one line per tool (connected or missing, with proof).
+- **Files:** what was written, with paths.
+- **Who does what next.** Usually the user or the client:
+  - grant access
+  - turn on the Analytics Admin API
+  - import the site into Bing
+  - review a stray user
+- **What's ready:** when Search Console is connected and prompts.csv, competitors.txt and brand.json exist, the site is ready for the full analysis (`references/full-analysis.md`). Its setup gate re-checks all of this before it audits anything.
