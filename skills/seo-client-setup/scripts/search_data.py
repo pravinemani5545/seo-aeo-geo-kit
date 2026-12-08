@@ -7,6 +7,7 @@ callers go through common.emit, which redacts secrets. All of these calls are fr
 from __future__ import annotations
 
 import calendar
+import csv
 import datetime as dt
 import json
 import re
@@ -181,6 +182,46 @@ def gsc_movers(session, prop: str, cur: tuple[dt.date, dt.date], prev: tuple[dt.
             "lost": [d for d in diffs if d["change"] < 0][:n]}
 
 
+def gsc_query_table(session, prop: str, start: dt.date, end: dt.date, limit: int = 25000) -> list[dict]:
+    """Every query the site appeared for in the period (up to `limit`), most clicks first."""
+    return [{"query": r["keys"][0], "clicks": r["clicks"], "impressions": r["impressions"], "position": round(r["position"], 1)}
+            for r in gsc_rows(session, prop, start, end, dimensions=["query"], limit=limit)]
+
+
+def ranking_distribution(table: list[dict]) -> dict:
+    """How many queries sit in each band of average position (rounded to the nearest whole position)."""
+    bands = {"top3": 0, "p4_10": 0, "p11_20": 0, "p21_plus": 0}
+    for r in table:
+        p = r["position"]
+        bands["top3" if p < 3.5 else "p4_10" if p < 10.5 else "p11_20" if p < 20.5 else "p21_plus"] += 1
+    bands["top10"] = bands["top3"] + bands["p4_10"]
+    bands["queries"] = len(table)
+    return bands
+
+
+def read_keywords(folder: Path) -> list[dict]:
+    """The tracked searches in keywords.csv (keyword,page,priority,notes). Blank and # lines are skipped."""
+    path = folder / "keywords.csv"
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = [{k: (v or "").strip() for k, v in row.items() if k} for row in csv.DictReader(f)]
+    return [r for r in rows if r.get("keyword") and not r["keyword"].startswith("#")]
+
+
+def tracked_keywords(keywords: list[dict], now: list[dict], before: list[dict]) -> list[dict]:
+    """Each tracked keyword's position and clicks in two query tables (exact match, case-insensitive)."""
+    cur = {r["query"].lower(): r for r in now}
+    prev = {r["query"].lower(): r for r in before}
+    out = []
+    for k in keywords:
+        a, b = cur.get(k["keyword"].lower()), prev.get(k["keyword"].lower())
+        out.append({"keyword": k["keyword"], "priority": k.get("priority") or "", "page": k.get("page") or "",
+                    "position": a["position"] if a else None, "position_before": b["position"] if b else None,
+                    "clicks": a["clicks"] if a else 0, "impressions": a["impressions"] if a else 0})
+    return out
+
+
 def gsc_sitemaps(session, prop: str) -> list[dict]:
     r = session.get(_gsc_url(prop, "sitemaps"), timeout=TIMEOUT)
     r.raise_for_status()
@@ -248,6 +289,17 @@ def ga4_ai_sessions(session, prop: str, start: dt.date, end: dt.date) -> dict:
             "by_source": dict(sorted(by_source.items(), key=lambda kv: -kv[1]))}
 
 
+def ga4_ai_landing_pages(session, prop: str, start: dt.date, end: dt.date, n: int = 10) -> list[dict]:
+    """The pages AI assistants send visitors to, most sessions first."""
+    rows = ga4_report(session, prop, [(start, end)], ["sessionDefaultChannelGroup", "sessionSource", "landingPage"], ["sessions"])
+    pages: dict[str, int] = {}
+    for r in rows:
+        group, source = r["sessionDefaultChannelGroup"], (r["sessionSource"] or "").lower()
+        if group.lower().startswith("ai") or (group == "Referral" and AI_HOSTS.search(source)):
+            pages[r["landingPage"] or "(not set)"] = pages.get(r["landingPage"] or "(not set)", 0) + int(r["sessions"])
+    return [{"page": k, "sessions": v} for k, v in sorted(pages.items(), key=lambda kv: -kv[1])[:n]]
+
+
 def ga4_by_month(session, prop: str, first_month: str, last_month: str) -> dict[str, dict]:
     """Organic Search sessions and key events per month."""
     start, _ = month_range(first_month)
@@ -284,14 +336,17 @@ def bing_traffic(domain: str, start: dt.date, end: dt.date) -> dict:
     sites = [s["Url"] for s in r.json().get("d") or [] if host_of(s.get("Url", "")) == domain]
     if not sites:
         return {"ok": False, "detail": "site not in the Bing account"}
-    clicks = impressions = 0
+    clicks = impressions = days = 0
     for site in sites:
         stats = requests.get(f"{BING}/GetRankAndTrafficStats", params={"apikey": key, "siteUrl": site}, timeout=TIMEOUT)
         for row in (stats.json().get("d") or []) if stats.ok else []:
             day = _bing_day(row.get("Date", ""))
             if day and start <= day <= end:
+                days += 1
                 clicks += row.get("Clicks", 0)
                 impressions += row.get("Impressions", 0)
+    if not days:  # Bing keeps about six months: an older period has no data, which is not zero clicks
+        return {"ok": False, "detail": "Bing has no data for this period"}
     return {"ok": True, "sites": sites, "clicks": clicks, "impressions": impressions}
 
 

@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from metrics_lib import (DEFAULT_KPIS, LABELS, TARGET_FIELDS, collect, fmt, panel_days,  # noqa: E402
+from metrics_lib import (DEFAULT_KPIS, LABELS, TARGET_FIELDS, collect, fmt, label, panel_days,  # noqa: E402
                          panel_metrics, panel_summary, read_targets, sd, session, target_status)
 from common import emit  # noqa: E402  (path set up by metrics_lib)
 
@@ -48,7 +48,7 @@ def cmd_init(args) -> None:
     if unknown:
         sys.exit(f"Unknown metrics: {', '.join(unknown)} (see references/metrics.md)")
     site = sd.site_properties(folder, args.domain)
-    values = collect(folder, site, session(), *sd.month_range(month), links=args.links)
+    values = collect(folder, site, session(), *sd.month_range(month), links=args.links, period=month, months=[month])
     panel_note = f"panel run {values['panel_day']}" if values.get("panel_day") else ""
     if not values.get("panel_day") and panel_days(folder):
         # The first panel usually runs after the baseline month ends: it is the AI baseline.
@@ -62,7 +62,7 @@ def cmd_init(args) -> None:
     rows = []
     for m in metrics:
         v = values.get(m)
-        note = panel_note if m in ("ai_named_rate", "ai_cited_rate", "ai_share_of_voice") else (
+        note = panel_note if m.startswith(("ai_named", "ai_cited", "ai_share", "ai_recommended", "aio_")) else (
             ga4_note if m in ("organic_sessions", "organic_key_events", "ai_referral_sessions") else "")
         rows.append({"metric": m, "baseline": "" if v is None else (f"{v:.4f}" if isinstance(v, float) else str(v)),
                      "baseline_period": month, "target": "", "stretch": "", "due": due, "owner": "", "notes": note})
@@ -98,11 +98,11 @@ def cmd_status(args) -> None:
         sys.exit("No targets.csv: run `init` first")
     month = args.month or sd.last_full_month()
     start, end = sd.month_range(month)
-    values = collect(folder, sd.site_properties(folder, args.domain), session(), start, end)
+    values = collect(folder, sd.site_properties(folder, args.domain), session(), start, end, period=month, months=[month])
     out = []
     for r in rows:
         actual = values.get(r["metric"])
-        out.append({"metric": r["metric"], "label": LABELS.get(r["metric"], r["metric"]),
+        out.append({"metric": r["metric"], "label": label(r["metric"]),
                     "baseline": r["baseline"], "actual": actual, "target": r["target"], "due": r["due"],
                     "status": target_status(r["metric"], actual, r, end)})
 

@@ -24,7 +24,8 @@ import search_data as sd  # noqa: E402
 from common import GA_SCOPE, GSC_SCOPE, SEO_SCRIPTS, google_session, read_env  # noqa: E402
 
 LOWER_IS_BETTER = {"avg_position"}
-RATES = {"ctr", "ai_named_rate", "ai_cited_rate", "ai_share_of_voice"}
+RATES = {"ctr", "ai_named_rate", "ai_cited_rate", "ai_share_of_voice", "ai_recommended_rate",
+         "aio_shown_rate", "aio_named_rate", "aio_cited_rate"}
 LABELS = {
     "organic_key_events": "Key events from Google search",
     "organic_sessions": "Visits from Google search",
@@ -38,8 +39,23 @@ LABELS = {
     "ai_named_rate": "AI answers naming us",
     "ai_cited_rate": "AI answers citing our pages",
     "ai_share_of_voice": "AI share of voice",
+    "ai_recommended_rate": "AI answers recommending us",
+    "aio_shown_rate": "Questions showing a Google AI Overview",
+    "aio_named_rate": "AI Overviews naming us",
+    "aio_cited_rate": "AI Overviews citing our pages",
+    "queries_top3": "Queries in Google's top 3",
+    "queries_top10": "Queries in Google's top 10",
+    "tracked_top10": "Tracked keywords in the top 10",
     "referring_domains": "Referring domains",
 }
+MANUAL_FILE = "metrics-manual.csv"
+MANUAL_FIELDS = ["period", "metric", "value"]
+
+
+def label(metric: str) -> str:
+    if metric.startswith("manual:"):
+        return metric[7:].replace("_", " ").replace("-", " ").capitalize()
+    return LABELS.get(metric, metric)
 DEFAULT_KPIS = ["organic_key_events", "organic_sessions", "nonbrand_clicks", "organic_clicks",
                 "ai_referral_sessions", "ai_named_rate", "ai_share_of_voice"]
 TARGET_FIELDS = ["metric", "baseline", "baseline_period", "target", "stretch", "due", "owner", "notes"]
@@ -61,16 +77,23 @@ def panel_days(folder: Path) -> list[str]:
     return sorted(d.name for d in audits.iterdir() if (d / "panel-raw.jsonl").exists())
 
 
+_PANEL_CACHE: dict = {}
+
+
 def panel_summary(folder: Path, day: str, compare: str | None = None) -> dict:
-    """panel-summary.json for a run, written by ai-visibility's report.py --json when missing."""
-    path = folder / "audits" / day / "panel-summary.json"
-    if not path.exists() or compare:
+    """A run's scored summary, from ai-visibility's report.py --json. Scored once per process, so the
+    numbers always come from the current rules."""
+    key = (str(folder), day, compare)
+    if key not in _PANEL_CACHE:
         script = SKILLS / "ai-visibility" / "scripts" / "report.py"
         cmd = ["uv", "run", "--quiet", "--no-project", "--python", "3.12", "python", str(script), str(folder), day, "--json"]
         if compare:
             cmd += ["--compare", compare]
-        subprocess.run(cmd, capture_output=True, text=True, timeout=300, check=True)
-    return json.loads(path.read_text(encoding="utf-8"))
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        if done.returncode:
+            raise RuntimeError(f"Scoring the {day} panel failed: {(done.stderr or done.stdout)[-300:]}")
+        _PANEL_CACHE[key] = json.loads((folder / "audits" / day / "panel-summary.json").read_text(encoding="utf-8"))
+    return _PANEL_CACHE[key]
 
 
 def panel_for(folder: Path, end: dt.date) -> tuple[str | None, str | None]:
@@ -81,9 +104,51 @@ def panel_for(folder: Path, end: dt.date) -> tuple[str | None, str | None]:
 
 def panel_metrics(summary: dict) -> dict:
     n = summary.get("answers") or 0
+    share = lambda r: round(r["k"] / r["n"], 4) if r and r.get("n") else None  # noqa: E731
+    google = summary.get("google") or {}
     return {"ai_named_rate": round(summary["named"] / n, 4) if n else None,
             "ai_cited_rate": round(summary["cited"] / n, 4) if n else None,
-            "ai_share_of_voice": (summary.get("share_of_voice") or {}).get("value")}
+            "ai_share_of_voice": (summary.get("share_of_voice") or {}).get("value"),
+            "ai_recommended_rate": share((summary.get("review") or {}).get("recommended")),
+            "aio_shown_rate": share(google.get("shown")), "aio_named_rate": share(google.get("named")),
+            "aio_cited_rate": share(google.get("cited"))}
+
+
+# ---------------------------------------------------------------- numbers entered by hand
+
+def read_manual(folder: Path) -> dict[str, dict[str, float]]:
+    """metrics-manual.csv as {period: {name: value}}: numbers the kit can't pull (CRM leads, another analytics tool)."""
+    path = folder / MANUAL_FILE
+    out: dict[str, dict[str, float]] = {}
+    if path.exists():
+        with path.open(newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                try:
+                    out.setdefault(row["period"].strip(), {})[row["metric"].strip()] = float(row["value"])
+                except (KeyError, ValueError, AttributeError):
+                    continue
+    return out
+
+
+def set_manual(folder: Path, period: str, values: dict[str, float]) -> None:
+    data = read_manual(folder)
+    data.setdefault(period, {}).update(values)
+    with (folder / MANUAL_FILE).open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(MANUAL_FIELDS)
+        for per in sorted(data):
+            for name in sorted(data[per]):
+                w.writerow([per, name, f"{data[per][name]:g}"])
+
+
+def manual_values(folder: Path, period: str | None, months: list[str] | None) -> dict[str, float]:
+    """manual:<name> values for a period: its own row, else the sum of its months when every month has one."""
+    data = read_manual(folder)
+    out = {f"manual:{k}": v for k, v in data.get(period or "", {}).items()}
+    for name in {n for m in months or [] for n in data.get(m, {})}:
+        if f"manual:{name}" not in out and all(name in data.get(m, {}) for m in months or []):
+            out[f"manual:{name}"] = sum(data[m][name] for m in months)
+    return out
 
 
 # ---------------------------------------------------------------- links (paid, optional)
@@ -121,15 +186,31 @@ def referring_domains(domain: str) -> dict:
 
 # ---------------------------------------------------------------- one period
 
-def collect(folder: Path, site: dict, s, start: dt.date, end: dt.date, links: bool = False) -> dict:
-    """Every catalog metric for one period (a month or a quarter)."""
+def collect(folder: Path, site: dict, s, start: dt.date, end: dt.date, links: bool = False,
+            period: str | None = None, months: list[str] | None = None, keep_queries: bool = False) -> dict:
+    """Every catalog metric for one period (a month or a quarter). `period` and `months` name the period
+    for numbers entered by hand; `keep_queries` returns the query table too, under "query_table"."""
     out: dict = {"period": f"{start} to {end}", "notes": []}
+    out.update(manual_values(folder, period, months))
     brand = sd.brand_regex(site["brand_names"])
     if site["gsc_property"]:
-        g = sd.gsc_totals(s, site["gsc_property"], start, end, brand)
-        out.update({"organic_clicks": g["clicks"], "impressions": g["impressions"], "ctr": g["ctr"],
-                    "avg_position": g["position"], "nonbrand_clicks": g.get("nonbrand_clicks"),
-                    "brand_clicks": g.get("brand_clicks")})
+        try:
+            g = sd.gsc_totals(s, site["gsc_property"], start, end, brand)
+            out.update({"organic_clicks": g["clicks"], "impressions": g["impressions"], "ctr": g["ctr"],
+                        "avg_position": g["position"], "nonbrand_clicks": g.get("nonbrand_clicks"),
+                        "brand_clicks": g.get("brand_clicks")})
+            table = sd.gsc_query_table(s, site["gsc_property"], start, end)
+            if table:  # no rows means Search Console has nothing for the period, which is not zero rankings
+                ranking = sd.ranking_distribution(table)
+                out.update({"queries_top3": ranking["top3"], "queries_top10": ranking["top10"], "ranking": ranking})
+                keywords = sd.read_keywords(folder)
+                if keywords:
+                    tracked = sd.tracked_keywords(keywords, table, [])
+                    out["tracked_top10"] = sum(1 for k in tracked if k["position"] is not None and k["position"] < 10.5)
+            if keep_queries:
+                out["query_table"] = table
+        except requests.HTTPError as exc:
+            out["notes"].append(f"Search Console query failed (HTTP {exc.response.status_code}): check the service account still has access")
     else:
         out["notes"].append("Search Console is not connected for this site")
     if site["ga4_property"]:
@@ -212,6 +293,8 @@ def target_status(metric: str, actual, row: dict, period_end: dt.date) -> str:
 def fmt(metric: str, value) -> str:
     if value is None:
         return "n/a"
+    if metric.startswith("manual:"):
+        return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.2f}"
     if metric in RATES:
         return f"{value * 100:.1f}%" if value < 0.1 else f"{value * 100:.0f}%"
     if metric == "avg_position":

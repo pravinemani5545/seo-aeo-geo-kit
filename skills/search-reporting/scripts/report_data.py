@@ -1,13 +1,17 @@
 """Pull a client report's numbers and write its skeleton.
 
 Usage (run with: uv run --quiet --with requests --with google-auth python -I report_data.py ...):
-  report_data.py <folder> --month YYYY-MM     [--domain D] [--links]
-  report_data.py <folder> --quarter YYYY-Qn   [--domain D] [--links]
+  report_data.py <folder> --month YYYY-MM     [--domain D] [--links] [--manual name=value ...]
+  report_data.py <folder> --quarter YYYY-Qn   [--domain D] [--links] [--manual name=value ...]
 
 Writes <folder>/reports/<period>/data.json (every number the report uses, with its source and range)
 and skeleton.md (the report with every table filled, chart placeholders, and <!-- WRITE: --> markers
 where Claude writes the narrative). Copy skeleton.md to report.md, write the narrative, then render.py.
-Rerunning refreshes data.json and skeleton.md and never touches report.md. Free unless --links (~$0.02).
+Rerunning refreshes data.json and skeleton.md and never touches report.md.
+
+--manual name=value  a number the kit can't pull (leads from a CRM, visits from another analytics
+                     tool). Stored in metrics-manual.csv for this period and reported as manual:<name>.
+--links              adds referring domains from DataForSEO (about $0.02). Everything else is free.
 """
 
 from __future__ import annotations
@@ -21,13 +25,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from metrics_lib import (DEFAULT_KPIS, LABELS, change, collect, fmt, panel_for, panel_summary,  # noqa: E402
-                         read_targets, sd, session, target_status)
+import requests  # noqa: E402
+
+from metrics_lib import (DEFAULT_KPIS, change, collect, fmt, label, panel_days, panel_for, panel_summary,  # noqa: E402
+                         read_targets, sd, session, set_manual, target_status)
 from common import emit  # noqa: E402
 import tracker  # noqa: E402  (action-plan's tracker, path set up by metrics_lib)
 
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
                "October", "November", "December"]
+ENGINE_NAMES = {"chatgpt": "ChatGPT", "aimode": "Google AI Mode", "perplexity": "Perplexity", "gemini": "Gemini", "claude": "Claude"}
+PURPOSES = {"user": "fetched for a user's question", "search": "AI search index", "training": "model training"}
 
 
 def month_label(m: str) -> str:
@@ -39,15 +47,20 @@ def short_month(m: str) -> str:
     return month_label(m)[:3] + " " + m[:4]
 
 
+def strip_scheme(url: str) -> str:
+    return re.sub(r"^https?://", "", url)
+
+
 # ---------------------------------------------------------------- periods
 
 def periods(args) -> dict:
     if args.month:
         m = args.month
+        prev, yoy = sd.shift_month(m, -1), sd.shift_month(m, -12)
         return {"kind": "monthly", "id": m, "label": month_label(m), "months": [m],
-                "cur": sd.month_range(m), "prev": sd.month_range(sd.shift_month(m, -1)),
-                "yoy": sd.month_range(sd.shift_month(m, -12)),
-                "prev_label": month_label(sd.shift_month(m, -1)), "yoy_label": month_label(sd.shift_month(m, -12))}
+                "cur": sd.month_range(m), "prev": sd.month_range(prev), "yoy": sd.month_range(yoy),
+                "prev_id": prev, "yoy_id": yoy, "prev_months": [prev], "yoy_months": [yoy],
+                "prev_label": month_label(prev), "yoy_label": month_label(yoy)}
     q = args.quarter
     months = sd.quarter_months(q)
     prev_months = [sd.shift_month(m, -3) for m in months]
@@ -56,8 +69,8 @@ def periods(args) -> dict:
     y, n = q.split("-Q")
     py, pn = (int(y) - 1, 4) if n == "1" else (int(y), int(n) - 1)
     return {"kind": "quarterly", "id": q, "label": f"Q{n} {y}", "months": months, "cur": rng(months),
-            "prev": rng(prev_months), "yoy": rng(yoy_months), "prev_label": f"Q{pn} {py}",
-            "yoy_label": f"Q{n} {int(y) - 1}"}
+            "prev": rng(prev_months), "yoy": rng(yoy_months), "prev_id": f"{py}-Q{pn}", "yoy_id": f"{int(y) - 1}-Q{n}",
+            "prev_months": prev_months, "yoy_months": yoy_months, "prev_label": f"Q{pn} {py}", "yoy_label": f"Q{n} {int(y) - 1}"}
 
 
 # ---------------------------------------------------------------- gathering
@@ -76,54 +89,88 @@ def client_name(folder: Path, site: dict) -> str:
     return site["domain"]
 
 
+def crawler_hits(folder: Path, start: dt.date, end: dt.date) -> dict | None:
+    """AI crawler hits in the period, from the file search-monitoring's crawler_hits.py writes."""
+    path = folder / "monitoring" / "ai-crawlers.json"
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    purpose = {bot: info.get("purpose") for bot, info in (data.get("bots") or {}).items()}
+    by_purpose, by_bot, days = {}, {}, 0
+    for day, bots in (data.get("by_day") or {}).items():
+        if str(start) <= day <= str(end):
+            days += 1
+            for bot, hits in bots.items():
+                by_bot[bot] = by_bot.get(bot, 0) + hits
+                by_purpose[purpose.get(bot, "other")] = by_purpose.get(purpose.get(bot, "other"), 0) + hits
+    if not days:
+        return None
+    return {"days": days, "by_purpose": by_purpose,
+            "user_bots": {b: n for b, n in sorted(by_bot.items(), key=lambda kv: -kv[1]) if purpose.get(b) == "user"},
+            "top_user_pages": (data.get("top_pages") or {}).get("user", [])[:5]}
+
+
 def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
     site = sd.site_properties(folder, domain)
     s = session()
-    cur = collect(folder, site, s, *p["cur"], links=links)
-    prev = collect(folder, site, s, *p["prev"])
-    yoy = collect(folder, site, s, *p["yoy"])
+    cur = collect(folder, site, s, *p["cur"], links=links, period=p["id"], months=p["months"], keep_queries=True)
+    prev = collect(folder, site, s, *p["prev"], period=p["prev_id"], months=p["prev_months"], keep_queries=True)
+    yoy = collect(folder, site, s, *p["yoy"], period=p["yoy_id"], months=p["yoy_months"])
+    queries_now, queries_before = cur.pop("query_table", []), prev.pop("query_table", [])
     last = p["months"][-1]
     first = sd.shift_month(last, -12)
-    data = {"client": client_name(folder, site), "site": site, "period": p | {"cur": [str(x) for x in p["cur"]],
-            "prev": [str(x) for x in p["prev"]], "yoy": [str(x) for x in p["yoy"]]},
+    data = {"client": client_name(folder, site), "site": site,
+            "period": p | {"cur": [str(x) for x in p["cur"]], "prev": [str(x) for x in p["prev"]], "yoy": [str(x) for x in p["yoy"]]},
             "generated": str(dt.date.today()), "values": {"cur": cur, "prev": prev, "yoy": yoy}, "notes": []}
 
-    if site["gsc_property"]:
-        total = sd.gsc_by_month(s, site["gsc_property"], first, last)
-        brand_re = sd.brand_regex(site["brand_names"])
-        brand = sd.gsc_by_month(s, site["gsc_property"], first, last, brand_re) if brand_re else {}
-        data["series"] = [{"month": m, "clicks": t["clicks"], "impressions": t["impressions"],
-                           "brand_clicks": brand.get(m, {}).get("clicks", 0),
-                           "nonbrand_clicks": t["clicks"] - brand.get(m, {}).get("clicks", 0)}
-                          for m, t in total.items()]
-        data["movers"] = {d: sd.gsc_movers(s, site["gsc_property"], p["cur"], p["prev"], d, n=5) for d in ("query", "page")}
-        data["top"] = {d: [{"key": r["keys"][0], "clicks": r["clicks"], "impressions": r["impressions"],
-                            "ctr": r["ctr"], "position": round(r["position"], 1)}
-                           for r in sd.gsc_rows(s, site["gsc_property"], *p["cur"], dimensions=[d], limit=20)]
-                       for d in ("query", "page")}
+    if site["gsc_property"] and cur.get("organic_clicks") is not None:
+        try:
+            total = sd.gsc_by_month(s, site["gsc_property"], first, last)
+            brand_re = sd.brand_regex(site["brand_names"])
+            brand = sd.gsc_by_month(s, site["gsc_property"], first, last, brand_re) if brand_re else {}
+            data["series"] = [{"month": m, "clicks": t["clicks"], "impressions": t["impressions"],
+                               "brand_clicks": brand.get(m, {}).get("clicks", 0),
+                               "nonbrand_clicks": t["clicks"] - brand.get(m, {}).get("clicks", 0)}
+                              for m, t in total.items()]
+            data["movers"] = {d: sd.gsc_movers(s, site["gsc_property"], p["cur"], p["prev"], d, n=5) for d in ("query", "page")}
+            data["top"] = {d: [{"key": r["keys"][0], "clicks": r["clicks"], "impressions": r["impressions"],
+                                "ctr": r["ctr"], "position": round(r["position"], 1)}
+                               for r in sd.gsc_rows(s, site["gsc_property"], *p["cur"], dimensions=[d], limit=20)]
+                           for d in ("query", "page")}
+        except requests.HTTPError as exc:
+            data["notes"].append(f"Search Console detail queries failed (HTTP {exc.response.status_code})")
+        keywords = sd.read_keywords(folder)
+        data["rankings"] = {"cur": cur.get("ranking"), "prev": prev.get("ranking"),
+                            "tracked": sd.tracked_keywords(keywords, queries_now, queries_before) if keywords else []}
         lag = (dt.date.today() - p["cur"][1]).days
         if lag < 0:
             data["notes"].append(f"This period hasn't ended (it ends {p['cur'][1]}); figures run to about "
                                  f"{dt.date.today() - dt.timedelta(days=3)}, so it reads as partial")
         elif lag < 3:
             data["notes"].append(f"The period ended {lag} day(s) ago; Search Console's final data lags about 2 days, so the last days are incomplete")
-    if site["ga4_property"]:
-        data["ga4_series"] = sd.ga4_by_month(s, site["ga4_property"], first, last)
+    if site["ga4_property"] and cur.get("channels"):
+        try:
+            data["ga4_series"] = sd.ga4_by_month(s, site["ga4_property"], first, last)
+            data["ai_landing_pages"] = sd.ga4_ai_landing_pages(s, site["ga4_property"], *p["cur"], n=5)
+        except requests.HTTPError as exc:
+            data["notes"].append(f"GA4 detail queries failed (HTTP {exc.response.status_code})")
     if p["kind"] == "quarterly":
-        data["monthly"] = {m: collect(folder, site, s, *sd.month_range(m)) for m in p["months"]}
+        data["monthly"] = {m: collect(folder, site, s, *sd.month_range(m), period=m, months=[m]) for m in p["months"]}
+    data["crawlers"] = crawler_hits(folder, *p["cur"])
 
-    # AI panel: the run for this period, the one before, and every run up to the period end
+    # AI panel: the run for this period compared with the one before, and the recent runs as a trend
     day, before = panel_for(folder, p["cur"][1])
+    data["panel_first"] = (panel_days(folder) or [None])[0]
     if day:
-        summary = panel_summary(folder, day, compare=before)
-        brand = json.loads((folder / "brand.json").read_text())
+        summary = dict(panel_summary(folder, day, compare=before))
+        brand = json.loads((folder / "brand.json").read_text(encoding="utf-8"))
         exclude = {d.split("/")[0] for d in brand.get("own_domains", [])}
         exclude |= {d.split("/")[0] for ds in (brand.get("competitors") or {}).values() for d in ds}
         summary["top_sources_independent"] = {h: n for h, n in summary.get("top_sources", {}).items()
                                               if not any(h == o or h.endswith("." + o) for o in exclude)}
         data["panel"] = summary
         data["panel_runs"] = []
-        for d in [x for x in sorted({*([before] if before else []), day})]:
+        for d in [x for x in panel_days(folder) if x <= str(p["cur"][1])][-6:]:
             ps = panel_summary(folder, d)
             data["panel_runs"].append({"day": d, "answers": ps["answers"], "named": ps["named"], "cited": ps["cited"],
                                        "sov": (ps.get("share_of_voice") or {}).get("value")})
@@ -136,12 +183,11 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
         plan["work"] = [w for w in plan["work"] if within(w["date"])]
     data["plan"] = plan
     worklog = tracker.read_csv(folder / "worklog.csv", tracker.WORKLOG_FIELDS)
-    window_start = sd.month_range(first)[0]
     work_by_month: dict[str, int] = {}
     for w in worklog:
-        if w["type"] != "status" and first <= w["date"][:7] <= last:
+        if w["type"] not in ("status", "report", "monitoring") and first <= w["date"][:7] <= last:
             work_by_month[w["date"][:7]] = work_by_month.get(w["date"][:7], 0) + 1
-    updates = [u for u in sd.google_updates(window_start, p["cur"][1]) if re.search(r"core update", u["name"], re.I)]
+    updates = [u for u in sd.google_updates(sd.month_range(first)[0], p["cur"][1]) if re.search(r"core update", u["name"], re.I)]
     data["annotations"] = sorted(
         [{"month": u["date"][:7], "date": u["date"], "text": f"{u['name']} (Google)", "kind": "google", "url": u["url"]} for u in updates]
         + [{"month": m, "date": m, "text": f"{n} site change{'s' if n != 1 else ''} logged", "kind": "work"}
@@ -150,15 +196,16 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
     # Targets and the scorecard
     targets = read_targets(folder)
     metrics = [t["metric"] for t in targets] or [m for m in DEFAULT_KPIS if cur.get(m) is not None]
+    metrics += [k for k in cur if k.startswith("manual:") and k not in metrics]  # numbers entered by hand always show
     by_metric = {t["metric"]: t for t in targets}
-    data["scorecard"] = [{"metric": m, "label": LABELS.get(m, m), "cur": cur.get(m), "prev": prev.get(m), "yoy": yoy.get(m),
+    data["scorecard"] = [{"metric": m, "label": label(m), "cur": cur.get(m), "prev": prev.get(m), "yoy": yoy.get(m),
                           "target": by_metric.get(m, {}).get("target") or None,
                           "stretch": by_metric.get(m, {}).get("stretch") or None,
                           "status": target_status(m, cur.get(m), by_metric[m], p["cur"][1]) if m in by_metric else "No target"}
                          for m in metrics]
     data["targets"] = targets
 
-    # Audits finished in the period (QBR) or the latest one (monthly)
+    # Full audits up to the period end
     audits = []
     for f in sorted((folder / "audits").glob("*-audit/audit-data.json")) if (folder / "audits").exists() else []:
         summary = json.loads(f.read_text(encoding="utf-8")).get("summary", {})
@@ -172,13 +219,18 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
     if cur.get("all_key_events") == 0 and site["ga4_property"]:
         notes.append("GA4 recorded no key events at all in this period: conversions can't be measured until key events are set up")
     notes += [
-        f"Google numbers are Search Console web search, final data, {p['cur'][0]} to {p['cur'][1]}; brand queries match {', '.join(site['brand_names']) or 'no brand names'}, non-brand is the rest",
-        "AI Overviews and AI Mode clicks are included in Google's numbers; the Search Console API has no separate AI filter",
+        f"Google numbers are Search Console web search, final data, {p['cur'][0]} to {p['cur'][1]}; brand queries match "
+        f"{', '.join(site['brand_names']) or 'no brand names'}, non-brand is the rest",
+        "Rankings count the queries the site appeared for, by Search Console's average position rounded to a whole position (up to 25,000 queries)",
+        "AI Overviews and AI Mode clicks are included in Google's click numbers; the Search Console API has no separate AI filter",
         "Visits from AI assistants are GA4's AI Assistant channel plus Referral visits from known AI sites; AI apps that hide the referrer count as Direct",
     ]
     if day:
         notes.append(f"AI answers come from the panel run of {day} ({data['panel']['answers']} non-branded answers across "
-                     f"{len(data['panel']['by_engine'])} engines), asked logged out from one country; one run is noisy")
+                     f"{len(data['panel']['by_engine'])} assistants), asked logged out from one country. Rates carry 95% intervals; "
+                     "one run is noisy, and a change counts only when its interval excludes zero and the next run agrees")
+    if any(m.startswith("manual:") for m in metrics):
+        notes.append("Metrics marked as entered by hand come from metrics-manual.csv, as supplied by the client or the operator")
     return data
 
 
@@ -201,19 +253,52 @@ def scorecard_md(data: dict) -> str:
     return table(["Metric", p["label"], p["prev_label"], "Change", p["yoy_label"], "Year on year", "Target", "Status"], rows)
 
 
+def rankings_md(data: dict) -> str:
+    r, p = data.get("rankings"), data["period"]
+    if not r or not r.get("cur"):
+        return "Search Console is not connected, so rankings were not measured."
+    cur, prev = r["cur"], r.get("prev") or {}
+    bands = [("Top 3", "top3"), ("Positions 4 to 10", "p4_10"), ("Positions 11 to 20", "p11_20"), ("Position 21 and beyond", "p21_plus"),
+             ("All queries the site appeared for", "queries")]
+    rows = []
+    for name, key in bands:
+        before = prev.get(key)
+        rows.append([name, f"{cur[key]:,}", f"{before:,}" if before is not None else "n/a",
+                     f"{cur[key] - before:+,}" if before is not None else "n/a"])
+    out = ["Queries by Google position:", "", table(["Position", p["label"], p["prev_label"], "Change"], rows)]
+    if r.get("tracked"):
+        pos = lambda v: f"{v:.1f}" if v is not None else "not shown"  # noqa: E731
+
+        def move(k):
+            if k["position"] is None or k["position_before"] is None:
+                return "n/a"
+            d = k["position_before"] - k["position"]
+            return "no change" if abs(d) < 0.05 else f"{'up' if d > 0 else 'down'} {abs(d):.1f}"
+        order = sorted(r["tracked"], key=lambda k: (k["priority"] or "9", k["position"] if k["position"] is not None else 999))
+        out += ["", "Tracked keywords:", "",
+                table(["Keyword", "Priority", "Position", "Before", "Move", "Clicks"],
+                      [[k["keyword"], k["priority"] or "–", pos(k["position"]), pos(k["position_before"]), move(k), f"{k['clicks']:,}"]
+                       for k in order])]
+    return "\n".join(out)
+
+
 def movers_md(data: dict, dim: str) -> str:
     mv = data.get("movers", {}).get(dim)
     if not mv:
         return "Search Console is not connected."
     name = "Query" if dim == "query" else "Page"
-    strip = (lambda k: re.sub(r"^https?://", "", k)) if dim == "page" else (lambda k: k)  # noqa: E731
+    show = strip_scheme if dim == "page" else (lambda k: k)
     out = []
     for title, items in (("Gaining", mv["gained"]), ("Losing", mv["lost"])):
-        rows = [[strip(x["key"]), f"{x['clicks']:,}", f"{x['clicks_before']:,}", f"{x['change']:+,}", x["position"] or "n/a"]
+        rows = [[show(x["key"]), f"{x['clicks']:,}", f"{x['clicks_before']:,}", f"{x['change']:+,}", x["position"] or "n/a"]
                 for x in items]
         if rows:
             out.append(f"**{title}**\n\n" + table([name, "Clicks", "Before", "Change", "Position"], rows))
     return "\n\n".join(out) or "No meaningful changes."
+
+
+def interval(pair) -> str:
+    return f"{pair[0] * 100:.0f}% to {pair[1] * 100:.0f}%" if pair and pair[0] is not None else "n/a"
 
 
 def ai_md(data: dict) -> str:
@@ -225,18 +310,43 @@ def ai_md(data: dict) -> str:
         vs = f" ({change('ai_referral_sessions', v['cur']['ai_referral_sessions'], before)} vs {p['prev_label']})" if before is not None else ""
         lines.append(f"Visits from AI assistants: {fmt('ai_referral_sessions', v['cur']['ai_referral_sessions'])} in {p['label']}{vs}. "
                      f"By source: {src}.")
+        if data.get("ai_landing_pages"):
+            lines += ["", "Pages they land on:", "",
+                      table(["Page", "Visits from AI assistants"], [[x["page"], f"{x['sessions']:,}"] for x in data["ai_landing_pages"]])]
+    crawl = data.get("crawlers")
+    if crawl:
+        users = ", ".join(f"{b} {n:,}" for b, n in list(crawl["user_bots"].items())[:4]) or "none"
+        lines += ["", f"Server logs ({crawl['days']} days in the period): AI assistants fetched pages for a user's question "
+                      f"{crawl['by_purpose'].get('user', 0):,} times ({users}); AI search crawlers made "
+                      f"{crawl['by_purpose'].get('search', 0):,} requests and training crawlers {crawl['by_purpose'].get('training', 0):,}."]
     panel = data.get("panel")
     if not panel:
-        lines.append("\nNo AI answer panel has run yet for this client.")
+        later = data.get("panel_first")
+        lines += ["", f"No AI answer panel had run by the end of this period; the first run, on {later}, appears in the next report."
+                  if later else "No AI answer panel has run yet for this client."]
         return "\n".join(lines)
     n = panel["answers"]
-    lines.append(f"\nAI answer panel, run of {panel['day']}: named in {panel['named']} of {n} answers "
-                 f"({panel['named'] / n:.0%}), a brand page cited in {panel['cited']} ({panel['cited'] / n:.0%}), "
-                 f"share of voice {fmt('ai_share_of_voice', panel['share_of_voice']['value'])}.")
+    if n:
+        sov = panel["share_of_voice"]
+        lines += ["", f"AI answer panel, run of {panel['day']}: named in {panel['named']} of {n} answers "
+                      f"({panel['named'] / n:.0%}; 95% interval {interval(panel.get('named_interval'))}), a brand page cited in "
+                      f"{panel['cited']} ({panel['cited'] / n:.0%}; 95% interval {interval(panel.get('cited_interval'))}), "
+                      f"share of voice {fmt('ai_share_of_voice', sov['value'])}."]
+    review = panel.get("review") or {}
+    if review.get("recommended"):
+        rec = review["recommended"]
+        lines.append(f"After reading every answer that names the brand: a real recommendation in {rec['k']} of {rec['n']} ({rec['k'] / rec['n']:.0%}).")
+    if review.get("wrong_facts"):
+        lines.append(f"{len(review['wrong_facts'])} answer(s) state wrong facts about the brand; they are listed in the panel summary.")
     if panel.get("compare"):
         c = panel["compare"]
-        lines.append(f"Compared with the run of {c['day']} ({c['pairs']} question and engine pairs asked both times): "
-                     f"named {c['then']['named']} then, {c['now']['named']} now; cited {c['then']['cited']} then, {c['now']['cited']} now.")
+        for key in ("named", "cited"):
+            x = c[key]
+            if x.get("diff") is None:
+                continue
+            rng = f", 95% interval {x['low'] * 100:+.0f} to {x['high'] * 100:+.0f} pts" if x.get("low") is not None else ""
+            lines.append(f"{key.capitalize()}, same {x['pairs']} question and engine pairs as the run of {c['day']}: "
+                         f"{x['then']['k']} then, {x['now']['k']} now ({x['diff'] * 100:+.0f} pts{rng}): {x['verdict']}.")
     lines += ["", "{{chart:ai_engines}}", ""]
     comp = list(panel["share_of_voice"]["competitors"].items())[:6]
     if comp:
@@ -244,6 +354,31 @@ def ai_md(data: dict) -> str:
     src = list(panel.get("top_sources_independent", {}).items())[:8]
     if src:
         lines.append("Independent sites the engines cite most (the outreach list): " + ", ".join(f"{k} ({n})" for k, n in src) + ".")
+    threads = [t for t in (panel.get("sources") or {}).get("threads") or [] if t["answers"]][:5]
+    if threads:
+        lines.append("Community threads and videos behind the answers: " + "; ".join(t["url"] for t in threads) + ".")
+    return "\n".join(lines)
+
+
+def aeo_md(data: dict) -> str:
+    g = (data.get("panel") or {}).get("google")
+    if not data.get("panel"):
+        return "Google's AI Overviews are checked by the AI answer panel, which had not run by the end of this period."
+    if not g:
+        return "Google's AI Overviews were not checked on this run (the panel ran without its `aio` engine)."
+    shown, named, cited = g["shown"], g["named"], g["cited"]
+    lines = [f"Checked on the panel run of {data['panel']['day']}, for {g['questions']} tracked questions:", "",
+             table(["Measure", "Result"],
+                   [["An AI Overview shows", f"{shown['k']} of {shown['n']} questions"],
+                    ["It names us", f"{named['k']} of {named['n']}"],
+                    ["It cites our pages", f"{cited['k']} of {cited['n']}"],
+                    ["Our pages rank in Google's top 3", f"{g['own_top3']} of {g['rows']}"],
+                    ["Our pages rank in Google's top 10", f"{g['own_top10']} of {g['rows']}"],
+                    ["Featured snippets shown / ours", f"{g['featured_snippets']} / {g['own_featured_snippets']}"]])]
+    if g.get("cited_instead"):
+        lines += ["", "Cited in AI Overviews most often: " + ", ".join(f"{k} ({n})" for k, n in list(g["cited_instead"].items())[:8]) + "."]
+    if g.get("people_also_ask"):
+        lines += ["", "Questions Google shows under these searches (content ideas): " + "; ".join(g["people_also_ask"][:6]) + "."]
     return "\n".join(lines)
 
 
@@ -253,14 +388,16 @@ def plan_md(data: dict) -> tuple[str, str, str]:
     progress = (f"Plan from the {plan['audit']} audit: {c['done'] + c['verified']} of {plan['total']} actions done "
                 f"({c['verified']} verified live), {c['open'] + c['in-progress']} open, {c['waiting-client']} waiting on you, "
                 f"{c['blocked']} blocked.") if plan["audit"] else "No action plan has been imported yet."
-    work_rows = [[w["date"], w["summary"], w["urls"].split(",")[0] if w["urls"] else ""] for w in plan["work"]]
+    work_rows = [[w["date"], w["summary"], w["urls"].split(",")[0] if w["urls"] else ""] for w in plan["work"]
+                 if w["type"] not in ("report", "monitoring")]
     work_rows += [[r["status_date"], f"Done: {r['action'][:120]}", ""] for r in plan["finished"]]
     work = progress + "\n\n" + (table(["Date", "What", "Link"], sorted(work_rows)) if work_rows else "No work was logged in this period.")
     nxt = table(["#", "Action", "Owner", "Due"], [[r["id"], r["action"][:160], r["owner"], r["due"]] for r in plan["next"]]) \
         if plan["next"] else "No open actions."
     asks = [[r["id"], r["action"][:160], r["owner"], f"{r['waiting_days']} days"] for r in plan["waiting_client"]]
+    waiting_ids = {r["id"] for r in plan["waiting_client"]}
     asks += [[r["id"], r["action"][:160], r["owner"], f"overdue since {r['due']}"] for r in plan["overdue"]
-             if r["status"] == "waiting-client" or "client" in r["owner"].lower()]
+             if r["id"] not in waiting_ids and "client" in r["owner"].lower()]
     needs = table(["#", "What we need", "Owner", "Waiting"], asks) if asks else "Nothing is waiting on you right now."
     return work, nxt, needs
 
@@ -277,10 +414,23 @@ def appendix_md(data: dict) -> str:
         return ""
     out = []
     for dim, name in (("query", "Top queries"), ("page", "Top pages")):
-        rows = [[re.sub(r"^https?://", "", r["key"]), f"{r['clicks']:,}", f"{r['impressions']:,}",
-                 f"{r['ctr'] * 100:.1f}%", r["position"]] for r in top[dim]]
+        rows = [[strip_scheme(r["key"]), f"{r['clicks']:,}", f"{r['impressions']:,}", f"{r['ctr'] * 100:.1f}%", r["position"]]
+                for r in top[dim]]
         out += [f"### {name}", "", table(["Query" if dim == "query" else "Page", "Clicks", "Impressions", "CTR", "Position"], rows), ""]
     return "\n".join(out)
+
+
+def qbr_targets_md(data: dict) -> str:
+    monthly = data.get("monthly", {})
+    months = list(monthly)
+    rows = []
+    for k in data["scorecard"]:
+        t = next((x for x in data["targets"] if x["metric"] == k["metric"]), {})
+        base = float(t["baseline"]) if t.get("baseline") else None
+        target = float(t["target"]) if t.get("target") else None
+        rows.append([k["label"], fmt(k["metric"], base)] + [fmt(k["metric"], monthly[m].get(k["metric"])) for m in months]
+                    + [fmt(k["metric"], target) if target is not None else "–", k["status"]])
+    return table(["Metric", "Baseline"] + [short_month(m) for m in months] + ["Target", "Status"], rows)
 
 
 def skeleton(data: dict) -> str:
@@ -310,6 +460,10 @@ def skeleton(data: dict) -> str:
 
 <!-- WRITE: 2 or 3 sentences on the trend: what changed and why, pointing to the numbered annotations. Say "coincides with" unless the cause is proven. -->
 
+## Rankings
+
+{rankings_md(data)}
+
 ## What moved this month
 
 ### Queries
@@ -322,11 +476,15 @@ def skeleton(data: dict) -> str:
 
 <!-- WRITE: explain the two or three biggest moves (gains and losses) and what we'll do about them. -->
 
-## AI search
+## AI assistants
 
 {ai_md(data)}
 
-<!-- WRITE: 2 or 3 sentences: what the AI numbers mean for the business and the next AI search action. Remind that one panel run is noisy. -->
+## Google AI Overviews
+
+{aeo_md(data)}
+
+<!-- WRITE: 2 or 3 sentences on AI search as a whole: what the assistant and AI Overview numbers mean for the business, and the next AI search action. A change in the panel counts only when its verdict is "likely real". Growth in AI visits "coincides with" our work unless proven: assistant usage is growing everywhere. -->
 
 ## Work completed
 
@@ -352,11 +510,11 @@ def skeleton(data: dict) -> str:
 
 {appendix_md(data)}
 """
-    targets = "\n\n".join(filter(None, [qbr_targets_md(data)]))
     audits = "\n".join(f"- Audit {a['date']}: health score {a['score']}" + (f" (was {a['previous']} on {a['previous_audit']})" if a["previous"] else "")
                        for a in data["audits"] if a["date"] >= p["cur"][0]) or "No full audit ran this quarter."
     runs = table(["Panel run", "Answers", "Named", "Cited", "Share of voice"],
-                 [[r["day"], r["answers"], f"{r['named']} ({r['named'] / r['answers']:.0%})", f"{r['cited']} ({r['cited'] / r['answers']:.0%})",
+                 [[r["day"], r["answers"], f"{r['named']} ({r['named'] / r['answers']:.0%})" if r["answers"] else "n/a",
+                   f"{r['cited']} ({r['cited'] / r['answers']:.0%})" if r["answers"] else "n/a",
                    fmt("ai_share_of_voice", r["sov"])] for r in data.get("panel_runs", [])]) if data.get("panel_runs") else "No panel runs yet."
     return f"""# {data['client']}: quarterly business review, {p['label']}
 
@@ -366,7 +524,7 @@ def skeleton(data: dict) -> str:
 
 ## Goals vs results
 
-{targets}
+{qbr_targets_md(data)}
 
 ## The quarter in numbers
 
@@ -375,6 +533,8 @@ def skeleton(data: dict) -> str:
 {{{{chart:clicks}}}}
 
 {annotations_md(data)}
+
+{rankings_md(data)}
 
 ## Initiatives and outcomes
 
@@ -396,13 +556,17 @@ def skeleton(data: dict) -> str:
 
 {ai_md(data)}
 
+### Google AI Overviews
+
+{aeo_md(data)}
+
 ## Risks
 
 <!-- WRITE: what could stall next quarter (access, approvals, tracking, competitors, Google updates) and the mitigation for each. -->
 
 ## Next quarter
 
-<!-- WRITE: proposed targets per metric (baseline = this quarter's last month, using the playbook's 90-day bands), then the roadmap. -->
+<!-- WRITE: proposed targets per metric (baseline = this quarter's last month, using the 90-day bands in references/metrics.md), then the roadmap. -->
 
 {nxt}
 
@@ -418,32 +582,37 @@ def skeleton(data: dict) -> str:
 """
 
 
-def qbr_targets_md(data: dict) -> str:
-    monthly = data.get("monthly", {})
-    months = list(monthly)
-    rows = []
-    for k in data["scorecard"]:
-        t = next((x for x in data["targets"] if x["metric"] == k["metric"]), {})
-        base = float(t["baseline"]) if t.get("baseline") else None
-        target = float(t["target"]) if t.get("target") else None
-        rows.append([k["label"], fmt(k["metric"], base)] + [fmt(k["metric"], monthly[m].get(k["metric"])) for m in months]
-                    + [fmt(k["metric"], target) if target is not None else "–", k["status"]])
-    return table(["Metric", "Baseline"] + [short_month(m) for m in months] + ["Target", "Status"], rows)
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("folder")
     g = ap.add_mutually_exclusive_group(required=True)
-    g.add_argument("--month")
-    g.add_argument("--quarter")
-    ap.add_argument("--domain")
+    g.add_argument("--month", metavar="YYYY-MM")
+    g.add_argument("--quarter", metavar="YYYY-Qn")
+    ap.add_argument("--domain", help="the site, when the folder has no brand.json")
     ap.add_argument("--links", action="store_true", help="add referring domains from DataForSEO (about $0.02)")
+    ap.add_argument("--manual", action="append", default=[], metavar="NAME=VALUE",
+                    help="a number entered by hand for this period (repeatable), reported as manual:NAME")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
+    if args.month and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", args.month):
+        sys.exit("--month takes YYYY-MM, for example 2026-11")
+    if args.quarter and not re.fullmatch(r"\d{4}-Q[1-4]", args.quarter):
+        sys.exit("--quarter takes YYYY-Qn, for example 2026-Q4")
     folder = Path(args.folder).expanduser().resolve()
     p = periods(args)
-    data = gather(folder, p, args.domain, args.links)
+    manual = {}
+    for item in args.manual:
+        name, _, value = item.partition("=")
+        try:
+            manual[name.strip()] = float(value.replace(",", ""))
+        except ValueError:
+            sys.exit(f"--manual takes NAME=VALUE with a number, got {item!r}")
+    if manual:
+        set_manual(folder, p["id"], manual)
+    try:
+        data = gather(folder, p, args.domain, args.links)
+    except ValueError as exc:  # no domain for the folder
+        sys.exit(str(exc))
     out = folder / "reports" / p["id"]
     out.mkdir(parents=True, exist_ok=True)
     (out / "data.json").write_text(json.dumps(data, indent=1, default=str), encoding="utf-8")

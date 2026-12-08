@@ -1,7 +1,7 @@
 """Monitor clients between audits: a free weekly check, the monthly AI panel, and what's due.
 
 Usage (run with: uv run --quiet --with requests --with google-auth python -I monitor.py ...):
-  monitor.py enable  <folder> [--panel-max 1.00] [--no-panel] [--alert-drop 25] [--min-clicks 50]
+  monitor.py enable  <folder> [--panel-max 1.50] [--engines LIST] [--no-panel] [--alert-drop 25] [--min-clicks 50]
   monitor.py disable <folder>
   monitor.py list
   monitor.py run     [--folder F | --all] [--weekly] [--panel] [--quiet]
@@ -9,7 +9,7 @@ Usage (run with: uv run --quiet --with requests --with google-auth python -I mon
   monitor.py schedule install|remove|status [--dry-run] [--weekday 1] [--hour 7]
 
 The registry is ~/.config/seo-aeo-geo-kit/monitoring.json. Enabling a client with the panel on is the
-standing approval for its monthly panel (about $0.008 an answer), capped by --panel-max per run.
+standing approval for its monthly panel (about $0.95 for 20 questions), capped by --panel-max per run.
 `run` with neither --weekly nor --panel does both (the panel only when it's due). Each run writes
 <folder>/monitoring/<date>-weekly.md and state.json, and adds alerts to monitoring/alerts.md.
 """
@@ -43,8 +43,7 @@ REGISTRY = HOME / ".config" / "seo-aeo-geo-kit" / "monitoring.json"
 LABEL = "com.seo-aeo-geo-kit.monitor"
 PLIST = HOME / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 LOGS = HOME / "Library" / "Logs" / "seo-aeo-geo-kit"
-COST_PER_ANSWER = 0.008
-DEFAULTS = {"weekly": True, "panel": True, "panel_every_days": 30, "panel_max_usd": 1.0,
+DEFAULTS = {"weekly": True, "panel": True, "panel_every_days": 30, "panel_max_usd": 1.5, "panel_engines": None,
             "alert_drop_pct": 25, "min_clicks": 50, "inspect_top": 20}
 BOTS = {
     "Googlebot": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
@@ -151,6 +150,21 @@ def weekly(folder: Path, cfg: dict, s) -> tuple[list[str], list[str]]:
                 f"- {r['keys'][0]}: position {r['position']:.1f} to "
                 f"{now_q[r['keys'][0]]['position']:.1f}" if r["keys"][0] in now_q else f"- {r['keys'][0]}: no longer shown"
                 for r in dropped[:10]]
+        # Tracked keywords (keywords.csv), on 28-day windows: a week is too little data for one search
+        keywords = sd.read_keywords(folder)
+        if keywords:
+            cur28, prev28 = (end - dt.timedelta(days=27), end), (end - dt.timedelta(days=55), end - dt.timedelta(days=28))
+            tracked = sd.tracked_keywords(keywords, sd.gsc_query_table(s, prop, *cur28), sd.gsc_query_table(s, prop, *prev28))
+            show = lambda v: f"{v:.1f}" if v is not None else "not shown"  # noqa: E731
+            lines += ["", "Tracked keywords, last 28 days vs the 28 before:", "", "| Keyword | Priority | Position | Before |", "|---|---|---|---|"]
+            for k in sorted(tracked, key=lambda k: (k["priority"] or "9", k["position"] if k["position"] is not None else 999)):
+                now_p, old_p = k["position"], k["position_before"]
+                lines.append(f"| {k['keyword']} | {k['priority'] or '-'} | {show(now_p)} | {show(old_p)} |")
+                left_top10 = old_p is not None and old_p < 10.5 and (now_p is None or now_p >= 10.5)
+                fell = now_p is not None and old_p is not None and now_p - old_p >= 5
+                if k["priority"] == "1" and (left_top10 or fell):
+                    alerts.append(f"Tracked keyword \"{k['keyword']}\" went from position {show(old_p)} to {show(now_p)} "
+                                  "(28 days vs the 28 before)")
         # Index status of the pages that matter most
         top = sd.gsc_rows(s, prop, end - dt.timedelta(days=27), end, dimensions=["page"], limit=cfg["inspect_top"])
         problems = []
@@ -194,10 +208,13 @@ def weekly(folder: Path, cfg: dict, s) -> tuple[list[str], list[str]]:
         except requests.RequestException as exc:
             statuses[bot] = type(exc).__name__
     lines += ["", "Homepage as each crawler:", ""] + [f"- {b}: {v}" for b, v in statuses.items()]
-    before = state.get("bots", {})
+    before = state.get("bots")
     for b, v in statuses.items():
-        ok_now, ok_before = v.startswith("2"), str(before.get(b, "200")).startswith("2")
-        if not ok_now and ok_before:
+        if v.startswith("2"):
+            continue
+        if before is None:  # the first check has nothing to compare with, and a blocked crawler still matters
+            alerts.append(f"{b} gets {v} on the homepage: it may be blocked. Check robots.txt, the CDN and the host")
+        elif str(before.get(b, "200")).startswith("2"):
             alerts.append(f"{b} now gets {v} on the homepage (it got {before.get(b, 'a 200')} before)")
     state["bots"] = statuses
     state["last_weekly"] = str(dt.date.today())
@@ -228,11 +245,12 @@ def panel(folder: Path, cfg: dict, force: bool) -> tuple[list[str], list[str]]:
         return lines + [f"Last run {last} ({age} days ago); next due in {cfg['panel_every_days'] - age} days."], alerts
     script = SKILLS / "ai-visibility" / "scripts"
     uv = ["uv", "run", "--quiet", "--no-project", "--python", "3.12", "python"]
-    dry = subprocess.run(uv + [str(script / "panel.py"), ".", "--dry-run"], cwd=folder, capture_output=True, text=True, timeout=300)
-    m = re.search(r"(\d+) calls", dry.stdout)
+    engines = ["--engines", cfg["panel_engines"]] if cfg.get("panel_engines") else []
+    dry = subprocess.run(uv + [str(script / "panel.py"), ".", "--dry-run"] + engines, cwd=folder, capture_output=True, text=True, timeout=300)
+    m = re.search(r"estimate \$([\d.]+)", dry.stdout)
     if not m:
         return lines + ["The panel dry run failed: " + (dry.stderr or dry.stdout)[-200:]], [f"AI panel dry run failed for {folder.name}"]
-    estimate = int(m.group(1)) * COST_PER_ANSWER
+    estimate = float(m.group(1))
     balance = dataforseo_balance()
     if estimate > cfg["panel_max_usd"]:
         alerts.append(f"AI panel skipped: estimate ${estimate:.2f} is over this client's cap of ${cfg['panel_max_usd']:.2f}")
@@ -240,7 +258,7 @@ def panel(folder: Path, cfg: dict, force: bool) -> tuple[list[str], list[str]]:
     if balance is not None and balance < estimate + 5:
         alerts.append(f"AI panel skipped: DataForSEO balance ${balance:.2f} is too low for a ${estimate:.2f} run plus a $5 reserve")
         return lines + [alerts[-1]], alerts
-    run = subprocess.run(uv + [str(script / "panel.py"), "."], cwd=folder, capture_output=True, text=True, timeout=3600)
+    run = subprocess.run(uv + [str(script / "panel.py"), "."] + engines, cwd=folder, capture_output=True, text=True, timeout=3600)
     cost = re.search(r"cost \$([\d.]+)", run.stdout)
     today = str(dt.date.today())
     if not (folder / "audits" / today / "panel-raw.jsonl").exists():
@@ -250,11 +268,18 @@ def panel(folder: Path, cfg: dict, force: bool) -> tuple[list[str], list[str]]:
     subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     summary = json.loads((folder / "audits" / today / "panel-summary.json").read_text(encoding="utf-8"))
     n = summary["answers"] or 1
-    lines.append(f"Run {today}: named in {summary['named']} of {summary['answers']} answers ({summary['named'] / n:.0%}), "
+    lo, hi = summary.get("named_interval") or (None, None)
+    between = f"; 95% interval {lo:.0%} to {hi:.0%}" if lo is not None else ""
+    lines.append(f"Run {today}: named in {summary['named']} of {summary['answers']} answers ({summary['named'] / n:.0%}{between}), "
                  f"cited in {summary['cited']} ({summary['cited'] / n:.0%}); cost ${cost.group(1) if cost else f'{estimate:.2f} (estimate)'}.")
+    google = summary.get("google")
+    if google:
+        lines.append(f"Google AI Overviews: shown for {google['shown']['k']} of {google['shown']['n']} questions, "
+                     f"naming us in {google['named']['k']}, citing our pages in {google['cited']['k']}.")
     if summary.get("compare"):
         c = summary["compare"]
-        lines.append(f"Same questions as {c['day']}: named {c['then']['named']} then, {c['now']['named']} now. One run is noisy.")
+        lines.append(f"Same questions as {c['day']}: named {c['then']['named']} then, {c['now']['named']} now "
+                     f"({c['named']['verdict']}). Confirm any change on the next run.")
     tracker.append_worklog(folder, {"date": today, "id": "-", "type": "monitoring",
                                     "summary": f"AI panel run: named {summary['named']}/{summary['answers']}, cited {summary['cited']}/{summary['answers']}",
                                     "by": "search-monitoring"})
@@ -309,7 +334,10 @@ def cmd_run(args) -> None:
 
 def cmd_enable(args) -> None:
     folder = Path(args.folder).expanduser().resolve()
-    sd.site_properties(folder)  # fails early when the folder has no domain
+    try:
+        sd.site_properties(folder)  # a folder without a domain can't be monitored
+    except (ValueError, OSError) as exc:
+        sys.exit(f"Can't enable {folder}: {exc}")
     reg = load_registry()
     entry = entry_for(reg, folder)
     if entry is None:
@@ -317,6 +345,8 @@ def cmd_enable(args) -> None:
         reg["clients"].append(entry)
     entry.update({"panel": not args.no_panel, "panel_max_usd": args.panel_max, "alert_drop_pct": args.alert_drop,
                   "min_clicks": args.min_clicks})
+    if args.engines:
+        entry["panel_engines"] = args.engines
     save_registry(reg)
     emit(settings(entry), True)
 
@@ -436,7 +466,8 @@ def cmd_schedule(args) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("enable"); p.add_argument("folder"); p.add_argument("--panel-max", type=float, default=1.0)
+    p = sub.add_parser("enable"); p.add_argument("folder"); p.add_argument("--panel-max", type=float, default=1.5)
+    p.add_argument("--engines", help="panel engines for this client, comma separated (default: the panel's own default)")
     p.add_argument("--no-panel", action="store_true"); p.add_argument("--alert-drop", type=float, default=25)
     p.add_argument("--min-clicks", type=int, default=50)
     p = sub.add_parser("disable"); p.add_argument("folder")

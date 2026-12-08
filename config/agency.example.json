@@ -12,5 +12,6 @@
   "teardowns_root": "~/teardowns",
   "playbook_url": "",
   "brand_color": "#1f4e79",
-  "logo_path": ""
+  "logo_path": "",
+  "report_paper": "Letter"
 }

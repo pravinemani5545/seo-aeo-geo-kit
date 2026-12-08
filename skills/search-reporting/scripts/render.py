@@ -3,6 +3,8 @@
 Usage:
   uv run --quiet --with markdown python -I render.py <folder>/reports/<period> [--draft] [--paper Letter|A4] [--no-pdf]
 
+The paper size defaults to `report_paper` in agency.json, else Letter.
+
 Refuses while report.md still has <!-- WRITE --> markers, unless --draft. The PDF is printed by
 headless Chrome (system Chrome, Chromium or Edge, or the Chromium claude-seo installs); set
 CHROME_PATH to pick one. Also writes email.md, a cover email draft that is never sent.
@@ -309,7 +311,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("report_dir")
     ap.add_argument("--draft", action="store_true", help="render even with unwritten sections")
-    ap.add_argument("--paper", default="Letter", choices=["Letter", "A4"])
+    ap.add_argument("--paper", choices=["Letter", "A4"], help="default: report_paper in agency.json, else Letter")
     ap.add_argument("--no-pdf", action="store_true")
     args = ap.parse_args()
     folder = Path(args.report_dir).expanduser().resolve()
@@ -323,7 +325,8 @@ def main() -> None:
     md_text = re.sub(r"<!--.*?-->\s*", "", md_text, flags=re.S)
     data = json.loads(data_path.read_text(encoding="utf-8"))
     html_path = folder / "report.html"
-    html_path.write_text(build_html(md_text, data, args.paper), encoding="utf-8")
+    paper = args.paper or (AGENCY.get("report_paper") if AGENCY.get("report_paper") in ("Letter", "A4") else "Letter")
+    html_path.write_text(build_html(md_text, data, paper), encoding="utf-8")
     (folder / "email.md").write_text(email_draft(md_text, data), encoding="utf-8")
     problem = "" if args.no_pdf else print_pdf(html_path, folder / "report.pdf")
     print(json.dumps({"html": str(html_path), "pdf": None if args.no_pdf or problem else str(folder / "report.pdf"),
