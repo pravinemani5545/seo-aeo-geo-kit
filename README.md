@@ -4,6 +4,36 @@ A Claude Code kit for auditing a website for **SEO** (ranking on Google and Bing
 
 You get six skills of its own covering the whole engagement (set up, audit, act, monitor, report), an installer for the open-source skill packs it builds on, a client folder template, and the operating playbook. Claude does the analysis and the drafting; you and the client make the account changes and approve every fix.
 
+## Quick start
+
+1. **Install** (about 5 minutes; needs `git`, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) and Node.js):
+   ```bash
+   git clone https://github.com/pravinemani5545/seo-aeo-geo-kit.git && cd seo-aeo-geo-kit && ./install.sh
+   ```
+2. **Set up once** (about an hour): fill `~/.config/seo-aeo-geo-kit/agency.json`, add the keys from `config/env.example` to `~/.env`, and create the Google service account. Step-by-step: [Global setup](#global-setup-once-per-operator).
+3. **Restart Claude Code** and say "check my SEO setup". Fix whatever it lists under next steps.
+4. **First client:** say "onboard https://client.com as a client", send the access email it writes, then "<client> sent access", then "run the full analysis for <client>".
+5. **After the audit:** "set targets for <client>", "work on the action plan for <client>", and in the first week of each month "the <month> report for <client>".
+
+## What to say to Claude
+
+Every step is a plain request; the skill that handles it loads on its own. Start Claude Code inside a client's folder when you can, so it loads that client's context.
+
+| Say | Skill | What happens | Writes |
+|---|---|---|---|
+| "check my SEO setup" | seo-client-setup | Live check of every key, account and skill; lists what's missing | Nothing |
+| "onboard https://client.com as a client" | client-onboarding | Creates the folder, researches the site and listings, asks once for what it can't find | `CLAUDE.md`, `.agents/product-marketing.md`, access email |
+| "<client> sent access" | seo-client-setup | Proves Search Console, GA4 and Bing access with real data; flags stray users | `access.md`, the site entry, `audits/<date>-setup/` |
+| "draft buyer questions and competitors for <client>" | seo-client-setup | Builds the AI panel inputs from real searches (about $0.02) | `prompts.csv`, `competitors.txt`, `brand.json` |
+| "run the full analysis for <client>" | seo-client-setup | Setup gate, 8 audit passes, AI panel, live verification, report, owner-by-owner plan | `audits/<date>-audit/`, `tracker.csv` |
+| "set targets for <client>" | search-reporting | Measures baselines and proposes realistic and stretch targets for you to confirm | `targets.csv` |
+| "work on the action plan for <client>", "do row 5", "mark 3 done" | action-plan | Routes the row to the right skill, shows the diff or draft, verifies live, logs it | `tracker.csv`, `worklog.csv` |
+| "what's due", "anything wrong with <client>?" | search-monitoring | Overdue reports, panels, re-audits and client asks; the weekly check on demand | `monitoring/` |
+| "monitor <client>", "schedule the checks" | search-monitoring | Adds the client to the weekly run (and the monthly panel, within a cap you set) | `~/.config/seo-aeo-geo-kit/monitoring.json` |
+| "the November report for <client>" | search-reporting | Pulls the numbers, writes the story, renders a PDF and a cover email draft | `reports/YYYY-MM/` |
+| "the Q4 QBR for <client>" | search-reporting | Quarterly business review: goals vs results, lessons, risks, next quarter | `reports/YYYY-Qn/` |
+| "re-audit <client>" | seo-client-setup | The full analysis again, starting from the tracker's history | A new `audits/<date>-audit/` |
+
 ## How it works
 
 ```
@@ -281,9 +311,20 @@ The 12-week plan, the weekly rhythm in detail and the setup FAQ (Cloudflare vs D
 - **Rotate any key that was ever pasted into a chat or printed in a tool output.** Session transcripts keep it on disk. Paste keys straight into `~/.env` instead.
 - **Uninstalling claude-seo deletes every `~/.claude/skills/seo-*` folder**, which includes a copied `seo-client-setup`. Rerun `./install.sh --skip-third-party` afterwards. With `--link` installs, only the symlink goes and your checkout keeps every file.
 
+## Updating and removing
+
+- **Update:** `git pull && ./install.sh`. It skips whatever is already current and backs up anything it replaces to `~/.claude/backups/`. Your `agency.json`, `~/.env`, `setup-facts.md` and client folders are never touched.
+- **Check after updating:** say "check my SEO setup" (or run `setup_check.py`).
+- **Remove the kit's skills:** delete `~/.claude/skills/{seo-client-setup,client-onboarding,ai-visibility,action-plan,search-monitoring,search-reporting}`, and run `monitor.py schedule remove` first if you scheduled monitoring. The third-party packs have their own uninstallers (see [THIRD_PARTY.md](THIRD_PARTY.md)).
+
 ## Maintaining the kit
 
-If you maintain the kit, install with `./install.sh --link --skip-third-party`. The six kit skills become symlinks into your checkout, so every edit lands in git. Your own `setup-facts.md` and any `evals/` folders stay in the checkout but are gitignored. To move a third-party pin, follow "Updating a pin" in [THIRD_PARTY.md](THIRD_PARTY.md).
+If you maintain the kit, install with `./install.sh --link --skip-third-party`. The six kit skills become symlinks into your checkout, so every edit lands in git. Your own `setup-facts.md` and any `evals/` folders stay in the checkout but are gitignored.
+
+Before every commit:
+1. `bash tests/smoke.sh` (CI runs it on every push): compiles every script, installs the kit into a throwaway home, and exercises the setup check, the client template, the tracker, report rendering and monitoring without any accounts.
+2. Keep personal and client details out of tracked files: emails, service accounts, project IDs, property IDs, client names and keys belong in `agency.json`, `setup-facts.md` or the client folders. Grep the staged files for them.
+3. To move a third-party pin, follow "Updating a pin" in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## License
 
