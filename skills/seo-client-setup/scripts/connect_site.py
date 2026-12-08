@@ -120,7 +120,7 @@ def _bing_date(value: str) -> str:
 def bing(domain: str, known: set[str]) -> dict:
     key = read_env().get("BING_WEBMASTER_API_KEY")
     if not key:
-        return {"ok": False, "detail": "BING_WEBMASTER_API_KEY missing from ~/.env"}
+        return {"ok": False, "detail": "BING_WEBMASTER_API_KEY not set (environment or ~/.env)"}
     try:
         r = requests.get(f"{BING}/GetUserSites", params={"apikey": key}, timeout=TIMEOUT)
     except requests.RequestException as exc:

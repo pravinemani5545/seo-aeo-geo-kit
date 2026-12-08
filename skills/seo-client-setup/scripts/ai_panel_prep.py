@@ -2,7 +2,7 @@
 
 Usage:
   uv run --quiet --with requests python -I ai_panel_prep.py <folder> --names "Acme,Acme Training" \
-      --domains acme.example --country CA [--group core] [--write] [--json]
+      --domains acme.example --country CA [--language en] [--location-code N] [--group core] [--write] [--json]
 
 Without --write nothing changes: it prints what it would do.
 
@@ -11,7 +11,11 @@ prompts.csv  The ai-visibility header is question,intent,priority,group. Older s
              intents are mapped (buyer -> best-of, comparison -> compare, research -> how-to,
              brand -> branded) and the group column is added. Question wording is never changed,
              so the panel stays comparable with earlier runs. A dated backup is kept.
-brand.json   Built from --names, --domains, --country and competitors.txt. A competitors.txt line is
+brand.json   Built from --names, --domains, --country, --language and competitors.txt. Any country and
+             language DataForSEO supports works: the country's location code and the language are
+             checked against its free list endpoints (cost 0), and each engine that doesn't support
+             the market is named. Once set, the market stays: changing it would break comparisons
+             with earlier runs. A competitors.txt line is
              a domain, "domain  # Name" or "Name=domain". A domain without a name gets one from its
              homepage (og:site_name, then the title); check those, because the panel matches names
              in answers as whole words, case-sensitively. An existing brand.json is merged, not replaced.
@@ -33,15 +37,61 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import requests  # noqa: E402
 
-from common import emit, normalize_domain, today  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ai-visibility" / "scripts"))
+
+from common import emit, normalize_domain, read_env, today  # noqa: E402
+from panel import COST, DEFAULT_ENGINES  # noqa: E402
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
 INTENT_MAP = {"buyer": "best-of", "comparison": "compare", "research": "how-to", "brand": "branded"}
 PANEL_INTENTS = {"best-of", "compare", "cost", "how-to", "rules", "branded"}
-# DataForSEO location codes (Google geotarget IDs) for the country-level panel.
-LOCATIONS = {"CA": 2124, "US": 2840, "GB": 2826, "UK": 2826, "AU": 2036, "NZ": 2554, "IE": 2372, "IN": 2356}
-ENGINES = 4
-COST_PER_ANSWER = 0.008  # ai-visibility SKILL.md, measured 2026-12-02
+API = "https://api.dataforseo.com/v3/"
+COUNTRY_ALIASES = {"UK": "GB"}
+
+
+def dataforseo_list(path: str) -> list[dict] | None:
+    """One of DataForSEO's free list endpoints (locations, languages). None without credentials; [] when the
+    call fails or finds nothing."""
+    env = read_env()
+    user, password = env.get("DATAFORSEO_USERNAME"), env.get("DATAFORSEO_PASSWORD")
+    if not (user and password):
+        return None
+    try:
+        task = (requests.get(API + path, auth=(user, password), timeout=90).json().get("tasks") or [{}])[0]
+    except (requests.RequestException, ValueError):
+        return []
+    return (task.get("result") or []) if task.get("status_code") == 20000 else []
+
+
+def country_location(rows: list[dict] | None, cc: str) -> int | None:
+    """The country-level location code in a DataForSEO locations list."""
+    return next((x["location_code"] for x in rows or []
+                 if x.get("location_type") == "Country" and (x.get("country_iso_code") or "").upper() == cc), None)
+
+
+def market(cc: str, language: str, location_code: int | None) -> tuple[int, list[str]]:
+    """(location code, warnings) for a new brand.json, checked against DataForSEO's lists."""
+    warnings = []
+    if location_code is None:
+        rows = dataforseo_list(f"serp/google/locations/{cc.lower()}")
+        if rows is None:
+            sys.exit("DataForSEO credentials are needed to look up the country's location code "
+                     "(set DATAFORSEO_USERNAME and DATAFORSEO_PASSWORD, or pass --location-code).")
+        location_code = country_location(rows, cc)
+        if location_code is None:
+            sys.exit(f"DataForSEO returned no country-level location for {cc!r}. Use a two-letter ISO code "
+                     "(US, GB, DE, BR ...), and check your connection.")
+    languages = dataforseo_list("serp/google/languages")
+    if languages and language not in {x.get("language_code") for x in languages}:
+        sys.exit(f"DataForSEO has no language {language!r} for Google. Examples: en, fr, de, es, pt, ja.")
+    checks = [("chatgpt", "ai_optimization/chat_gpt/llm_scraper/locations", lambda x: x.get("location_code") == location_code, f"country {cc}"),
+              ("chatgpt", "ai_optimization/chat_gpt/llm_scraper/languages", lambda x: x.get("language_code") == language, f"language {language}"),
+              ("aimode", "serp/google/ai_mode/languages", lambda x: x.get("language_code") == language, f"language {language}")]
+    for engine, path, match, what in checks:
+        rows = dataforseo_list(path)
+        if rows and not any(match(x) for x in rows):
+            warnings.append(f"The {engine} engine doesn't support {what}: run the panel with --engines and leave it out.")
+    return location_code, warnings
 
 
 def parse_competitors(path: Path) -> list[tuple[str | None, str]]:
@@ -125,7 +175,9 @@ def main() -> None:
     ap.add_argument("folder")
     ap.add_argument("--names", required=True, help="our brand names as buyers write them, comma separated")
     ap.add_argument("--domains", required=True, help="our domains, comma separated")
-    ap.add_argument("--country", default="US", help="two-letter country for the panel (default US)")
+    ap.add_argument("--country", help="two-letter ISO country the answers are asked from (default US)")
+    ap.add_argument("--language", help="language code of the questions (default en)")
+    ap.add_argument("--location-code", type=int, help="DataForSEO location code, to skip the country lookup")
     ap.add_argument("--group", default="core", help="group for questions that have none (default core)")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--json", action="store_true")
@@ -135,16 +187,24 @@ def main() -> None:
     prompts, comps_path, brand_path = folder / "prompts.csv", folder / "competitors.txt", folder / "brand.json"
     if not prompts.exists():
         sys.exit(f"No prompts.csv in {folder}. Draft the buyer questions first (seo-client-setup part 3).")
-    cc = a.country.upper()
-    if cc not in LOCATIONS:
-        sys.exit(f"Unknown country {cc}. Known: {', '.join(sorted(LOCATIONS))}. Add its DataForSEO location code to LOCATIONS.")
+    cc = (a.country or "US").upper()
+    cc = COUNTRY_ALIASES.get(cc, cc)
+    language = a.language or "en"
 
     new_prompts, prompt_report = convert_prompts(prompts, a.group)
 
     brand = json.loads(brand_path.read_text()) if brand_path.exists() else {}
-    brand.setdefault("location_code", LOCATIONS[cc])
-    brand.setdefault("language_code", "en")
-    brand.setdefault("country", cc)
+    market_notes = []
+    if brand.get("location_code") and brand.get("country"):
+        # the market is fixed once a panel has a baseline
+        asked = [("country", a.country and cc, brand["country"]), ("language", a.language, brand.get("language_code", "en"))]
+        market_notes = [f"brand.json keeps {what} {current} (you asked for {wanted}). Changing the market breaks comparisons "
+                        "with earlier runs; edit brand.json by hand if you mean it."
+                        for what, wanted, current in asked if wanted and wanted != current]
+        brand.setdefault("language_code", "en")
+    else:
+        brand["location_code"], market_notes = market(cc, language, a.location_code)
+        brand["language_code"], brand["country"] = language, cc
     names = [n.strip() for n in a.names.split(",") if n.strip()]
     brand["any_names"] = list(dict.fromkeys((brand.get("any_names") or []) + names))
     own = [normalize_domain(d) for d in a.domains.split(",") if d.strip()]
@@ -178,11 +238,14 @@ def main() -> None:
         "folder": str(folder),
         "prompts": {**prompt_report, "will_change": bool(new_prompts)},
         "brand_json": {"exists": brand_path.exists(), "country": brand["country"], "location_code": brand["location_code"],
-                       "names": brand["any_names"], "own_domains": brand["own_domains"], "competitors": len(comps)},
+                       "language": brand["language_code"], "names": brand["any_names"], "own_domains": brand["own_domains"],
+                       "competitors": len(comps)},
+        "market_notes": market_notes,
         "competitors": competitor_rows,
         "needs_review": [r for r in competitor_rows if r["source"] in ("og", "title", "domain")],
-        "panel_estimate": {"questions": questions, "answers": questions * ENGINES,
-                           "usd": round(questions * ENGINES * COST_PER_ANSWER, 2)},
+        "panel_estimate": {"questions": questions, "engines": DEFAULT_ENGINES.split(","),
+                           "answers": questions * len(DEFAULT_ENGINES.split(",")),
+                           "usd": round(questions * sum(COST[e] for e in DEFAULT_ENGINES.split(",")), 2)},
         "written": [],
     }
 
@@ -203,7 +266,7 @@ def main() -> None:
                  f"prompts.csv: {p['questions']} questions, {p['branded']} branded. "
                  + ("Will convert: " + ", ".join(f"{k}->{v}" for k, v in p["intents_mapped"].items()) + ("; add group column" if not p["had_group"] else "") if p["will_change"] else "already in panel format"),
                  f"brand.json: {'merge into existing' if r['brand_json']['exists'] else 'new'}; {r['brand_json']['country']} "
-                 f"(location {r['brand_json']['location_code']}); names {r['brand_json']['names']}; "
+                 f"(location {r['brand_json']['location_code']}, language {r['brand_json']['language']}); names {r['brand_json']['names']}; "
                  f"own {r['brand_json']['own_domains']}; {r['brand_json']['competitors']} competitors"]
         if p["unknown_intents"]:
             lines.append(f"Intents the panel doesn't know: {p['unknown_intents']} (fine, but they get no intent-specific reporting)")
@@ -212,7 +275,9 @@ def main() -> None:
         if r["needs_review"]:
             lines.append(f"Check {len(r['needs_review'])} guessed names: they must match how answers write the brand.")
         e = r["panel_estimate"]
-        lines.append(f"Panel estimate: {e['questions']} questions x {ENGINES} engines = {e['answers']} answers, about ${e['usd']}")
+        lines += r["market_notes"]
+        lines.append(f"Panel estimate: {e['questions']} questions x {len(e['engines'])} engines ({', '.join(e['engines'])}) = "
+                     f"{e['answers']} answers, about ${e['usd']} a run")
         lines.append("Written: " + ", ".join(r["written"]) if r["written"] else "Dry run: nothing written. Rerun with --write.")
         return "\n".join(lines)
 

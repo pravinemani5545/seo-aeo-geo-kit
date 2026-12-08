@@ -1,7 +1,7 @@
 """Shared helpers for the seo-client-setup scripts.
 
 Rules every script follows:
-- Secrets come from ~/.env and the claude-seo config and are never printed.
+- Secrets come from the environment or ~/.env, and the claude-seo config, and are never printed.
   Everything that reaches stdout goes through emit(), which redacts any
   secret value it finds.
 - The claude-seo config (~/.config/claude-seo/google-api.json) keeps the
@@ -62,8 +62,22 @@ GA_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
 
 # ---------------------------------------------------------------- env and secrets
 
+# The kit's own keys. Each is read from the environment when set there, else from ~/.env.
+KEY_NAMES = ("DATAFORSEO_USERNAME", "DATAFORSEO_PASSWORD", "BING_WEBMASTER_API_KEY", "MOZ_API_KEY",
+             "PIXABAY_API_KEY", "GEMINI_API_KEY")
+
+
 def read_env() -> dict[str, str]:
-    """Return NAME -> value from ~/.env (export lines or plain NAME=value)."""
+    """Return NAME -> value: everything in ~/.env (export lines or plain NAME=value), with the
+    kit's own keys taken from the environment when they are set there."""
+    values = _read_env_file()
+    for name in KEY_NAMES:
+        if os.environ.get(name):
+            values[name] = os.environ[name]
+    return values
+
+
+def _read_env_file() -> dict[str, str]:
     values: dict[str, str] = {}
     if not ENV_PATH.exists():
         return values

@@ -145,7 +145,7 @@ def main() -> None:
     env = read_env()
     creds = {k: env.get(k, "") for k in ("DATAFORSEO_USERNAME", "DATAFORSEO_PASSWORD")}
     if not all(creds.values()):
-        sys.exit("DataForSEO login missing from ~/.env")
+        sys.exit("DataForSEO login not set (environment or ~/.env)")
     calls = len(keywords) * (1 if args.no_ai_overview else 2)  # worst case: every search loads an AI Overview
     check = budget(["check", COST_KEY, "--count", str(calls)], creds)
     status = check.get("status")

@@ -58,7 +58,7 @@ def check_dataforseo() -> dict:
     env = read_env()
     user, password = env.get("DATAFORSEO_USERNAME"), env.get("DATAFORSEO_PASSWORD")
     if not (user and password):
-        return {"ok": False, "detail": "DATAFORSEO_USERNAME or DATAFORSEO_PASSWORD missing from ~/.env"}
+        return {"ok": False, "detail": "DATAFORSEO_USERNAME or DATAFORSEO_PASSWORD not set (environment or ~/.env)"}
     try:
         data = requests.get("https://api.dataforseo.com/v3/appendix/user_data", auth=(user, password), timeout=TIMEOUT).json()
     except requests.RequestException as exc:
@@ -113,7 +113,7 @@ def check_google() -> dict:
 def check_bing() -> dict:
     key = read_env().get("BING_WEBMASTER_API_KEY")
     if not key:
-        return {"ok": False, "detail": "BING_WEBMASTER_API_KEY missing from ~/.env"}
+        return {"ok": False, "detail": "BING_WEBMASTER_API_KEY not set (environment or ~/.env)"}
     try:
         r = requests.get("https://ssl.bing.com/webmaster/api.svc/json/GetUserSites", params={"apikey": key}, timeout=TIMEOUT)
     except requests.RequestException as exc:
@@ -201,7 +201,7 @@ def next_steps(result: dict) -> list[str]:
     if not result["agency"]["ok"]:
         steps.append(f"Agency file: {result['agency']['detail']}")
     if result["env"]["missing_required"]:
-        steps.append(f"Add to ~/.env (via the clipboard capture, never in chat): {', '.join(result['env']['missing_required'])}")
+        steps.append(f"Set these keys in ~/.env or the environment (paste into the file, never into a chat): {', '.join(result['env']['missing_required'])}")
     if result["env"]["missing_optional"]:
         steps.append("Optional, not needed for audits: " + "; ".join(
             f"{k} ({OPTIONAL_KEYS[k]})" for k in result["env"]["missing_optional"]))
@@ -237,7 +237,7 @@ def render(r: dict) -> str:
     lines = [
         "SHARED SETUP",
         f"  Agency file: {r['agency'].get('access_email') or 'NO: ' + r['agency'].get('detail', '')}",
-        f"  Keys in ~/.env: {', '.join(r['env']['present']) or 'none'}",
+        f"  Keys found: {', '.join(r['env']['present']) or 'none'}",
         f"  DataForSEO: {'ok, $' + str(r['dataforseo'].get('balance_usd')) if r['dataforseo'].get('ok') else 'NO: ' + r['dataforseo'].get('detail', '')}",
         f"  Google service account: {g.get('service_account_email') or 'NOT SET'}",
         f"  Search Console API: {yes((g.get('search_console') or {}).get('ok'))}   GA4 Data API: {yes((g.get('ga4_data_api') or {}).get('enabled'))}   "

@@ -277,7 +277,7 @@ def bing_traffic(domain: str, start: dt.date, end: dt.date) -> dict:
     """Bing clicks and impressions in the period, summed over the account's sites for this domain."""
     key = read_env().get("BING_WEBMASTER_API_KEY")
     if not key:
-        return {"ok": False, "detail": "BING_WEBMASTER_API_KEY missing from ~/.env"}
+        return {"ok": False, "detail": "BING_WEBMASTER_API_KEY not set (environment or ~/.env)"}
     r = requests.get(f"{BING}/GetUserSites", params={"apikey": key}, timeout=TIMEOUT)
     if not r.ok:
         return {"ok": False, "detail": f"HTTP {r.status_code}"}
