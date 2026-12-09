@@ -24,7 +24,8 @@ One to two days per client. Nothing in the plan is measurable without these. The
 - [ ] Baseline audit: the full analysis (`seo-client-setup`, `references/full-analysis.md`). It runs the specialist passes and sets what everything later is compared with.
 - [ ] `seo-drift` baseline on the top 20 pages.
 - [ ] Baseline numbers: 28-day and 90-day clicks, impressions, click-through rate and position; indexed vs submitted pages (a URL inspection sweep); referring domains from Search Console's Links report; AI referral sessions (ChatGPT tags its visits `utm_source=chatgpt.com`).
-- [ ] AI prompt portfolio: 20 to 40 buyer questions asked to ChatGPT, Perplexity, Gemini and Google AI Mode, recording who is named and cited (`ai-visibility`, with the method from `ai-seo`).
+- [ ] Target searches: `keywords.csv` (keyword, page, priority), drafted from the Search Console queries the site already shows for and trimmed with the client. Reports and the weekly check track these.
+- [ ] AI prompt portfolio: 20 to 40 buyer questions asked to ChatGPT, Perplexity, Gemini, Google AI Mode and Google's AI Overviews, recording who is named and cited, with a 95% interval on each rate (`ai-visibility`, with the method from `ai-seo`). Review the answers that name the client, so the baseline says "recommended", not just "named" (`report.py --review`).
 - [ ] Business facts sheet: one name, address, phone, founding year and price list; find every listing that disagrees (`seo-local`).
 - [ ] Targets: `search-reporting` measures the baselines into `targets.csv` and proposes realistic and stretch values; agree them with the client and name an owner per metric.
 - [ ] Tracker and monitoring: import the audit's plan into `tracker.csv` (`action-plan`) and enable the weekly check and monthly panel (`search-monitoring`).
@@ -51,7 +52,7 @@ Three four-week phases. Each ends at a gate; start the next phase's builds only 
 - [ ] Verify Bing Webmaster Tools and turn on IndexNow (`seo-bing`).
 - [ ] Check AI crawler access: robots.txt, any Cloudflare or host firewall rules, and that key text is in the page itself, not added by scripts (`seo-agentic`, `seo-geo`).
 - [ ] Add structured data to the main templates: Organization, Article with a named author, Service or Product, Breadcrumb, and FAQ where a page answers real questions (`seo-schema`).
-- [ ] Record which target searches show an AI Overview and which sites it cites (`seo-dataforseo`).
+- [ ] Record which buyer questions show an AI Overview, who it cites and where the site ranks for them: the `aio` rows of the week-0 panel already hold this (`ai-visibility`).
 
 Gate: no critical audit issues open, baselines recorded, top-10 click-through fixes live.
 
@@ -71,8 +72,7 @@ Gate: new assets indexed, first new referring domains visible in Search Console'
 
 - [ ] Build one content cluster from queries that show impressions but have no page (`seo-cluster`, `seo-plan`, `blog-write`).
 - [ ] Refresh facts and dates on the top pages ahead of the client's peak season.
-- [ ] Re-run the AI prompt panel and compare with week 0 (`ai-visibility`, `report.py --compare`).
-- [ ] Re-check AI Overview appearances and citations for the target searches and compare with week 0 (`seo-dataforseo`).
+- [ ] Re-run the AI prompt panel and compare with week 0 (`ai-visibility`, `report.py --compare`). The comparison covers the assistants and AI Overviews, and says whether each change is likely real or within noise; only report the first kind as a result.
 - [ ] Day-90: a re-audit (the full analysis again), then the quarterly business review (`search-reporting --quarter`) against the targets, with next quarter's targets and plan.
 
 Gate: review done and next-quarter targets agreed.
@@ -83,11 +83,12 @@ About three hours of the client's or your time a week; Claude does the analysis 
 
 | When | What | Skill | Output |
 |---|---|---|---|
-| Monday (scheduled) | This week vs last, top pages' index status, sitemaps, robots.txt, crawler access | `search-monitoring` | `monitoring/<date>-weekly.md`, alerts only when something changed |
+| Monday (scheduled) | This week vs last, tracked keywords that dropped, top pages' index status, sitemaps, robots.txt, crawler access | `search-monitoring` | `monitoring/<date>-weekly.md`, alerts only when something changed |
 | Monday | Read the alerts and the due list; regression check on changed pages | `search-monitoring`, `seo-drift` | Fixes added to the tracker |
 | Tuesday | One content task from the tracker: a new page, asset or rewrite | `action-plan`, `seo-content-brief`, `seo-content`, `seo-geo` | Page live, indexing requested, row marked done |
 | Wednesday | Two link actions | `link-building`, `directory-submissions` | Two submissions, logged |
-| Monthly (scheduled) | The tracked AI prompts, within the client's cap | `search-monitoring`, `ai-visibility` | Named and cited vs last run |
+| Monthly (scheduled) | The tracked AI prompts, within the client's cap (about $0.95 for 20 questions on the five default engines) | `search-monitoring`, `ai-visibility` | Named and cited vs last run, with a verdict on each change |
+| Monthly, if the host gives access logs | AI crawler hits by bot and purpose | `search-monitoring` (`crawler_hits.py`) | `monitoring/ai-crawlers.json`, shown in the report |
 | Friday | AI referrals, conversions, leads or sales from organic | The client's analytics | Weekly funnel numbers |
 | First week of the month | The monthly client report; technical audit and speed | `search-reporting`, `seo-audit`, `seo-unlighthouse` | Report PDF to the client; fix list into the tracker |
 
@@ -133,7 +134,15 @@ Authority comes from relevant sites linking to you, and AI citations come from b
 
 **AI engines cite** tools and original data, pages that answer in the first lines with numbers and dates, and brands whose facts match across Reddit, YouTube, review sites and directories. They also need the pages in Bing's index as well as Google's.
 
-**Measure AI visibility** three ways: AI referral sessions in analytics (by `utm_source`, since referrers are often stripped), the named and cited rates on the tracked prompt panel, and AI crawler hits in server logs.
+**Measure AI visibility** three ways, and the kit does all three:
+
+| What | Where it comes from | What it tells you |
+|---|---|---|
+| AI referral sessions and the pages they land on | GA4, by `utm_source` and referrer, since referrers are often stripped (`search-reporting`) | Whether AI answers send people, and to which pages |
+| Named, cited and recommended rates on the tracked questions | The prompt panel (`ai-visibility`) | Whether the engines put the client in the answer, and who they name instead |
+| AI crawler hits | The site's access logs (`search-monitoring`, `crawler_hits.py`) | Whether the engines can fetch the pages at all, and which pages they fetch when a person asks |
+
+Read panel numbers with their intervals. AI answers change from run to run, so a small panel cannot tell a 5-point move from noise; the panel report says how big a change it can detect. And when AI referrals grow, write "coincides with", not "caused by": all sites' AI referrals are growing. The research behind both rules is in [`skills/ai-visibility/references/evidence.md`](../skills/ai-visibility/references/evidence.md).
 
 ## What not to do
 
@@ -247,5 +256,6 @@ The steps are in each client folder's `access-request-email.md`: Search Console 
 
 - [claude-seo releases](https://github.com/AgriciDaniel/claude-seo/releases), v2.6.2 of Nov 15, 2026
 - [marketingskills](https://github.com/coreyhaines31/marketingskills), including `ai-seo`, `link-building` and `directory-submissions`
-- [awesome-aeo-seo-tools](https://github.com/discoveredlabs/awesome-aeo-seo-tools), the tool directory reviewed for this playbook
+- [awesome-aeo-seo-tools](https://github.com/discoveredlabs/awesome-aeo-seo-tools), the tool directory reviewed for this playbook; the section-by-section check is in [coverage.md](coverage.md)
+- [The evidence behind the measurement method](../skills/ai-visibility/references/evidence.md): the studies on how much AI answers vary and what moves citations, each checked at its source
 - [Google's guide to AI features and your website](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide): llms.txt and special markup are not needed
