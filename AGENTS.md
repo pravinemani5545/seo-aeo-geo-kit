@@ -1,0 +1,50 @@
+# Working on this repo
+
+For people and coding agents who change the kit. Using the kit is covered by the [README](README.md).
+
+## Layout
+
+| Path | Holds |
+|---|---|
+| `skills/<name>/` | One skill each: `SKILL.md`, `scripts/`, `references/`, `assets/`. Everything a skill needs is inside `skills/` |
+| `.claude-plugin/` | The plugin and marketplace manifests. The version lives in `plugin.json` only |
+| `install.sh` | Installs the pinned third-party packs and the kit's skills, and creates the user's config files |
+| `tests/` | `test_kit.py` (unit tests), `smoke.sh` (every script end to end in a throwaway home; CI runs it), `make_sample.py` (builds `docs/sample/`), `fixtures/` |
+| `evals/` | Routing cases: which skill a request should load |
+| `docs/` | The playbook, the coverage map, the references, the sample report |
+
+## Rules
+
+1. **The repo is public.** No emails, service accounts, project or property IDs, client names, domains of real clients or keys in any tracked file, test fixture or commit message. Examples use Acme and `example` domains. A user's own values live in `~/.config/seo-aeo-geo-kit/` and in client folders.
+2. **A skill works wherever it is installed:** `install.sh`, `npx skills add`, or as a plugin, whose folder changes with every version.
+   - In `SKILL.md`, script paths are `"${CLAUDE_SKILL_DIR}/scripts/<script>"`.
+   - In Python, a sibling skill is found from the script's own location (`Path(__file__).resolve().parents[2] / "<skill>"`), and anything outside the kit through `common.find_skill()`.
+   - Never write `~/.claude/skills/<a kit skill>/` anywhere. A test fails if you do.
+   - Nothing the user edits may live inside a skill folder.
+3. **The Agent Skills spec:** frontmatter keys `name`, `description`, `license`, `compatibility`, `metadata` only; the name equals the folder; the description is one line of 1,024 characters or fewer, in the third person, saying what the skill does, when to use it, and "Not for X (use Y)". No `: ` and no angle brackets in a description. `SKILL.md` stays under 500 lines; detail goes in `references/`.
+4. **Numbers are measured or they are not printed.** Every rate carries an interval and every change a verdict. No composite scores, no forecasts, no promised lift. A fact stated in a skill or a doc needs a primary source that someone opened: add it to `skills/ai-visibility/references/evidence.md` or `docs/references.md`.
+5. **Scripts:** run with `uv` (never pip), standard library plus `requests`, `google-auth` and `markdown`. Each has a docstring with its usage, `--help`, no interactive prompts, and prints through `common.emit()`, which redacts keys. A script that spends money prints an estimate first, respects a cap and logs the spend.
+6. **Nothing changes a client's site or accounts without a person.** Scripts read. Fixes go through the action-plan skill with a diff or a draft.
+7. **Writing:** plain words for a business owner, short sentences, no em dashes.
+8. **Skill names:** never start a new skill's name with `seo-`. claude-seo's uninstaller deletes every `seo-*` skill.
+
+## Before a commit
+
+```bash
+bash tests/smoke.sh                       # unit tests, every script, the installer, the plugin layout
+claude plugin validate --strict .         # the manifests and frontmatter, as Claude Code reads them
+claude plugin eval . --ablation none      # only after changing a description: costs model usage
+```
+
+Then search the staged files for anything personal.
+
+## Releasing
+
+1. Set the new version in `.claude-plugin/plugin.json` and in every skill's `metadata.version` (a test checks they match), and add a `CHANGELOG.md` entry for it.
+2. Rebuild the sample report if reports changed: `uv run --quiet --with requests --with markdown python tests/make_sample.py`.
+3. Run the three commands above.
+4. Tag `vX.Y.Z` and publish a GitHub release with the changelog entry. `claude plugin tag` adds the `seo-aeo-geo-kit--vX.Y.Z` tag the plugin system uses for version constraints.
+
+## Moving a third-party pin
+
+Follow "Updating a pin" in [THIRD_PARTY.md](THIRD_PARTY.md), and update its "Upstream status" table.

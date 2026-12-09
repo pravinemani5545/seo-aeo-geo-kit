@@ -279,6 +279,18 @@ def test_brand_pattern():
     assert sd.brand_regex([]) is None
 
 
+def test_query_evidence_sorts_searches_for_the_baseline_inputs():
+    rows = [("acme dental reviews", 90), ("best dentist springfield", 80), ("how much do dental implants cost", 70),
+            ("dental implants", 60), ("a dentist who is open on sunday near the mall", 10), ("is acme dental legit", 5)]
+    table = [{"query": q, "clicks": 1, "impressions": n, "position": 5.0} for q, n in rows]
+    got = {k: [r["query"] for r in v] for k, v in sd.query_evidence(table, sd.brand_regex(["Acme Dental"])).items()}
+    assert got["brand"] == ["acme dental reviews", "is acme dental legit"]                      # brand first, whatever else matches
+    assert got["questions"] == ["how much do dental implants cost", "a dentist who is open on sunday near the mall"]
+    assert got["buying"] == ["best dentist springfield", "how much do dental implants cost"]    # a search can be in both lists
+    assert got["other"] == ["dental implants"]
+    assert len(sd.query_evidence(table)["brand"]) == 0 and sd.site_properties(None, "https://www.Acme.example/")["domain"] == "acme.example"
+
+
 def test_keywords_file():
     tmp = Path(tempfile.mkdtemp())
     try:

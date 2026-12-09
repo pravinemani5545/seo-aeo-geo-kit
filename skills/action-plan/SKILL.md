@@ -53,7 +53,7 @@ An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id
 | Structured data | `seo-schema` | Validate after deploy |
 | New or rewritten pages and posts | `seo-content-brief`, then `blog-write` / `blog-rewrite` / `copywriting` | Facts only from the client's context file or a source you opened |
 | AI answer gaps: Access (can bots fetch it) and Extract (does the page answer plainly) | `ai-seo`, `seo-geo`, `seo-agentic` | Answer-first openings, plain facts with numbers and dates |
-| AI answer gaps: Corroborate (do other sites say it) | `link-building`, `directory-submissions`, `public-relations` | The panel's "Sources engines use" list is the target list. Outreach stays as drafts until the user says send |
+| AI answer gaps: Corroborate (do other sites say it) | `link-building`, `directory-submissions`, `public-relations` | The panel's "Sources engines use" list is the target list. Outreach stays as drafts until the user says send. No paid followed links for a client (see Rules) |
 | Comparison and alternatives pages | `competitors`, `seo-competitor-pages` | Never rank the client first on its own "best of" list |
 | Citation assets (calculators, tools, data) | `free-tools` | |
 | Community presence | `community-marketing` | Named, disclosed accounts only |
@@ -75,6 +75,9 @@ An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id
 - Never mark a row `done` without proof (a commit, a URL, a screenshot path or the owner's word), and never `verified` without a live re-check.
 - Rows owned by the client go to `waiting-client`, never quietly dropped. Reports list them under "Needs from you" with how long they've waited.
 - One row at a time unless the user asks for a batch. Small, reviewable changes.
+- **Leave a changed page alone for 28 days** unless something broke. The weekly check and the reports compare 28-day windows, and a second change inside the window makes it impossible to say what the first one did. Pick rows that touch other pages meanwhile.
+- **No paid followed links for a client.** `link-building` explains the risk and will help a site owner who decides to buy anyway; for client work the answer is no, because a manual action lands on the client's site, not on us. A paid placement is fine when its link is marked `sponsored` or `nofollow` and the sponsorship is disclosed: judge it on audience and on whether AI engines cite that page, and promise no ranking lift from it.
+- **Never promise a lift.** No forecast of traffic, rankings, citations or a score goes into a plan, a proposal or a report. Targets come from the client's own baseline (search-reporting), and results are what was measured.
 - Everything in `rules` of the full analysis still applies: no fake reviews, testimonials or accounts; health clients get no unsupported claims; secrets never printed.
 - If a fix reveals that a finding was wrong, set `wont-do` with the reason; the next audit's history step reads it.
 

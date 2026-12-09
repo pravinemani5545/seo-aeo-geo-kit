@@ -14,7 +14,7 @@ set -euo pipefail
 
 CLAUDE_SEO_TAG="v2.6.2"
 CLAUDE_BLOG_TAG="v2.3.2"
-MARKETINGSKILLS_SHA="1f837447b20bb6f0e72d87b80ece1c221c362c7d"
+MARKETINGSKILLS_SHA="96e5a47bc9a68d1ddc556cd653890d62795c9dcd"   # release v2.14.53
 MARKETING_SKILLS=(
   product-marketing ai-seo                                   # context file + AI search method
   competitors link-building directory-submissions public-relations community-marketing

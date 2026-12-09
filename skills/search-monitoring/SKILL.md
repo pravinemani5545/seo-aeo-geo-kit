@@ -30,6 +30,8 @@ uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" <log file
 | Check | Alerts when |
 |---|---|
 | Search Console clicks, the last 7 final days vs the 7 before, total and non-brand | Either falls by `alert_drop_pct` (25%) or more, from at least `min_clicks` (50) |
+| Impressions and clicks in Google's AI features (AI Overviews and AI Mode), from Search Console | They go from 100 or more impressions to none: the property may have been excluded from Search generative AI features, or its pages may have stopped allowing snippets |
+| Google ranking updates that began in the last three weeks (Google's Search Status Dashboard) | Added to a click-drop alert: an update's effect can't be fixed page by page, so look at competitors first |
 | Pages losing the most clicks; queries that left the top 10 | Reported, no alert (normal week-to-week movement) |
 | Tracked keywords (`keywords.csv`), the last 28 days vs the 28 before | A priority-1 keyword drops 5 positions or more, or leaves the top 10 |
 | URL Inspection of the top 20 pages by clicks (28 days) | A top page is no longer indexed |
@@ -67,6 +69,7 @@ uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" access.lo
 - **Writes:** `monitoring/ai-crawlers.json` (daily counts, merged with earlier runs; a day parsed twice replaces itself) and a dated report. Monthly reports include the counts on their own.
 - **Getting logs:** export access logs from the host or CDN for the period. The owner of that account does the export; never ask for a hosting password.
 - **Limits:** a user agent can be faked and IP ranges aren't checked, so small counts mean little. `Google-Extended` and `Applebot-Extended` are robots.txt tokens, not crawlers, and never appear in logs.
+- **robots.txt doesn't bind every fetcher.** Fetches made for a user may skip it: OpenAI says robots.txt rules "may not apply" to ChatGPT-User, and Perplexity says Perplexity-User "generally ignores" them. Blocking those takes a firewall rule at the CDN or host. Crawlers that build search indexes or training sets (OAI-SearchBot, GPTBot, ClaudeBot, Claude-SearchBot, PerplexityBot) do follow robots.txt.
 
 Bot names come from each operator's documentation: [OpenAI](https://developers.openai.com/api/docs/bots), [Anthropic](https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler), [Perplexity](https://docs.perplexity.ai/docs/resources/perplexity-crawlers), [Google](https://developers.google.com/crawling/docs/crawlers-fetchers/overview-google-crawlers), [Meta](https://developers.facebook.com/docs/sharing/webmasters/web-crawlers), [Apple](https://support.apple.com/en-us/119829), [Mistral](https://docs.mistral.ai/robots), [DuckDuckGo](https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot), [Common Crawl](https://commoncrawl.org/ccbot).
 

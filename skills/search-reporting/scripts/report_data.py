@@ -584,7 +584,7 @@ def skeleton(data: dict) -> str:
 
 {appendix_md(data)}
 """
-    audits = "\n".join(f"- Audit {a['date']}: health score {a['score']}" + (f" (was {a['previous']} on {a['previous_audit']})" if a["previous"] else "")
+    audits = "\n".join(f"- Audit {a['date']}: checklist score {a['score']} of 100" + (f" (was {a['previous']} on {a['previous_audit']})" if a["previous"] else "")
                        for a in data["audits"] if a["date"] >= p["cur"][0]) or "No full audit ran this quarter."
     runs = table(["Panel run", "Answers", "Named", "Cited", "Share of voice"],
                  [[r["day"], r["answers"], f"{r['named']} ({r['named'] / r['answers']:.0%})" if r["answers"] else "n/a",
@@ -623,6 +623,8 @@ def skeleton(data: dict) -> str:
 ## Audit change
 
 {audits}
+
+<!-- WRITE (if a re-audit ran): what it found fixed, still open and new, from the tracker. The checklist score is the share of the audit's checks that pass: a rough index of this site against its own last audit, not a result in itself. Delete this marker if no audit ran. -->
 
 ## AI visibility
 

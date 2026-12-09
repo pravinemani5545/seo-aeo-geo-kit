@@ -63,6 +63,11 @@ def search_console(session, domain: str) -> dict:
                     "avg_position": round(row.get("position", 0), 1) if row.get("position") else None})
         out["top_queries"] = [{"query": x["keys"][0], "impressions": x["impressions"], "clicks": x["clicks"]}
                               for x in (top.json().get("rows") or [])] if top.ok else []
+        # Google's own count of its AI features (AI Overviews and AI Mode together) over the same days
+        ai = session.post(url, json={"startDate": str(start), "endDate": str(end), "scope": "generativeAi"}, timeout=TIMEOUT)
+        if ai.ok:
+            ai_row = (ai.json().get("rows") or [{}])[0]
+            out["google_ai"] = {"impressions": ai_row.get("impressions", 0), "clicks": ai_row.get("clicks", 0)}
     else:
         out["detail"] = f"property listed but query failed (HTTP {totals.status_code})"
     return out
@@ -198,7 +203,9 @@ def report_md(r: dict) -> str:
     lines = [f"# Connection check: {r['domain']}", "", f"Checked {today()} with seo-client-setup.", "",
              "| Tool | Status | Detail |", "| --- | --- | --- |"]
     lines.append(f"| Search Console | {'Connected' if g.get('ok') else 'Missing'} | "
-                 + (f"{g['property']}: {g.get('clicks', 0):,} clicks, {g.get('impressions', 0):,} impressions ({g['period']})" if g.get("ok") else g.get("detail", "")) + " |")
+                 + (f"{g['property']}: {g.get('clicks', 0):,} clicks, {g.get('impressions', 0):,} impressions ({g['period']})"
+                    + (f"; of those, {g['google_ai']['clicks']:,} clicks and {g['google_ai']['impressions']:,} impressions in Google's AI features"
+                       if g.get("google_ai") else "") if g.get("ok") else g.get("detail", "")) + " |")
     lines.append(f"| GA4 | {'Connected' if a.get('ok') else 'Missing'} | "
                  + (f"{a['property']}: {a.get('sessions_28d', 0):,} sessions in 28 days" if a.get("ok") else a.get("detail", "")) + " |")
     lines.append(f"| Bing | {'Connected' if b.get('ok') else 'Missing'} | "
@@ -215,6 +222,10 @@ def next_steps(r: dict, sa_email: str) -> list[str]:
     if not r["search_console"].get("ok"):
         steps.append(f"Site owner: in Search Console, Settings, Users and permissions, add {sa_email} as Full user, and {ACCESS} too. "
                      f"Best on a Domain property (sc-domain:{d}); setting one up takes a DNS TXT record.")
+    g = r["search_console"]
+    if g.get("ok") and g.get("impressions", 0) >= 1000 and g.get("google_ai", {}).get("impressions") == 0:
+        steps.append("Site owner: Google's AI features showed no links to this site in 28 days although it has search impressions. "
+                     "In Search Console, check that the property is included in Search generative AI features, and that pages allow snippets.")
     ga4 = r["ga4"]
     if not ga4.get("ok"):
         if ga4.get("discovery", {}).get("admin_api") == "off":

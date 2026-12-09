@@ -30,7 +30,7 @@ test -f "$HOME/.config/seo-aeo-geo-kit/setup-facts.md"      # private notes live
 test ! -e "$SK/seo-client-setup/references/setup-facts.md"   # an operator's own facts file is never shipped
 
 echo "== every script answers --help"
-for script in seo-client-setup/scripts/{setup_check,connect_site,serp_landscape,verify_domains,ai_panel_prep}.py \
+for script in seo-client-setup/scripts/{setup_check,connect_site,query_evidence,serp_landscape,verify_domains,ai_panel_prep}.py \
               action-plan/scripts/tracker.py search-monitoring/scripts/{monitor,crawler_hits}.py \
               search-reporting/scripts/{targets,report_data}.py client-onboarding/scripts/new_client.py; do
   $PY "$SK/$script" --help > /dev/null || { echo "--help failed: $script"; exit 1; }

@@ -44,7 +44,7 @@ A QBR is strategic, not a longer monthly report. It answers: did we hit the goal
 | The quarter in numbers | Scorecard for the quarter vs the previous quarter and the same quarter last year |
 | Initiatives and outcomes | What was shipped (from the work log and finished plan rows), grouped by type, with the result where measurable |
 | What worked and what didn't | Two short lists, each item tied to evidence |
-| Audit change | Health score and category changes if a re-audit ran this quarter |
+| Audit change | What the re-audit found fixed, still open and new, if one ran this quarter. Its checklist score is shown as a rough index of this site against its own last audit, never as a result in itself |
 | AI visibility trend | Panel runs over the quarter: named, cited and share of voice; competitors gaining or losing; Google AI Overviews |
 | Rankings | Queries by position this quarter against last; tracked keywords |
 | Risks | What could stall next quarter (access, approvals, tracking, competition, Google updates) and the mitigation |

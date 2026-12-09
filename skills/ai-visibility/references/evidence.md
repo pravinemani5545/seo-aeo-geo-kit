@@ -1,6 +1,6 @@
 # The evidence behind the method
 
-Why the panel measures the way it does, and what the research says about being cited. Each source was opened on 2026-12-08 and each claim checked against the page itself (abstracts for the papers). Vendor research is marked: read it as direction, not proof. These are single studies, most of them preprints, so quote them as "one study found", never as settled fact.
+Why the panel measures the way it does, and what the research says about being cited. Each source was opened on 2026-12-08 or 2026-12-09 and each claim checked against the page itself (abstracts for the papers). Vendor research is marked: read it as direction, not proof. These are single studies, most of them preprints, so quote them as "one study found", never as settled fact.
 
 ## Measuring
 
@@ -8,6 +8,21 @@ Why the panel measures the way it does, and what the research says about being c
 Sielinski (2026) treats citation visibility as a sample from a distribution of possible answers and concludes that "single-run visibility metrics provide a misleadingly precise picture of domain performance". Bootstrap intervals in the paper show that many apparent differences between sites fall within the noise, and it gives sample-size guidance.
 Source: [Quantifying Uncertainty in AI Visibility](https://arxiv.org/abs/2603.08924).
 What we do: `report.py` puts a 95% interval on every rate, tests every change, and prints the sample needed for a tighter reading.
+
+**Visibility is a distribution, so measure it more than once.**
+Schulte et al. (2026) conclude that answers "can vary across runs, prompts, and time, making one-off observations unreliable", and that a brand's visibility should be described "as a distribution rather than a single-point outcome".
+Source: [arXiv 2604.07585](https://arxiv.org/abs/2604.07585).
+What we do: `panel.py --runs N` asks every question N times, the summary shows how consistent each question is across runs, and a change is trusted only when the next run agrees.
+
+**Real people get different brand lists from the same prompt.**
+SparkToro, working with an AI tracking vendor (a disclosed interest), had 600 volunteers run 12 prompts through ChatGPT, Claude and Google's AI results 2,961 times. It found "a <1 in 100 chance" that two responses to the same prompt list the same brands, and about 1 in 1,000 that they list them in the same order. Its conclusion: the share of answers a brand appears in, across many prompts, is likely "a decent proxy" for how it really shows up, and tracking a "ranking position" in AI answers is not.
+Source: [AIs are highly inconsistent when recommending brands or products](https://sparktoro.com/blog/new-research-ais-are-highly-inconsistent-when-recommending-brands-or-products-marketers-should-take-care-when-tracking-ai-visibility/) (SparkToro, 2026).
+What we do: the headline numbers are rates (named, cited, recommended). Position in the answer is reported as context and never as a rank.
+
+**Google counts its own AI features, and that count beats any sample.**
+Search Console reports clicks and impressions from Google's generative AI features (AI Overviews and AI Mode together) for every search, by page, country and device, from 2026-05-18 on. It gives no queries and no positions for them.
+Source: [Search Analytics: query](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) (`scope: "generativeAi"`), [Generative AI performance report](https://support.google.com/webmasters/answer/16984139).
+What we do: reports, targets and the weekly check read it through the API. It is the KPI for Google's AI features. The panel's Google rows cover what it can't show: which tracked questions get an AI Overview, and who is cited there instead.
 
 **More AI traffic is not proof that the work caused it.**
 Watanabe and Nakayashiki (2026) studied one site where a subset of pages was optimized. Total ChatGPT referrals grew 5.7x over the period and the untouched pages still grew 3.5x. The increase lined up with the work was 1.82x (95% CI 1.31 to 2.54), which the authors themselves call "suggestive, not conclusive".
@@ -46,8 +61,18 @@ The paper that named the field (Aggarwal et al., accepted to KDD 2024) reports t
 Source: [GEO: Generative Engine Optimization](https://arxiv.org/abs/2311.09735).
 What we do: change one thing, re-run the panel, and believe the result only when the verdict says the change is likely real.
 
+**Schema markup has not been shown to raise citations.**
+Ahrefs (2026) followed 1,885 pages after they added schema markup and found that citations "barely moved" on any platform. Pages cited by AI do carry schema more often, but the study's own reading is that well-kept sites both add schema and earn citations.
+Source: [We Tracked 1,885 Pages Adding Schema. AI Citations Barely Moved.](https://ahrefs.com/blog/schema-ai-citations/) (Ahrefs, a vendor of SEO tools).
+What we do: structured data stays in the plan for rich results and for stating facts unambiguously. It is never sold as a way to get cited.
+
+**Almost nothing reads llms.txt.**
+Ahrefs (2026) analysed 137,000 sites: 28% publish an llms.txt file, and 97% of those files received no requests at all in May 2026.
+Source: [We Analyzed 137K Sites: 97% of llms.txt Files Never Get Read](https://ahrefs.com/blog/llmstxt-study/) (Ahrefs).
+What we do: llms.txt is an optional extra that never affects a score or a priority.
+
 ## What Google says
 
 "You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search." The same guide says structured data isn't required for generative AI search (it still helps rich results), and that a page must be indexed and eligible to show a snippet.
 Source: [Optimizing your website for generative AI features on Google Search](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide).
-What we do: llms.txt and special markup are never sold as fixes. Indexing, snippets and plain answers come first.
+What we do: llms.txt and special markup are never sold as fixes. Indexing, snippets and plain answers come first. The same guide adds that the property must be included in Search generative AI features, a Search Console setting: the connect step and the weekly check raise it when AI-feature impressions are zero.

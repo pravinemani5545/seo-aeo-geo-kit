@@ -61,17 +61,18 @@ def last_full_month(today: dt.date | None = None) -> str:
 
 # ---------------------------------------------------------------- the site
 
-def site_properties(folder: Path, domain: str | None = None) -> dict:
-    """Domain, Search Console property, GA4 property and brand names for a client folder."""
+def site_properties(folder: Path | None, domain: str | None = None) -> dict:
+    """Domain, Search Console property, GA4 property and brand names for a client folder
+    (or for a bare domain, before the folder has a brand.json)."""
     brand = {}
-    brand_file = folder / "brand.json"
-    if brand_file.exists():
+    brand_file = folder / "brand.json" if folder else None
+    if brand_file and brand_file.exists():
         brand = json.loads(brand_file.read_text(encoding="utf-8"))
     own = [d for d in brand.get("own_domains") or [] if d]
     if not domain and own:
         domain = normalize_domain(own[0].split("/")[0])
     if not domain:
-        raise ValueError(f"No domain: pass --domain or add own_domains to {brand_file}")
+        raise ValueError(f"No domain: pass --domain or add own_domains to {brand_file or 'brand.json'}")
     domain = normalize_domain(domain)
     entry = next((v for k, v in (load_config().get("sites") or {}).items() if host_of(k) == domain), {})
     names = list(brand.get("any_names") or [])
@@ -237,6 +238,43 @@ def gsc_query_table(session, prop: str, start: dt.date, end: dt.date, limit: int
     """Every query the site appeared for in the period (up to `limit`), most clicks first."""
     return [{"query": r["keys"][0], "clicks": r["clicks"], "impressions": r["impressions"], "position": round(r["position"], 1)}
             for r in gsc_rows(session, prop, start, end, dimensions=["query"], limit=limit)]
+
+
+# Words that mark a search as close to a purchase, and the ways a typed question starts. English only:
+# in other languages the length rule still finds the long, conversational searches.
+BUYING_WORDS = re.compile(r"\b(best|top|vs|versus|compare|comparison|alternatives?|reviews?|costs?|prices?|pricing|cheap|"
+                          r"affordable|near me|worth it|legit)\b", re.I)
+QUESTION_START = re.compile(r"^(how|what|why|which|who|where|when|can|could|does|do|is|are|should|will)\b", re.I)
+
+
+def query_evidence(table: list[dict], brand: str | None = None) -> dict[str, list[dict]]:
+    """Sort a query table into the evidence the baseline inputs are drafted from, most impressions first.
+
+    brand      searches that name the brand
+    questions  non-brand searches typed as a question, or seven words or longer. Search Console gives
+               no queries for Google's AI features, so these are the nearest evidence of what people
+               ask an AI assistant
+    buying     non-brand searches with a buying word (best, vs, cost, reviews, near me, ...)
+    other      the rest of the non-brand searches
+    A search can be both a question and a buying search."""
+    brand_re = re.compile(brand) if brand else None
+    out: dict[str, list[dict]] = {"brand": [], "questions": [], "buying": [], "other": []}
+    for row in table:
+        q = row["query"]
+        if brand_re and brand_re.search(q):
+            out["brand"].append(row)
+            continue
+        question = bool(QUESTION_START.match(q)) or len(q.split()) >= 7
+        buying = bool(BUYING_WORDS.search(q))
+        if question:
+            out["questions"].append(row)
+        if buying:
+            out["buying"].append(row)
+        if not (question or buying):
+            out["other"].append(row)
+    for rows in out.values():
+        rows.sort(key=lambda r: (-r["impressions"], -r["clicks"]))
+    return out
 
 
 def ranking_distribution(table: list[dict]) -> dict:

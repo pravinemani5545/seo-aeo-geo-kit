@@ -26,9 +26,20 @@ Every number in a report or a target comes from this list, computed the same way
 | `bing_clicks` | Bing clicks, summed over the account's sites for the domain. Bing keeps about six months | Bing Webmaster API | Higher |
 | `referring_domains` | Referring domains from DataForSEO's backlinks summary (about $0.02 a run; only with `--links`) | DataForSEO | Higher |
 
-## AEO: Google's AI Overviews
+## AEO: Google's AI features
 
-From the AI panel's `aio` rows: one Google results page per tracked question.
+Two sources, and they answer different questions.
+
+**Search Console's own count** (free, first-party, every search by real users). Google reports AI Overviews and AI Mode together, with no queries and no positions, from 2026-05-18 on. Use these as the AEO KPIs.
+
+| Key | Definition | Source | Better |
+|---|---|---|---|
+| `google_ai_impressions` | Times a link to the site was shown inside Google's generative AI features | Search Console API, `scope: generativeAi` | Higher |
+| `google_ai_clicks` | Clicks to the site from those features. Already included in `organic_clicks` | Search Console API, `scope: generativeAi` | Higher |
+
+Reports also show both as a share of the site's Google total, and the pages the AI features link to most. A period that begins before 2026-05-18 is marked partial and is not compared.
+
+**The AI panel's `aio` rows** (one Google results page per tracked question). They say what Search Console can't: which questions show an AI Overview, whether it names the brand, and who it cites instead.
 
 | Key | Definition | Better |
 |---|---|---|
@@ -47,11 +58,20 @@ From the AI panel: ChatGPT, Google AI Mode, Perplexity, Gemini, and Claude when 
 | `ai_recommended_rate` | Share of answers that recommend the brand, from the review file. Only available once every named answer has a verdict | Higher |
 | `ai_share_of_voice` | Answers naming us / (those + answers naming each tracked competitor) | Higher |
 
+**First-party numbers the kit can't pull.** Two dashboards report AI visibility from the engines' own data and have no API for it yet. Read them off the dashboard and enter them as `manual:` metrics, so they sit in the scorecard with everything else:
+
+| Suggested key | Where to read it | Entered with |
+|---|---|---|
+| `manual:bing_ai_citations` | Bing Webmaster Tools, AI Performance: total citations in Copilot and Bing's AI answers for the month. The same report lists cited pages and sample "grounding queries", which are worth reading for content ideas | `--manual bing_ai_citations=210` |
+| `manual:chatgpt_mentions`, `manual:chatgpt_clicks` | ChatGPT's Business Hub insights, for a business that has claimed its profile: mentions and website clicks | `--manual chatgpt_mentions=95 --manual chatgpt_clicks=40` |
+
 ## Why these, in this order
 
 Reports lead with business outcomes (key events, sessions, leads), then the search traffic that feeds them, then visibility. A client reads the first rows; those should be the ones tied to money. If GA4 has no key events set up, the report says so plainly rather than leading with traffic: tracking is then the first action. For a client whose analytics isn't GA4, enter visits and conversions as `manual:` metrics and make them the first targets.
 
-Pick 5 to 7 for the scorecard. The rest stay available in the report's sections.
+Pick 5 to 7 for the scorecard. The rest stay available in the report's sections. Without a `targets.csv`, the scorecard shows these defaults when they have a reading: key events and visits from Google search, non-brand clicks, all clicks, clicks from Google's AI features, visits from AI assistants, and AI answers naming the brand.
+
+Prefer a first-party number to a panel rate as a KPI when both exist. Search Console's AI-feature clicks count every real search; a 20-question panel is a sample with a wide interval. The panel's job is the part no dashboard gives: who is named instead, which sources the engines use, and whether an answer really recommends the brand.
 
 ## Brand and non-brand
 

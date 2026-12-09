@@ -267,6 +267,9 @@ def render(r: dict) -> str:
         f"GA4 Admin API: {yes((g.get('ga4_admin_api') or {}).get('enabled'))}",
         f"  Bing key: {yes(r['bing'].get('ok'))} ({len(r['bing'].get('sites', []))} sites)   Pixabay: {opt(r['pixabay'])}   Moz: {opt(r['moz'])}",
         f"  Skills: {yes(r['skills']['ok'])}   claude-seo runtime: {yes(r['claude_seo_runtime'].get('ok'))}",
+        f"  Kit skills folder: {r['locations']['kit_skills']}",
+        f"  claude-seo scripts: {r['locations']['claude_seo_scripts'] or 'not installed'}",
+        f"  Your setup notes: {r['locations']['setup_notes'] or 'not created yet (run with --init)'}",
         "",
         "SITES (Search Console | GA4 | Bing | site list)",
     ]
@@ -298,6 +301,8 @@ def main() -> None:
         "moz": check_moz(args.deep),
         "skills": check_skills(),
         "claude_seo_runtime": check_claude_seo_runtime(),
+        "locations": {"kit_skills": str(SKILL_DIR.parent), "claude_seo_scripts": str(SEO_SCRIPTS) if SEO_SCRIPTS.is_dir() else None,
+                      "setup_notes": str(FACTS_PATH) if FACTS_PATH.exists() else None},
     }
     result["sites"] = site_matrix(result["google"], result["bing"])
     result["next_steps"] = next_steps(result)

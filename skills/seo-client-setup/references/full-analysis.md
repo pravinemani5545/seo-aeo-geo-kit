@@ -35,6 +35,7 @@ Nothing is audited until this passes. Write the result to `audits/<date>-audit/0
 
 | # | Check | How | Blocking? |
 |---|---|---|---|
+| 0 | First run on this machine | `~/.config/seo-aeo-geo-kit/agency.json` and `setup-facts.md` exist: if not, `$S/setup_check.py --init` creates them from the examples | Yes, until the agency file is filled in |
 | 1 | The folder and its context file | Read the folder's CLAUDE.md. Own sites: `.agents/product-marketing.md`. Clients: the context files from client-onboarding | Yes. If missing, create it (client-onboarding or product-marketing) |
 | 2 | Shared tools | `$S/setup_check.py`. DataForSEO works with at least $5 balance; the Google service account works; claude-seo runtime is OK; seo-audit, ai-visibility and the seo-* agents are installed | Yes. Moz, Pixabay and the Analytics Admin API are not blocking |
 | 3 | The site is reachable | Homepage returns 200 to a normal browser user agent; robots.txt loads | Yes |
@@ -118,11 +119,13 @@ On the first run, say it's the baseline. On later runs, report a change only whe
 
 **`FULL-AUDIT-REPORT.md`**
 1. **Header:** date, passes run, data sources, DataForSEO spend, and the earlier audits it builds on.
-2. **Executive summary:**
-   - the SEO Health Score with seo-audit's category weights (Technical 22, Content 23, On-page 20, Schema 10, Core Web Vitals 10, AI readiness 10, Images 5)
-   - Local reported separately, not weighted
-   - the AI panel headline: named x of y, cited x of y
-3. **Since the last audit:** fixed, still open, new. Score change by category.
+2. **Executive summary**, in this order:
+   - the open issues by severity (Critical, High, Medium), each one checked live. This is the headline: it is what the client can act on.
+   - the measured numbers: the AI panel headline (named x of y, cited x of y, with intervals) and, from Search Console, clicks and impressions in Google's AI features over the last 28 days
+   - the SEO Health Score with seo-audit's category weights (Technical 22, Content 23, On-page 20, Schema 10, Core Web Vitals 10, AI readiness 10, Images 5), with Local reported separately, not weighted
+   - **Say what the score is:** the share of the audit's checks that pass, weighted by category. It is a rough index for comparing this site with its own last audit. It does not predict rankings or AI citations, it is not comparable between sites, and it is never a target. No published study validates any audit score, GEO score or "AI readiness" score against being ranked or cited.
+   - A category whose checks could not all run is marked "not fully checked" instead of scored. Optional agent-readiness extras (llms.txt, Markdown delivery, WebMCP) never lower a score: Google says they aren't needed.
+3. **Since the last audit:** fixed, still open, new, row by row from the tracker. Then the score change by category.
 4. **Top issues (max 5), then quick wins:** code changes under an hour each.
 5. **Category summaries:** one short paragraph each, pointing to `findings/<pass>.md`.
 6. **Not checked:** everything skipped, missing access, or measured from one location or day.
@@ -145,8 +148,8 @@ On the first run, say it's the baseline. On later runs, report a change only whe
 - **Monitoring:** if the client isn't enabled yet, offer search-monitoring (`monitor.py enable <folder>`), saying the panel's monthly cost.
 - **Next report:** say when the first monthly report is due (the first week of next month) and that search-reporting builds it.
 - **The reply** to the user:
-  1. Score, and the change since last time.
-  2. The AI panel headline.
+  1. Open issues by severity, and what changed since last time (fixed, still open, new). The score comes after, as a rough index.
+  2. The AI panel headline, and Google's own AI-feature clicks and impressions.
   3. Top 5 issues, with "checked live" where it applies.
   4. **Next steps by owner:** what you do, what the client or owner does, and what Claude can do next once approved, with the exact first fix it would make.
   5. Anything blocked on access or a decision.

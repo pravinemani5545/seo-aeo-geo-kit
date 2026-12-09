@@ -50,8 +50,10 @@ Work out where the site's files belong before writing anything:
 ## 1. Check the shared setup
 
 ```bash
-uv run --quiet --with requests --with google-auth python -I $S/setup_check.py
+uv run --quiet --with requests --with google-auth python -I "$S/setup_check.py"            # add --init on a new install
 ```
+
+`--init` creates `~/.config/seo-aeo-geo-kit/agency.json` and `setup-facts.md` from their examples when they don't exist (it never overwrites). The key names to set are in `assets/env.example`.
 
 It reports:
 - which keys are set, in the environment or `~/.env` (never values)
@@ -60,10 +62,12 @@ It reports:
 - whether the GA4 Data and Admin APIs are on
 - the Bing key's sites
 - Pixabay and Moz, both optional (Moz is only tested with `--deep`, which uses one Moz row)
-- installed skills and the claude-seo runtime
+- installed skills and the claude-seo runtime, wherever they are installed (the skills folder or a plugin), and the folders it found them in
 - a per-site table: Search Console, GA4, Bing, site list
 
-Nothing changes. Show the user the table and the next steps in plain words. Don't paste the raw JSON.
+If skills are missing, they are the third-party packs: the kit's `install.sh` installs them at tested versions (`./install.sh --third-party-only` when the kit itself came as a plugin; the script is in the kit's root, two folders above this skill's folder, or in a clone of the repo).
+
+Without `--init`, nothing changes. Show the user the table and the next steps in plain words. Don't paste the raw JSON.
 
 ## 2. Connect a site
 
@@ -73,13 +77,13 @@ Use this when a client says they've granted access, or the user asks whether a s
    ```bash
    uv run --quiet --with requests --with google-auth python -I $S/connect_site.py example.com [--ga4 123456789] [--known owner@client.com]
    ```
-   - **Search Console:** finds the property (Domain property first) and proves read access with 28 days of totals and top queries.
+   - **Search Console:** finds the property (Domain property first) and proves read access with 28 days of totals and top queries. It also reads Google's own count of clicks and impressions in its AI features (AI Overviews and AI Mode together). If those are zero on a site with search impressions, the next steps ask the owner to check that the property is included in Search generative AI features.
    - **GA4:** tests the property ID given, or the one already in the site list. Without either, it looks the property up through the Analytics Admin API, which only works once that API is on (see setup-facts). Otherwise, ask the user once for the property ID: it's the plain number under Admin, then Property details, not the `G-` tag.
    - **Bing:** confirms the site is in the key's Bing login and lists everyone with access. Users who aren't ours and aren't at the client's domain come back as "users to review". Emails in the client's CLAUDE.md count as the client's; pass any others with `--known`.
 2. If anything is connected, rerun with `--write`. It records the site in the claude-seo `sites` map, with a dated backup and 0600 permissions. It marks the matching Pending rows in the client's `access.md` and saves `audits/<date>-setup/connect.md`. These are local files only, and they're what "connect" means, so no extra confirmation is needed.
 3. Report back:
    - a short table of Search Console, GA4 and Bing
-   - the Search Console clicks and impressions as proof
+   - the Search Console clicks and impressions as proof, and how many came from Google's AI features
    - GA4's "AI Assistant" channel, if it has sessions
    - any Bing users to review
    - who has to do what next, using the script's exact steps
@@ -93,11 +97,13 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
 1. **Context first.** Read `.agents/product-marketing.md`. If it's missing, create it: client-onboarding for clients, product-marketing for own sites. Take the market (city or country), the offer and the brand name from it.
 2. **Real searches.** Pull 90 days of Search Console queries (Search Console must be connected):
    ```bash
-   ~/.claude/skills/seo/scripts/claude-seo run gsc_query.py --property sc-domain:example.com --days 90 --dimensions query --limit 300 --json
+   uv run --quiet --with requests --with google-auth python -I "$S/query_evidence.py" example.com --names "Brand,Other name"
    ```
-   That is claude-seo's launcher. If claude-seo is installed somewhere else, `setup_check.py` prints the folder as "claude-seo scripts".
-   Use the property connect found. `--domain example.com` also works once the site is in the site list.
-   Split brand from non-brand. Note the buying words people use (course, training, cost, near me, best, vs, legit, reviews).
+   It sorts every query the site appeared for into four lists, most impressions first:
+   - **Questions people type** (typed as a question, or seven words or longer). Search Console gives no queries for Google's AI features, so these are the nearest evidence of what people ask an AI assistant: the raw material for `prompts.csv`.
+   - **Buying searches** (best, vs, cost, reviews, near me): the raw material for `keywords.csv`.
+   - **Other non-brand searches** and **brand searches**.
+   Note the buying words this market uses beyond the built-in list (course, training, clinic, software) and look for them in the "other" list.
 3. **The results page.** Pick 5 to 8 non-brand buying searches from step 2, adding the market where it fits ("bookkeeping training toronto"). Run them through Google results:
    ```bash
    uv run --quiet --with requests python -I $S/serp_landscape.py "search one" "search two" --location "Toronto,Ontario,Canada" --out <folder>/audits/<date>-setup/serp.json

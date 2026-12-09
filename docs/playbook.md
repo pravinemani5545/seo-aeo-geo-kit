@@ -21,10 +21,11 @@ Authority is the slow part everywhere: a new link takes weeks to be crawled and 
 One to two days per client. Nothing in the plan is measurable without these. The kit's skills do most of it: `client-onboarding`, then `seo-client-setup` (connect, baseline inputs, full analysis).
 
 - [ ] Access: Google Search Console (full user, plus the service account for the API), the site's analytics, Bing Webmaster Tools (imports from Search Console in minutes), Google Business Profile if local, and the CMS or code repo.
+- [ ] Two owner checks for AI search: in Search Console, the property is included in Search generative AI features (the connect step raises it when Google's AI features show no links to the site); and, where the business is eligible, the owner claims its profile in ChatGPT's Business Hub, which then reports mentions and website clicks.
 - [ ] Baseline audit: the full analysis (`seo-client-setup`, `references/full-analysis.md`). It runs the specialist passes and sets what everything later is compared with.
 - [ ] `seo-drift` baseline on the top 20 pages.
-- [ ] Baseline numbers: 28-day and 90-day clicks, impressions, click-through rate and position; indexed vs submitted pages (a URL inspection sweep); referring domains from Search Console's Links report; AI referral sessions (ChatGPT tags its visits `utm_source=chatgpt.com`).
-- [ ] Target searches: `keywords.csv` (keyword, page, priority), drafted from the Search Console queries the site already shows for and trimmed with the client. Reports and the weekly check track these.
+- [ ] Baseline numbers: 28-day and 90-day clicks, impressions, click-through rate and position; clicks and impressions from Google's AI features (Search Console's own count); indexed vs submitted pages (a URL inspection sweep); referring domains from Search Console's Links report; AI referral sessions (ChatGPT tags its visits `utm_source=chatgpt.com`).
+- [ ] Target searches: `keywords.csv` (keyword, page, priority), drafted from the Search Console queries the site already shows for (`query_evidence.py` sorts them into buying searches and typed questions) and trimmed with the client. Reports and the weekly check track these.
 - [ ] AI prompt portfolio: 20 to 40 buyer questions asked to ChatGPT, Perplexity, Gemini, Google AI Mode and Google's AI Overviews, recording who is named and cited, with a 95% interval on each rate (`ai-visibility`, with the method from `ai-seo`). Review the answers that name the client, so the baseline says "recommended", not just "named" (`report.py --review`).
 - [ ] Business facts sheet: one name, address, phone, founding year and price list; find every listing that disagrees (`seo-local`).
 - [ ] Targets: `search-reporting` measures the baselines into `targets.csv` and proposes realistic and stretch values; agree them with the client and name an owner per metric.
@@ -40,7 +41,7 @@ Three four-week phases. Each ends at a gate; start the next phase's builds only 
 | Layer | Weeks 1 to 4 | Weeks 5 to 8 | Weeks 9 to 12 | Measured by |
 |---|---|---|---|---|
 | SEO: rank on Google and Bing | Technical fixes, click-through fixes, Bing and IndexNow | Referring domains, reviews | Content cluster, fact and date refresh | Search Console rankings, impressions and clicks |
-| AEO: be the answer | Structured data on the main templates; AI Overview baseline | Answer-first rewrites of the top pages | AI Overview re-check | AI Overview and answer-box appearances, and which sites they cite |
+| AEO: be the answer | Indexing and snippets; AI-feature baseline from Search Console; AI Overview baseline on the tracked questions | Answer-first rewrites of the top pages | AI Overview re-check | Clicks and impressions in Google's AI features (Search Console), and on the tracked questions, who the AI Overview names and cites |
 | GEO: be recommended by AI | AI crawler access, consistent facts, AI prompt baseline | Citation assets, roundups and review sites, videos, open community presence | AI prompt re-run | Share of AI answers naming the brand, citations, AI referral visits |
 
 ### Weeks 1 to 4: fix what leaks
@@ -51,7 +52,7 @@ Three four-week phases. Each ends at a gate; start the next phase's builds only 
 - [ ] Check reliability: hosting limits, uptime alerts, and that a failed database read is never cached as a "not found" page.
 - [ ] Verify Bing Webmaster Tools and turn on IndexNow (`seo-bing`).
 - [ ] Check AI crawler access: robots.txt, any Cloudflare or host firewall rules, and that key text is in the page itself, not added by scripts (`seo-agentic`, `seo-geo`).
-- [ ] Add structured data to the main templates: Organization, Article with a named author, Service or Product, Breadcrumb, and FAQ where a page answers real questions (`seo-schema`).
+- [ ] Add structured data to the main templates: Organization, Article with a named author, Service or Product, Breadcrumb (`seo-schema`). It earns rich results and states the facts plainly; it has not been shown to raise AI citations.
 - [ ] Record which buyer questions show an AI Overview, who it cites and where the site ranks for them: the `aio` rows of the week-0 panel already hold this (`ai-visibility`).
 
 Gate: no critical audit issues open, baselines recorded, top-10 click-through fixes live.
@@ -134,10 +135,11 @@ Authority comes from relevant sites linking to you, and AI citations come from b
 
 **AI engines cite** tools and original data, pages that answer in the first lines with numbers and dates, and brands whose facts match across Reddit, YouTube, review sites and directories. They also need the pages in Bing's index as well as Google's.
 
-**Measure AI visibility** three ways, and the kit does all three:
+**Measure AI visibility** four ways, and the kit does all four:
 
 | What | Where it comes from | What it tells you |
 |---|---|---|
+| Clicks and impressions in Google's AI features, and the pages shown | Search Console's own count, for every search (`search-reporting`, the weekly check) | How much of the site's Google traffic already comes through AI Overviews and AI Mode. First-party and free: the number to lead with |
 | AI referral sessions and the pages they land on | GA4, by `utm_source` and referrer, since referrers are often stripped (`search-reporting`) | Whether AI answers send people, and to which pages |
 | Named, cited and recommended rates on the tracked questions | The prompt panel (`ai-visibility`) | Whether the engines put the client in the answer, and who they name instead |
 | AI crawler hits | The site's access logs (`search-monitoring`, `crawler_hits.py`) | Whether the engines can fetch the pages at all, and which pages they fetch when a person asks |
@@ -149,7 +151,9 @@ Read panel numbers with their intervals. AI answers change from run to run, so a
 - No batches of templated pages (cities, comparisons) unless pages of that template already earn traffic; Google rations crawling, and thin pages spend it.
 - No bought links, link exchanges or private blog networks; one manual penalty undoes the quarter.
 - No mass AI-written content; answer engines quote mistakes word for word, so every fact needs a source.
-- No FAQ markup added just for rich results; Google shows those for very few sites now.
+- No FAQ markup added for rich results: Google stopped showing FAQ rich results in 2026 and removed the feature's documentation.
+- No llms.txt, special markup or "AI score" sold as a fix. Google says its AI features need none of them, and no score has been shown to predict citations ([references](references.md#5-what-the-kit-refuses-and-the-evidence)).
+- No forecast of traffic or citations in a plan or a proposal. Targets come from the client's own baseline.
 - No chasing third-party authority scores; track referring domains and real rankings.
 - No retitling a top-10 page before looking at the live results page; an AI Overview may be taking the click, not the title.
 - No deleted redirects; each protects an indexed URL.
@@ -254,8 +258,9 @@ The steps are in each client folder's `access-request-email.md`: Search Console 
 
 ## Sources
 
-- [claude-seo releases](https://github.com/AgriciDaniel/claude-seo/releases), v2.6.2 of Nov 15, 2026
+- [claude-seo releases](https://github.com/AgriciDaniel/claude-seo/releases): the kit installs v2.6.2 of Nov 15, 2026
 - [marketingskills](https://github.com/coreyhaines31/marketingskills), including `ai-seo`, `link-building` and `directory-submissions`
 - [awesome-aeo-seo-tools](https://github.com/discoveredlabs/awesome-aeo-seo-tools), the tool directory reviewed for this playbook; the section-by-section check is in [coverage.md](coverage.md)
+- [References](references.md): every repo, standard and primary source the kit was built from, with what was taken and what was left out
 - [The evidence behind the measurement method](../skills/ai-visibility/references/evidence.md): the studies on how much AI answers vary and what moves citations, each checked at its source
 - [Google's guide to AI features and your website](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide): llms.txt and special markup are not needed

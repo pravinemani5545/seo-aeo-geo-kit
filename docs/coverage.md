@@ -4,6 +4,8 @@ A check of the kit against [awesome-aeo-seo-tools](https://github.com/discovered
 
 The short version: the list's content guidance and audit tools were already covered by the skill packs the kit installs. Its measurement method, monitoring features and log analysis were not, and were added in v1.0.
 
+This page maps one list. The wider review, of the most used SEO, AEO and GEO skill repos on GitHub, the packaging standards and the primary sources, is in [references.md](references.md).
+
 ## How AI search works, and content strategy
 
 | The list covers | In the kit |
@@ -22,6 +24,7 @@ The short version: the list's content guidance and audit tools were already cove
 | Telling a real change from noise | `--compare` tests each change on the questions asked both times and labels it "likely real" or "within noise" |
 | Separating the effect of the work from platform growth | Reports say AI visits "coincide with" the work, and use panel rates, which don't grow with assistant usage, as the measure |
 | Logged-out testing can undercount | Stated as a limit in every report. The ChatGPT engine does use web search |
+| First-party AI reports from the engines themselves | Search Console's generative AI numbers (clicks and impressions in AI Overviews and AI Mode, every search, real users) are read through its API into reports, targets and the weekly check. Bing's AI Performance and ChatGPT's Business Hub have no API yet and are entered by hand as `manual:` metrics |
 | Mention rate, citation rate, share of voice, position, sentiment | Named, cited, share of voice and position are computed. Sentiment and "is this a real recommendation" come from the review step: a person (or Claude) reads each answer that names the brand and records a verdict, and wrong facts are listed |
 
 ## Monitoring and tracking
@@ -69,3 +72,4 @@ The short version: the list's content guidance and audit tools were already cove
 - **It doesn't report from analytics tools other than GA4.** Enter those numbers by hand as `manual:` metrics; claude-seo's `seo-matomo` and `seo-posthog` can pull them for you.
 - **Its report labels are in English.** The narrative can be written in any language.
 - **It doesn't run on Windows natively.** macOS and Linux only; Windows through WSL is untested.
+- **It doesn't forecast, and it prints no single "AI score".** The reasons, and the ideas that were considered and not built yet (page-level attribution, site migrations, competitor sitemap watching), are in [references.md](references.md#5-what-the-kit-refuses-and-the-evidence).
