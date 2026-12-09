@@ -140,7 +140,11 @@ def weekly(folder: Path, cfg: dict, s) -> tuple[list[str], list[str]]:
             if key in ("clicks", "nonbrand_clicks") and b[key] >= cfg["min_clicks"] and ch is not None and ch <= -cfg["alert_drop_pct"]:
                 alerts.append(f"{label} fell {abs(ch):.0f}% week on week ({b[key]:,} to {a[key]:,}). Check the losing pages in this week's report")
         # Google's own count of its AI features (AI Overviews and AI Mode together), for every search
-        ai_now, ai_then = sd.gsc_ai_totals(s, prop, *cur), sd.gsc_ai_totals(s, prop, *prev)
+        try:
+            ai_now, ai_then = sd.gsc_ai_totals(s, prop, *cur), sd.gsc_ai_totals(s, prop, *prev)
+        except requests.HTTPError as exc:     # an extra reading: its failure must not cost the rest of the check
+            ai_now = ai_then = None
+            lines += ["", f"Google's AI-feature numbers could not be read (HTTP {exc.response.status_code})."]
         if ai_now and ai_then:
             for key, label in (("impressions", "Impressions in Google's AI features"), ("clicks", "Clicks from Google's AI features")):
                 ch = pct(ai_now[key], ai_then[key])

@@ -111,8 +111,9 @@ fi
 # ------------------------------------------------------------------ your private setup notes
 # They used to live inside the seo-client-setup skill folder. They now live with the rest of your
 # config, where no reinstall or update can replace them. An existing file is carried over once.
+# A config copy that is still the untouched example counts as not there yet.
 OLD_FACTS="$SKILLS_DIR/seo-client-setup/references/setup-facts.md"
-if [ ! -f "$FACTS_FILE" ] && [ -f "$OLD_FACTS" ]; then
+if [ -f "$OLD_FACTS" ] && { [ ! -f "$FACTS_FILE" ] || cmp -s "$FACTS_FILE" "$EXAMPLES/references/setup-facts.example.md"; }; then
   mkdir -p "$CONFIG_HOME"
   cp "$OLD_FACTS" "$FACTS_FILE"
   chmod 600 "$FACTS_FILE"

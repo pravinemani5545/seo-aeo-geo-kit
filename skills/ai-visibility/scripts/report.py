@@ -1,10 +1,11 @@
 """Score a panel run and write audits/<day>/panel-summary.md.
 
-  uv run --no-project --python 3.12 python report.py <folder> [YYYY-MM-DD] [--compare YYYY-MM-DD] [--json] [--review]
+  uv run --no-project --python 3.12 python report.py <folder> [YYYY-MM-DD] [--compare YYYY-MM-DD] [--json] [--review] [--print-json]
 
 --compare  like for like against an earlier run: only the question and engine pairs asked both times
 --json     also write panel-summary.json (what the client reports and monitoring read)
 --review   write or update panel-review.csv: one row per answer that names the brand, for a verdict
+--print-json  print the summary as JSON and write no files (how the client reports read a run without changing it)
 
 Scores come from the stored answers, so a fix to the rules re-scores old runs the same way.
 Every rate carries a 95% interval. Answers to one question are related, so intervals and change
@@ -292,7 +293,7 @@ def review_key(r):
 def read_review(path):
     if not os.path.exists(path):
         return {}
-    with open(path, newline='', encoding='utf-8') as f:
+    with open(path, newline='', encoding='utf-8-sig') as f:
         return {(row['question'], row['engine'], row.get('run') or '0'): row for row in csv.DictReader(f)}
 
 
@@ -579,6 +580,8 @@ def main():
     ap.add_argument('day', nargs='?', help='the run to score (default: the latest)')
     ap.add_argument('--compare', metavar='YYYY-MM-DD', help='an earlier run to compare with')
     ap.add_argument('--json', action='store_true', help='also write panel-summary.json')
+    ap.add_argument('--print-json', action='store_true',
+                    help='print the summary as JSON and write no files (how reports read a run without changing it)')
     ap.add_argument('--review', action='store_true', help='write or update panel-review.csv')
     a = ap.parse_args()
     days = panel_days(a.folder)
@@ -589,7 +592,10 @@ def main():
         if d and d not in days:
             sys.exit(f'No panel run for {d}. Runs: {", ".join(days)}')
     cfg = json.load(open(os.path.join(a.folder, 'brand.json'), encoding='utf-8'))
-    text, summary = build(a.folder, day, a.compare, cfg, a.review)
+    text, summary = build(a.folder, day, a.compare, cfg, a.review and not a.print_json)
+    if a.print_json:
+        print(json.dumps(summary))
+        return
     out = os.path.join(a.folder, 'audits', day)
     open(os.path.join(out, 'panel-summary.md'), 'w', encoding='utf-8').write(text)
     if a.json:

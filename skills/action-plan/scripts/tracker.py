@@ -48,7 +48,7 @@ DUE_DAYS = {"critical": 7, "high": 14, "medium": 30}
 def read_csv(path: Path, fields: list[str]) -> list[dict]:
     if not path.exists():
         return []
-    with path.open(newline="", encoding="utf-8") as f:
+    with path.open(newline="", encoding="utf-8-sig") as f:   # -sig: a file saved from Excel starts with a byte-order mark
         return [{k: (row.get(k) or "") for k in fields} for row in csv.DictReader(f)]
 
 

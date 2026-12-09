@@ -34,7 +34,9 @@ DEFAULT_ENGINES = 'chatgpt,aimode,perplexity,gemini,aio'
 # USD per answer, measured on real runs in December 2026. A folder's own last run replaces these.
 COST = {'chatgpt': 0.0024, 'aimode': 0.004, 'perplexity': 0.006, 'gemini': 0.031, 'aio': 0.004, 'claude': 0.0125}
 LLM = {'perplexity': ('perplexity', 'sonar'), 'gemini': ('gemini', 'gemini-3.8-flash'), 'claude': ('claude', 'claude-haiku-5-5')}
-DOMAIN = re.compile(r'(?<![\w@-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?![\w-])', re.I)
+# A bare domain in running text. Its last label must be lowercase: scraped answers often lose the space after a
+# full stop ("We recommend Acme.They offer..."), and a capital after the dot is a new sentence, not a domain.
+DOMAIN = re.compile(r'(?<![\w@-])(?:[A-Za-z0-9-]+\.)+[a-z]{2,}(?![\w-])')
 DOMAIN_ONLY = re.compile(r'(?:[a-z0-9-]+\.)+[a-z]{2,}', re.I)
 
 
@@ -351,7 +353,7 @@ def main():
     if unknown:
         sys.exit(f"Unknown engine(s): {', '.join(unknown)}. Choose from: {', '.join(ENGINES)}")
     cfg = json.load(open(os.path.join(a.folder, 'brand.json'), encoding='utf-8'))
-    rows = [r for r in csv.DictReader(open(os.path.join(a.folder, 'prompts.csv'), encoding='utf-8')) if r.get('question')]
+    rows = [r for r in csv.DictReader(open(os.path.join(a.folder, 'prompts.csv'), encoding='utf-8-sig')) if r.get('question')]
     if a.group:
         rows = [r for r in rows if r.get('group') == a.group]
     if a.limit:

@@ -180,7 +180,8 @@ def merge(folder: Path, parsed: dict, files: list[str]) -> dict:
         "top_pages": parsed["top_pages"],
         "last_parse": {"files": [Path(f).name for f in files], "lines": parsed["lines"], "requests": parsed["requests"],
                        "status": parsed["status"], "other_bots": parsed["other_bots"],
-                       "days": sorted(d for d in parsed["by_day"] if d != "unknown")},
+                       "days": sorted(d for d in parsed["by_day"] if d != "unknown"),
+                       "undated": "unknown" in parsed["by_day"]},
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
@@ -189,7 +190,7 @@ def merge(folder: Path, parsed: dict, files: list[str]) -> dict:
 
 def render(data: dict) -> str:
     last = data["last_parse"]
-    parsed_days = set(last["days"]) | ({"unknown"} if "unknown" in data["by_day"] else set())
+    parsed_days = set(last["days"]) | ({"unknown"} if last.get("undated") else set())   # this parse only, never an earlier run's
     hits: collections.Counter = collections.Counter()
     for day in parsed_days:
         hits.update(data["by_day"].get(day, {}))

@@ -98,7 +98,7 @@ def parse_competitors(path: Path) -> list[tuple[str | None, str]]:
     out = []
     if not path.exists():
         return out
-    for raw in path.read_text().splitlines():
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
@@ -143,7 +143,7 @@ def guess_name(domain: str) -> tuple[str, str]:
 
 def convert_prompts(path: Path, group: str) -> tuple[str | None, dict]:
     """Return (new_text or None if unchanged, report)."""
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8-sig")
     rows = list(csv.DictReader(io.StringIO(text)))
     header = next(csv.reader(io.StringIO(text)), [])
     mapped, unknown = {}, set()
@@ -195,12 +195,13 @@ def main() -> None:
 
     brand = json.loads(brand_path.read_text()) if brand_path.exists() else {}
     market_notes = []
-    if brand.get("location_code") and brand.get("country"):
-        # the market is fixed once a panel has a baseline
-        asked = [("country", a.country and cc, brand["country"]), ("language", a.language, brand.get("language_code", "en"))]
+    if brand.get("location_code"):
+        # The market is fixed once brand.json names one: a panel compares its runs question by question,
+        # so nothing here replaces the location, the language or the country. Only gaps are filled.
+        asked = [("country", a.country and cc, brand.get("country")), ("language", a.language, brand.get("language_code", "en"))]
         market_notes = [f"brand.json keeps {what} {current} (you asked for {wanted}). Changing the market breaks comparisons "
                         "with earlier runs; edit brand.json by hand if you mean it."
-                        for what, wanted, current in asked if wanted and wanted != current]
+                        for what, wanted, current in asked if wanted and current and wanted != current]
         brand.setdefault("language_code", "en")
     else:
         brand["location_code"], market_notes = market(cc, language, a.location_code)

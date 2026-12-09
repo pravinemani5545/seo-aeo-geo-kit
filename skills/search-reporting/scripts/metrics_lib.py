@@ -83,18 +83,19 @@ _PANEL_CACHE: dict = {}
 
 
 def panel_summary(folder: Path, day: str, compare: str | None = None) -> dict:
-    """A run's scored summary, from ai-visibility's report.py --json. Scored once per process, so the
-    numbers always come from the current rules."""
+    """A run's scored summary, from ai-visibility's report.py. Scored once per process, so the numbers
+    always come from the current rules, and printed rather than saved, so the summary files a run
+    already has (with their own comparison) are left as they are."""
     key = (str(folder), day, compare)
     if key not in _PANEL_CACHE:
         script = SKILLS / "ai-visibility" / "scripts" / "report.py"
-        cmd = ["uv", "run", "--quiet", "--no-project", "--python", "3.12", "python", str(script), str(folder), day, "--json"]
+        cmd = ["uv", "run", "--quiet", "--no-project", "--python", "3.12", "python", str(script), str(folder), day, "--print-json"]
         if compare:
             cmd += ["--compare", compare]
         done = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         if done.returncode:
             raise RuntimeError(f"Scoring the {day} panel failed: {(done.stderr or done.stdout)[-300:]}")
-        _PANEL_CACHE[key] = json.loads((folder / "audits" / day / "panel-summary.json").read_text(encoding="utf-8"))
+        _PANEL_CACHE[key] = json.loads(done.stdout)
     return _PANEL_CACHE[key]
 
 
@@ -123,11 +124,12 @@ def read_manual(folder: Path) -> dict[str, dict[str, float]]:
     path = folder / MANUAL_FILE
     out: dict[str, dict[str, float]] = {}
     if path.exists():
-        with path.open(newline="", encoding="utf-8") as f:
+        with path.open(newline="", encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
                 try:
-                    out.setdefault(row["period"].strip(), {})[row["metric"].strip()] = float(row["value"])
-                except (KeyError, ValueError, AttributeError):
+                    value = float(row["value"])
+                    out.setdefault(row["period"].strip(), {})[row["metric"].strip()] = value
+                except (KeyError, ValueError, AttributeError, TypeError):   # a short or hand-mangled row is skipped
                     continue
     return out
 
@@ -267,7 +269,7 @@ def read_targets(folder: Path) -> list[dict]:
     path = folder / "targets.csv"
     if not path.exists():
         return []
-    with path.open(newline="", encoding="utf-8") as f:
+    with path.open(newline="", encoding="utf-8-sig") as f:
         return [{k: (r.get(k) or "").strip() for k in TARGET_FIELDS} for r in csv.DictReader(f)]
 
 

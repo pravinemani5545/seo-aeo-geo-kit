@@ -293,7 +293,7 @@ def read_keywords(folder: Path) -> list[dict]:
     path = folder / "keywords.csv"
     if not path.exists():
         return []
-    with path.open(newline="", encoding="utf-8") as f:
+    with path.open(newline="", encoding="utf-8-sig") as f:   # -sig: a file saved from Excel starts with a byte-order mark
         rows = [{k: (v or "").strip() for k, v in row.items() if k} for row in csv.DictReader(f)]
     return [r for r in rows if r.get("keyword") and not r["keyword"].startswith("#")]
 

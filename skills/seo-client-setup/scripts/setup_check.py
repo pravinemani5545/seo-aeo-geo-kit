@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import requests  # noqa: E402
 
 from common import (  # noqa: E402
-    AGENCY_PATH, CONFIG_PATH, FACTS_PATH, GA_SCOPE, GSC_SCOPE, HOME, SEO_SCRIPTS, SKILL_DIR, emit, find_skill,
+    AGENCY_PATH, CLAUDE_DIR, CONFIG_PATH, FACTS_PATH, GA_SCOPE, GSC_SCOPE, HOME, SEO_SCRIPTS, SKILL_DIR, emit, find_skill,
     google_session, host_of, load_agency, load_config, read_env, service_account_email, service_account_path,
     service_account_project,
 )
@@ -175,16 +175,20 @@ def init_files() -> list[str]:
     """Create the agency file and the private setup notes from their examples.
     Never overwrites: a file that exists is left exactly as it is."""
     done = []
-    for target, example, private in ((AGENCY_PATH, SKILL_DIR / "assets" / "agency.example.json", True),
-                                     (FACTS_PATH, SKILL_DIR / "references" / "setup-facts.example.md", True)):
+    # Before 1.0 the setup notes lived inside the skill folder. Real notes found there are carried
+    # over instead of starting again from the example.
+    old_notes = [folder / "references" / "setup-facts.md"
+                 for folder in (SKILL_DIR, CLAUDE_DIR / "skills" / "seo-client-setup")]
+    for target, example, earlier in ((AGENCY_PATH, SKILL_DIR / "assets" / "agency.example.json", []),
+                                     (FACTS_PATH, SKILL_DIR / "references" / "setup-facts.example.md", old_notes)):
         if target.exists():
             done.append(f"exists, left as is: {target}")
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(example, target)
-        if private:
-            target.chmod(0o600)
-        done.append(f"created from the example, fill it in: {target}")
+        source = next((path for path in earlier if path.is_file()), None)
+        shutil.copyfile(source or example, target)
+        target.chmod(0o600)
+        done.append(f"carried over from {source}: {target}" if source else f"created from the example, fill it in: {target}")
     return done
 
 

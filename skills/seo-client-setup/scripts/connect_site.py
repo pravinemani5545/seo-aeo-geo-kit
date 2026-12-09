@@ -266,7 +266,7 @@ def main() -> None:
     sa_email = service_account_email() or "(service account email)"
     session = google_session([GSC_SCOPE, GA_SCOPE])
     if session is None:
-        emit({"error": "Google service account not configured; see references/setup-facts.md"}, True)
+        emit({"error": "Google service account not configured: run setup_check.py for the next steps"}, True)
         sys.exit(1)
 
     result = {"domain": domain, "folder": str(folder) if folder else None, "service_account": sa_email}

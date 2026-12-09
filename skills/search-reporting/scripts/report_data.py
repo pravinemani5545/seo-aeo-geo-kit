@@ -141,7 +141,11 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
             total = sd.gsc_by_month(s, site["gsc_property"], first, last)
             brand_re = sd.brand_regex(site["brand_names"])
             brand = sd.gsc_by_month(s, site["gsc_property"], first, last, brand_re) if brand_re else {}
-            ai_months = sd.gsc_ai_by_month(s, site["gsc_property"], first, last)
+            try:      # an extra reading: its failure must not cost the series, the movers or the tables
+                ai_months = sd.gsc_ai_by_month(s, site["gsc_property"], first, last)
+            except requests.HTTPError as exc:
+                ai_months = {}
+                data["notes"].append(f"Search Console's AI-feature history could not be read (HTTP {exc.response.status_code})")
             data["series"] = [{"month": m, "clicks": t["clicks"], "impressions": t["impressions"],
                                "brand_clicks": brand.get(m, {}).get("clicks", 0),
                                "nonbrand_clicks": t["clicks"] - brand.get(m, {}).get("clicks", 0),
@@ -149,7 +153,10 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
                                "ai_clicks": ai_months.get(m, {}).get("clicks")}
                               for m, t in total.items()]
             if cur.get("google_ai_impressions") is not None:
-                data["google_ai_pages"] = sd.gsc_ai_pages(s, site["gsc_property"], *p["cur"], n=8)
+                try:
+                    data["google_ai_pages"] = sd.gsc_ai_pages(s, site["gsc_property"], *p["cur"], n=8)
+                except requests.HTTPError:
+                    data["google_ai_pages"] = []
             data["movers"] = {d: sd.gsc_movers(s, site["gsc_property"], p["cur"], p["prev"], d, n=5) for d in ("query", "page")}
             data["top"] = {d: [{"key": r["keys"][0], "clicks": r["clicks"], "impressions": r["impressions"],
                                 "ctr": r["ctr"], "position": round(r["position"], 1)}
@@ -214,7 +221,16 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
     # Targets and the scorecard. Targets are monthly figures, so a quarter is judged on its last month,
     # never on its three-month total.
     targets = read_targets(folder)
-    judged = data["monthly"][p["months"][-1]] if p["kind"] == "quarterly" else cur
+    judged = cur
+    if p["kind"] == "quarterly":
+        judged = dict(data["monthly"][p["months"][-1]])
+        if judged.get("referring_domains") is None:      # a count as of now, read once for the quarter (--links)
+            judged["referring_domains"] = cur.get("referring_domains")
+        for t in targets:                                 # a number entered for the quarter can't be judged as a month
+            if t["metric"].startswith("manual:") and judged.get(t["metric"]) is None and cur.get(t["metric"]) is not None:
+                data["notes"].append(f"{label(t['metric'])} was entered for the quarter as a whole, so it can't be judged against its "
+                                     f"monthly target: enter it per month (--month {p['months'][-1]} --manual "
+                                     f"{t['metric'][7:]}=N) to get a status")
     data["scorecard"] = scorecard(cur, prev, yoy, judged, targets, p["cur"][1])
     data["targets"] = targets
     metrics = [k["metric"] for k in data["scorecard"]]
@@ -415,7 +431,8 @@ def google_ai_md(data: dict) -> str:
         delta = ("n/a" if before is None else "period not finished" if p.get("unfinished")
                  else change(key, cur[key], before) if comparable(data, key, "prev") else "not comparable")
         rows.append([name, fmt(key, cur[key]) + (" (partial)" if cur.get("google_ai_partial") else ""),
-                     fmt(key, before), delta, share(cur[key], cur.get(total))])
+                     fmt(key, before) + (" (partial)" if before is not None and prev.get("google_ai_partial") else ""),
+                     delta, share(cur[key], cur.get(total))])
     lines = ["From Search Console, across every search (not only the tracked questions). AI Overviews and AI Mode are counted together:", "",
              table(["Measure", p["label"], p["prev_label"], "Change", "Share of the site's Google total"], rows)]
     pages = data.get("google_ai_pages") or []

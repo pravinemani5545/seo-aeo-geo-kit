@@ -422,7 +422,7 @@ def test_google_ai_section_of_a_report():
     assert "| Impressions in AI features | 400 | 200 | +100% | 20% |" in md and "| Clicks from AI features | 6 | 3 | +100% | 10% |" in md
     assert "| a.example/y | 300 | 1 |" in md
     partial = report_data.google_ai_md({**data, "values": {"cur": cur, "prev": {**prev, "google_ai_partial": True}}})
-    assert "not comparable" in partial                                    # a month that starts on the 18th isn't a fair base
+    assert "not comparable" in partial and "| 200 (partial) |" in partial   # a month that starts on the 18th isn't a fair base
     nothing = report_data.google_ai_md({**data, "google_ai_pages": [], "values": {"cur": {**cur, "google_ai_impressions": 0, "google_ai_clicks": 0}, "prev": prev}})
     assert "included in Search generative AI features" in nothing        # zero impressions points at the Search Console setting
     assert "after this period" in report_data.google_ai_md({**data, "values": {"cur": {}, "prev": {}}})
@@ -535,18 +535,65 @@ def test_the_repo_installs_as_a_plugin_and_follows_the_agent_skills_spec():
 def test_first_run_creates_the_config_files_once():
     import setup_check
     tmp = Path(tempfile.mkdtemp())
-    saved = setup_check.AGENCY_PATH, setup_check.FACTS_PATH
+    saved = setup_check.AGENCY_PATH, setup_check.FACTS_PATH, setup_check.SKILL_DIR, setup_check.CLAUDE_DIR
     try:
+        # a stand-in skill folder and Claude folder, so the test never sees this machine's real notes
+        skill = tmp / "skill"
+        shutil.copytree(KIT / "skills" / "seo-client-setup" / "assets", skill / "assets")
+        (skill / "references").mkdir()
+        shutil.copy(KIT / "skills" / "seo-client-setup" / "references" / "setup-facts.example.md", skill / "references")
+        setup_check.SKILL_DIR, setup_check.CLAUDE_DIR = skill, tmp / "claude"
         setup_check.AGENCY_PATH, setup_check.FACTS_PATH = tmp / "cfg" / "agency.json", tmp / "cfg" / "setup-facts.md"
         first = setup_check.init_files()
-        assert all("created from the example" in line for line in first)
+        assert all("created from the example" in line for line in first), first
         assert json.loads(setup_check.AGENCY_PATH.read_text())["access_email"] == "you@your-agency.com"
         assert oct(setup_check.AGENCY_PATH.stat().st_mode)[-3:] == "600"
         setup_check.AGENCY_PATH.write_text('{"access_email": "me@mine.example"}')
         assert all("left as is" in line for line in setup_check.init_files())             # never overwrites
         assert "me@mine.example" in setup_check.AGENCY_PATH.read_text()
+        # notes written before 1.0, inside the old skill folder, are carried over instead of the example
+        setup_check.FACTS_PATH.unlink()
+        old = tmp / "claude" / "skills" / "seo-client-setup" / "references" / "setup-facts.md"
+        old.parent.mkdir(parents=True)
+        old.write_text("my real notes")
+        assert any("carried over" in line for line in setup_check.init_files())
+        assert setup_check.FACTS_PATH.read_text() == "my real notes"
     finally:
-        setup_check.AGENCY_PATH, setup_check.FACTS_PATH = saved
+        setup_check.AGENCY_PATH, setup_check.FACTS_PATH, setup_check.SKILL_DIR, setup_check.CLAUDE_DIR = saved
+        shutil.rmtree(tmp)
+
+
+def test_review_findings_stay_fixed():
+    # a brand at the end of a sentence with no space after the full stop is still the brand, not a domain
+    assert panel.names_in("We recommend Acme.They offer audits.", ["Acme"], ["Acme"]) == ["Acme"]
+    assert panel.names_in("Try the Agency.Acme is another.", ["Acme"], ["Acme"]) == ["Acme"]
+    assert panel.names_in("See acme.example for prices", ["Acme"], ["Acme"]) == []                 # a real domain still isn't a mention
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        # a short row in the hand-entered file is skipped, and a file saved from Excel (byte-order mark) still reads
+        (tmp / "metrics-manual.csv").write_bytes("\ufeffperiod,metric,value\n2026-11,leads\n2026-11,calls,7\n".encode("utf-8"))
+        assert metrics_lib.read_manual(tmp) == {"2026-11": {"calls": 7.0}}
+        (tmp / "keywords.csv").write_bytes("\ufeffkeyword,page,priority,notes\ndentist springfield,/,1,\n".encode("utf-8"))
+        assert [k["keyword"] for k in sd.read_keywords(tmp)] == ["dentist springfield"]
+        # a target for a hand-entered number needs no Google access, and is saved even with no baseline
+        import targets
+
+        class Args:
+            folder, metric, baseline, baseline_period, target, stretch, due, owner, notes = str(tmp), "manual:calls", None, "2026-11", "20", None, None, None, None
+        targets.emit = lambda *a, **k: None
+        targets.cmd_set(Args)
+        row = metrics_lib.read_targets(tmp)[0]
+        assert (row["metric"], row["baseline"], row["target"]) == ("manual:calls", "7", "20")
+        Args.metric = "manual:visits"
+        targets.cmd_set(Args)
+        assert metrics_lib.read_targets(tmp)[1]["baseline"] == ""
+        # the crawler report covers the logs just parsed, not an earlier run's undated hits
+        undated = {"by_day": {"unknown": {"GPTBot": 500}}, "top_pages": {}, "lines": 500, "requests": 500, "status": {}, "other_bots": {}}
+        crawler_hits.merge(tmp, undated, ["old.log"])
+        dated = {"by_day": {"2026-11-02": {"ClaudeBot": 2}}, "top_pages": {}, "lines": 2, "requests": 2, "status": {}, "other_bots": {}}
+        text = crawler_hits.render(crawler_hits.merge(tmp, dated, ["new.log"]))
+        assert "ClaudeBot" in text and "500" not in text
+    finally:
         shutil.rmtree(tmp)
 
 

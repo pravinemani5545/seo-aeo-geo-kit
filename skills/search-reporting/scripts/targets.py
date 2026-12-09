@@ -20,9 +20,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from metrics_lib import (DEFAULT_KPIS, LABELS, TARGET_FIELDS, collect, fmt, label, panel_days,  # noqa: E402
+import requests  # noqa: E402
+
+from metrics_lib import (DEFAULT_KPIS, LABELS, TARGET_FIELDS, collect, fmt, label, manual_values, panel_days,  # noqa: E402
                          panel_metrics, panel_summary, read_targets, sd, session, target_status)
-from common import emit  # noqa: E402  (path set up by metrics_lib)
+from common import GA_SCOPE, GSC_SCOPE, emit, google_session  # noqa: E402  (path set up by metrics_lib)
 
 
 def write(folder: Path, rows: list[dict]) -> Path:
@@ -73,10 +75,26 @@ def cmd_init(args) -> None:
          args.json)
 
 
+def measured_baseline(folder: Path, metric: str, month: str) -> tuple[float | None, str]:
+    """A metric's value for the baseline month, or None with the reason it couldn't be measured.
+    A number entered by hand is read from its file; nothing here may stop the target being saved."""
+    if metric.startswith("manual:"):
+        return manual_values(folder, month, [month]).get(metric), f"no {metric[7:]} entered for {month} in metrics-manual.csv"
+    try:
+        site = sd.site_properties(folder, None)
+        s = google_session([GSC_SCOPE, GA_SCOPE])
+        if s is None:
+            return None, "the Google service account isn't configured"
+        return collect(folder, site, s, *sd.month_range(month), period=month, months=[month]).get(metric), f"no reading for {month}"
+    except (ValueError, RuntimeError, requests.RequestException) as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+
+
 def cmd_set(args) -> None:
     folder = Path(args.folder).expanduser()
     rows = read_targets(folder)
     row = next((r for r in rows if r["metric"] == args.metric), None)
+    note = None
     if row is None:
         if args.metric not in LABELS and not args.metric.startswith("manual:"):
             sys.exit(f"Unknown metric {args.metric!r} (see references/metrics.md)")
@@ -85,17 +103,18 @@ def cmd_set(args) -> None:
         row = {k: "" for k in TARGET_FIELDS}
         row.update({"metric": args.metric, "baseline_period": month, "due": rows[0]["due"] if rows else ""})
         if args.baseline is None:
-            value = collect(folder, sd.site_properties(folder, None), session(), *sd.month_range(month),
-                            period=month, months=[month]).get(args.metric)
+            value, why = measured_baseline(folder, args.metric, month)
             if value is not None:
-                row["baseline"] = f"{value:.4f}" if isinstance(value, float) else str(value)
+                row["baseline"] = f"{value:.4f}" if isinstance(value, float) and not value.is_integer() else f"{value:g}"
+            else:
+                note = f"No baseline measured ({why}). Set one with --baseline N, or the status will read \"No baseline\"."
         rows.append(row)
     for key in ("target", "stretch", "due", "owner", "notes", "baseline", "baseline_period"):
         value = getattr(args, key, None)
         if value is not None:
             row[key] = value
     write(folder, rows)
-    emit(row, True)
+    emit({**row, "note": note} if note else row, True)
 
 
 def cmd_status(args) -> None:
