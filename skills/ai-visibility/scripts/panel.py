@@ -34,7 +34,6 @@ DEFAULT_ENGINES = 'chatgpt,aimode,perplexity,gemini,aio'
 # USD per answer, measured on real runs in December 2026. A folder's own last run replaces these.
 COST = {'chatgpt': 0.0024, 'aimode': 0.004, 'perplexity': 0.006, 'gemini': 0.031, 'aio': 0.004, 'claude': 0.0125}
 LLM = {'perplexity': ('perplexity', 'sonar'), 'gemini': ('gemini', 'gemini-3.8-flash'), 'claude': ('claude', 'claude-haiku-5-5')}
-SPEND_LOG = os.path.expanduser('~/.claude/skills/seo/scripts/dataforseo_costs.py')
 DOMAIN = re.compile(r'(?<![\w@-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?![\w-])', re.I)
 DOMAIN_ONLY = re.compile(r'(?:[a-z0-9-]+\.)+[a-z]{2,}', re.I)
 
@@ -312,12 +311,24 @@ def estimate(folder, jobs):
     return total, f'estimate ${total:.2f} ({detail}; {basis})'
 
 
+def spend_log():
+    """claude-seo's DataForSEO spend tool, wherever claude-seo is installed: next to this skill,
+    in ~/.claude/skills, or inside a plugin. None when claude-seo isn't installed."""
+    claude = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude')
+    tail = os.path.join('skills', 'seo', 'scripts', 'dataforseo_costs.py')
+    here = os.path.dirname(os.path.abspath(__file__))
+    found = [os.path.normpath(os.path.join(here, '..', '..', '..', tail)), os.path.join(claude, tail)]
+    found += sorted(glob.glob(os.path.join(claude, 'plugins', 'cache', '*', '*', '*', tail)), key=os.path.getmtime, reverse=True)
+    return next((path for path in found if os.path.exists(path)), None)
+
+
 def log_spend(cost, note):
     """Record the spend in claude-seo's shared DataForSEO log, when that tool is installed."""
-    if cost <= 0 or not os.path.exists(SPEND_LOG):
+    tool = spend_log() if cost > 0 else None
+    if not tool:
         return
     try:
-        subprocess.run([sys.executable, SPEND_LOG, 'log', 'ai_visibility_panel', f'{cost:.4f}', '--note', note],
+        subprocess.run([sys.executable, tool, 'log', 'ai_visibility_panel', f'{cost:.4f}', '--note', note],
                        capture_output=True, timeout=30)
     except Exception:
         pass

@@ -1,6 +1,11 @@
 ---
 name: client-onboarding
-description: Set up a client's context files for SEO, AEO and GEO work. Creates the client's folder from the template if needed, asks the user only for what it can't find (the website is the one required input), researches the website and public listings, and writes the client's CLAUDE.md and .agents/product-marketing.md with sources and a list of open questions for the client. Use this whenever the user is onboarding or signing a new client, hands over a company's website to set it up as a client, or asks to fill out, draft, refresh or update a client's CLAUDE.md or product-marketing file, even if they don't name the files. For the user's own products or codebases (not clients), use product-marketing instead.
+description: Sets up a client's context files for SEO, AEO and GEO work. Creates the client's folder from the template if needed, asks the user only for what it can't find (the website is the one required input), researches the website and public listings, and writes the client's CLAUDE.md and .agents/product-marketing.md with sources and a list of open questions for the client. Use this whenever the user is onboarding or signing a new client, hands over a company's website to set it up as a client, or asks to fill out, draft, refresh or update a client's CLAUDE.md or product-marketing file, even if they don't name the files. Not for the user's own products or codebases (use product-marketing), and not for connecting Search Console, GA4 or Bing (use seo-client-setup).
+license: MIT
+compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its script with uv and needs network access. Reads sites that render with JavaScript through agent-browser when it is installed. Uses the product-marketing skill from marketingskills.
+metadata:
+  version: "1.0.0"
+  source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
 # Client onboarding
@@ -17,15 +22,16 @@ One pass that turns a client's website, plus whatever the user already knows, in
 - Agency settings: `~/.config/seo-aeo-geo-kit/agency.json` (no secrets). `client_roots` lists where client folders live, the first being the default for new clients; `teardowns_root` holds earlier competitor and site research; `access_email` is the login clients add to their tools.
 - Clients root: the `client_roots` entries. A root can hold folders that already have their own CLAUDE.md (a team's client or ad-creative rules): the client context goes in as a `## Client context` section and the template files are added next to theirs, never over them.
 - Template: `assets/client-template/` in this skill (its `CLAUDE.md` defines the section order). `scripts/new_client.py` copies it and fills in the access email, the service account email and today's date.
-- Shared setup facts (keys, logins, the service account, Bing): `~/.claude/skills/seo-client-setup/references/setup-facts.md` (if it doesn't exist yet, `setup-facts.example.md` next to it)
-- Structure and versioning for product-marketing.md: Step 3 and Step 4 of `~/.claude/skills/product-marketing/SKILL.md`. Read them each run rather than working from memory: that skill owns the format, and the other marketing skills misread a file that drifts from it.
-- Service account email for the Access section: the `client_email` field of the key file named by `service_account_path` in `~/.config/claude-seo/google-api.json`. Read only that field; the file also holds a private key, which must never be printed.
+- Shared setup facts (keys, logins, the service account, Bing): `~/.config/seo-aeo-geo-kit/setup-facts.md`. If it doesn't exist yet, the seo-client-setup skill's `setup_check.py --init` creates it from the example.
+- Structure and versioning for product-marketing.md: Step 3 and Step 4 of the `product-marketing` skill (from marketingskills; normally `~/.claude/skills/product-marketing/SKILL.md`). Read them each run rather than working from memory: that skill owns the format, and the other marketing skills misread a file that drifts from it.
+- Service account email for the Access section: `new_client.py` fills it in. To see it again, run the seo-client-setup skill's `setup_check.py`, which prints it as "Google service account". Never open the key file or `~/.config/claude-seo/` yourself: the key file holds a private key.
 
 ## Step 1: Find the folder and what's already known
 
 1. Work out the client name and a slug (lowercase with hyphens: `acme`, `kr-real-estate`).
 2. If no folder for the slug exists under any client root, create it from the template:
-   `uv run --quiet python -I ~/.claude/skills/client-onboarding/scripts/new_client.py <slug> [--root <client root>]`
+   `uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/new_client.py" <slug> [--root <client root>]`
+   `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
    It refuses to touch an existing folder and creates `.env` with chmod 600. If it says a value wasn't filled, fix agency.json or the claude-seo config, then edit the placeholder in the files.
 3. If it exists, read what's there before asking anything:
    - `CLAUDE.md` and `.agents/product-marketing.md`. A file that still holds only template labels and placeholders counts as empty. A file with real content gets updated, not replaced (Step 5).
@@ -88,7 +94,7 @@ These rules matter because both files feed every later piece of work, much of it
 - Include Personas only if they sell to businesses, and Paid Ads only if they run ads (ad pixels on the site, or the user says so).
 - Build Brand Voice from the client's own copy, using real lines from their site as the examples.
 - Add two sections the template doesn't have, just before Learnings: `## Open questions` and `## Sources` (each page, listing or document used, with the date read).
-- For a new file: `Document version: v1` and the changelog line `- v1 (<date>) — Initial context drafted from website research and client intake.`
+- For a new file: `Document version: v1` and one changelog entry in the product-marketing skill's own format (its Step 4), reading "Initial context drafted from website research and client intake."
 
 ## Step 5: Updating a client that already has files
 

@@ -1,6 +1,11 @@
 ---
 name: action-plan
-description: Work through a client's SEO, AEO and GEO action plan after an audit, and keep its status current. Imports an audit's ACTION-PLAN.md into a live tracker, picks the next rows, routes each one to the right skill, enforces the approval gates (diffs before deploys, drafts before sends, account changes left to their owner), verifies fixes live, requests indexing and logs every piece of work for the monthly report. Use this whenever the user says "work on the action plan", "do row 5", "what's next for <client>", "what's left", "mark 3 done", "the client did X", "log that we published Y", or asks what is open, blocked or waiting on the client. Use it right after a full analysis to import the new plan.
+description: Works through a client's SEO, AEO and GEO action plan after an audit and keeps its status current. Imports an audit's ACTION-PLAN.md into a live tracker, picks the next rows, routes each one to the right skill, enforces the approval gates (diffs before deploys, drafts before sends, account changes left to their owner), verifies fixes live, requests indexing and logs every piece of work for the monthly report. Use this whenever the user says "work on the action plan", "do row 5", "what's next for this client", "what's left", "mark 3 done", "the client did X", "log that we published Y", or asks what is open, blocked or waiting on the client. Use it right after a full analysis to import the new plan. Not for writing a new strategy or content plan (use seo-plan) or for running the audit itself (use seo-client-setup).
+license: MIT
+compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its script with uv. Routes work to skills from claude-seo, claude-blog and marketingskills, which the kit's install.sh installs.
+metadata:
+  version: "1.0.0"
+  source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
 # Action plan
@@ -23,15 +28,16 @@ Statuses: `open`, `in-progress`, `waiting-client` (the client or owner has to ac
 
 ## Commands
 
+Run every command as `uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/tracker.py" <command>`. `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
+
 ```bash
-T="uv run --quiet python -I $HOME/.claude/skills/action-plan/scripts/tracker.py"
-$T import <folder>/audits/<date>-audit/ACTION-PLAN.md      # after every full analysis
-$T next --folder <folder>                                   # the next 5 open rows by priority, then due date
-$T list --folder <folder> --status waiting-client           # filters: --status --owner --priority --all
-$T set 5 done --folder <folder> --note "what changed" --proof "<commit, PR or URL>"
-$T log 5 "Rewrote the pricing FAQ" --type content --urls <url> --proof <commit> --folder <folder>
-$T log - "Requested indexing for 3 pages" --type indexing --folder <folder>   # work not tied to a row
-$T summary --folder <folder> --month YYYY-MM                # what the report reads
+tracker.py import <folder>/audits/<date>-audit/ACTION-PLAN.md      # after every full analysis
+tracker.py next --folder <folder>                                   # the next 5 open rows by priority, then due date
+tracker.py list --folder <folder> --status waiting-client           # filters: --status --owner --priority --all
+tracker.py set 5 done --folder <folder> --note "what changed" --proof "<commit, PR or URL>"
+tracker.py log 5 "Rewrote the pricing FAQ" --type content --urls <url> --proof <commit> --folder <folder>
+tracker.py log - "Requested indexing for 3 pages" --type indexing --folder <folder>   # work not tied to a row
+tracker.py summary --folder <folder> --month YYYY-MM                # what the report reads
 ```
 
 An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id>` for an older one. Importing a newer audit marks the older plan's open rows `superseded`; the re-audit already carried forward whatever still applies. Re-importing the same audit refreshes the text and keeps the statuses. Low rows import as `L1…`; "Leave alone" rows as `X1…` with status `wont-do`. Due dates come from the plan's Due column, or default to 7 days (Critical), 14 (High) and 30 (Medium) after the audit.

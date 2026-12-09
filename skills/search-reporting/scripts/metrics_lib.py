@@ -40,6 +40,8 @@ LABELS = {
     "ai_cited_rate": "AI answers citing our pages",
     "ai_share_of_voice": "AI share of voice",
     "ai_recommended_rate": "AI answers recommending us",
+    "google_ai_impressions": "Impressions in Google's AI features",
+    "google_ai_clicks": "Clicks from Google's AI features",
     "aio_shown_rate": "Questions showing a Google AI Overview",
     "aio_named_rate": "AI Overviews naming us",
     "aio_cited_rate": "AI Overviews citing our pages",
@@ -57,7 +59,7 @@ def label(metric: str) -> str:
         return metric[7:].replace("_", " ").replace("-", " ").capitalize()
     return LABELS.get(metric, metric)
 DEFAULT_KPIS = ["organic_key_events", "organic_sessions", "nonbrand_clicks", "organic_clicks",
-                "ai_referral_sessions", "ai_named_rate", "ai_share_of_voice"]
+                "google_ai_clicks", "ai_referral_sessions", "ai_named_rate"]
 TARGET_FIELDS = ["metric", "baseline", "baseline_period", "target", "stretch", "due", "owner", "notes"]
 
 
@@ -211,6 +213,15 @@ def collect(folder: Path, site: dict, s, start: dt.date, end: dt.date, links: bo
                 out["query_table"] = table
         except requests.HTTPError as exc:
             out["notes"].append(f"Search Console query failed (HTTP {exc.response.status_code}): check the service account still has access")
+        try:  # Google's own count of its AI features (AI Overviews and AI Mode), for every search
+            ai = sd.gsc_ai_totals(s, site["gsc_property"], start, end)
+            if ai:
+                out.update({"google_ai_impressions": ai["impressions"], "google_ai_clicks": ai["clicks"],
+                            "google_ai_partial": ai["partial"]})
+                if ai["partial"]:
+                    out["notes"].append(f"Search Console's AI-feature numbers start on {sd.GSC_AI_START}, so this period's are partial")
+        except requests.HTTPError as exc:
+            out["notes"].append(f"Search Console's AI-feature query failed (HTTP {exc.response.status_code})")
     else:
         out["notes"].append("Search Console is not connected for this site")
     if site["ga4_property"]:

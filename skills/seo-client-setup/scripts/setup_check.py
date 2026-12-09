@@ -1,16 +1,18 @@
 """Check the shared SEO tool setup live and print what works and what's missing.
 
 Usage:
-  uv run --quiet --with requests --with google-auth python -I setup_check.py [--json] [--deep]
+  uv run --quiet --with requests --with google-auth python -I setup_check.py [--json] [--deep] [--init]
 
 --deep also spends one Moz API row to prove the Moz key works.
-Nothing here changes any account or file.
+--init creates the agency file and your private setup notes from the examples when they
+don't exist yet (it never overwrites). Without it, nothing here changes any account or file.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -20,8 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import requests  # noqa: E402
 
 from common import (  # noqa: E402
-    ACCESS_EMAIL, AGENCY, AGENCY_PATH, CLIENT_ROOTS, CONFIG_PATH, GA_SCOPE, GSC_SCOPE, HOME, SEO_SCRIPTS, emit,
-    google_session, host_of, load_config, read_env, service_account_email, service_account_path,
+    AGENCY_PATH, CONFIG_PATH, FACTS_PATH, GA_SCOPE, GSC_SCOPE, HOME, SEO_SCRIPTS, SKILL_DIR, emit, find_skill,
+    google_session, host_of, load_agency, load_config, read_env, service_account_email, service_account_path,
     service_account_project,
 )
 
@@ -150,21 +152,40 @@ def check_moz(deep: bool) -> dict:
 
 
 def check_agency() -> dict:
-    missing = [k for k, v in (("access_email", ACCESS_EMAIL), ("client_roots", CLIENT_ROOTS)) if not v]
     if not AGENCY_PATH.exists():
-        return {"ok": False, "detail": f"{AGENCY_PATH} not found: copy config/agency.example.json there and fill it in"}
+        return {"ok": False, "detail": f"{AGENCY_PATH} not found: run setup_check.py --init to create it, then fill it in"}
+    agency = load_agency()  # read now, so a file created by --init a moment ago is seen
+    email = (agency.get("access_email") or "").strip()
+    roots = [str(Path(p).expanduser()) for p in agency.get("client_roots") or []]
+    missing = [k for k, v in (("access_email", email), ("client_roots", roots)) if not v]
     if missing:
         return {"ok": False, "detail": f"{AGENCY_PATH} is missing: {', '.join(missing)}"}
-    if ACCESS_EMAIL.endswith("@your-agency.com"):
+    if email.endswith("@your-agency.com"):
         return {"ok": False, "detail": f"{AGENCY_PATH} still has the example values: fill in your own"}
-    return {"ok": True, "access_email": ACCESS_EMAIL, "client_roots": [str(p) for p in CLIENT_ROOTS],
-            "agency_name": AGENCY.get("agency_name")}
+    return {"ok": True, "access_email": email, "client_roots": roots, "agency_name": agency.get("agency_name")}
 
 
 def check_skills() -> dict:
-    root = HOME / ".claude" / "skills"
-    missing = [s for s in SKILLS if not (root / s / "SKILL.md").exists()]
+    """Every skill the workflow routes to, wherever it is installed (skills folder or plugin)."""
+    missing = [s for s in SKILLS if not find_skill(s)]
     return {"ok": not missing, "missing": missing}
+
+
+def init_files() -> list[str]:
+    """Create the agency file and the private setup notes from their examples.
+    Never overwrites: a file that exists is left exactly as it is."""
+    done = []
+    for target, example, private in ((AGENCY_PATH, SKILL_DIR / "assets" / "agency.example.json", True),
+                                     (FACTS_PATH, SKILL_DIR / "references" / "setup-facts.example.md", True)):
+        if target.exists():
+            done.append(f"exists, left as is: {target}")
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(example, target)
+        if private:
+            target.chmod(0o600)
+        done.append(f"created from the example, fill it in: {target}")
+    return done
 
 
 def check_claude_seo_runtime() -> dict:
@@ -173,7 +194,7 @@ def check_claude_seo_runtime() -> dict:
         return {"ok": False, "detail": "claude-seo launcher not found"}
     try:
         proc = subprocess.run([str(launcher), "doctor", "--json"], capture_output=True, text=True, timeout=120)
-        return {"ok": proc.returncode == 0, "detail": "" if proc.returncode == 0 else "run: ~/.claude/skills/seo/scripts/claude-seo setup"}
+        return {"ok": proc.returncode == 0, "detail": "" if proc.returncode == 0 else f"run: {launcher} setup"}
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"ok": False, "detail": type(exc).__name__}
 
@@ -211,7 +232,8 @@ def next_steps(result: dict) -> list[str]:
         steps.append("DataForSEO balance is under $10: top it up before an audit")
     g = result["google"]
     if not g.get("service_account_file"):
-        steps.append("Google service account key file missing: see references/setup-facts.md")
+        steps.append("Google service account key file missing: create the service account and "
+                     f"{CONFIG_PATH} (README, \"One-time setup\", step 3)")
     if g.get("ga4_admin_api", {}).get("enabled") is False:
         project = service_account_project() or "<your-project-id>"
         steps.append("Optional: turn on the Analytics Admin API (https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com"
@@ -219,7 +241,8 @@ def next_steps(result: dict) -> list[str]:
     if not result["bing"].get("ok"):
         steps.append(f"Bing: {result['bing'].get('detail')}")
     if not result["skills"]["ok"]:
-        steps.append(f"Missing skills: {', '.join(result['skills']['missing'])}")
+        steps.append(f"Missing skills: {', '.join(result['skills']['missing'])}. The kit's install.sh installs them "
+                     "at tested versions; THIRD_PARTY.md lists where each comes from")
     if not result["claude_seo_runtime"].get("ok"):
         steps.append(f"claude-seo runtime: {result['claude_seo_runtime'].get('detail')}")
     for row in result["sites"]:
@@ -258,7 +281,13 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--deep", action="store_true", help="also test the Moz key (uses 1 row)")
+    ap.add_argument("--init", action="store_true",
+                    help="first run: create the agency file and your private setup notes from the examples "
+                         "(never overwrites), then check")
     args = ap.parse_args()
+    if args.init:
+        for line in init_files():
+            print(line, file=sys.stderr)
     result = {
         "agency": check_agency(),
         "env": check_env(),

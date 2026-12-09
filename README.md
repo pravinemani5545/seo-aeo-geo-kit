@@ -102,11 +102,11 @@ account, Bing                           3  Connect          each connection prov
 
 ## What you pay for
 
-Prices checked on 2026-12-08.
+Prices checked on 2026-12-09.
 
 | Item | Needed? | Cost | Notes |
 |---|---|---|---|
-| Claude plan with Claude Code | Required | Pro $20 a month; Max $100 (5x Pro's usage) or $200 (20x) | A full analysis runs up to 8 audit passes in parallel, so it uses a lot of a plan's limits at once. Weekly client work fits Max better |
+| Claude plan with Claude Code | Required | Pro $20 a month ($17 billed yearly); Max $100 (5x Pro's usage); Ultra $200 (10x Pro's weekly usage, no 5-hour limit) | A full analysis runs up to 8 audit passes in parallel, so it uses a lot of a plan's limits at once. Weekly client work fits Max better |
 | DataForSEO | Required | Pay as you go: $50 minimum top-up, no subscription, the balance never expires, $1 trial credit | One account covers every client |
 | Google Cloud: Search Console, GA4 Data and Admin, PageSpeed Insights and Chrome UX Report APIs | Required | Free within Google's quotas | One project, one API key, one service account for every client |
 | Bing Webmaster Tools API | Required | Free | One key reads every site in your Bing login |
@@ -131,7 +131,7 @@ Spending guards: every paid step prints its estimate first. The full analysis as
 
 **Skipped on purpose:** Ahrefs, Semrush, SE Ranking, Profound, Keywords Everywhere and paid Firecrawl. DataForSEO plus the free Google, Bing and Moz data covers what the workflow needs. claude-seo's `seo-ahrefs`, `seo-seranking` and `seo-profound` skills still work if a client already pays for one of those tools.
 
-Sources: [DataForSEO minimum payment](https://dataforseo.com/help-center/minimum-payment), [Claude Max plan pricing](https://support.claude.com/en/articles/11049744-how-much-does-the-max-plan-cost), [Claude plans](https://claude.com/pricing), [Moz API pricing](https://moz.com/products/api/pricing).
+Sources: [DataForSEO minimum payment](https://dataforseo.com/help-center/minimum-payment), [Claude plans](https://claude.com/pricing), [the Max plan](https://support.claude.com/en/articles/11049741-what-is-the-max-plan), [Moz API pricing](https://moz.com/products/api/pricing).
 
 ## Install
 

@@ -1,6 +1,6 @@
 # Setup facts: where everything lives
 
-Copy this file to `setup-facts.md` in the same folder and fill in the `<...>` parts as you set things up. `setup-facts.md` is yours: it's gitignored and never published. It holds static facts about your shared SEO/AEO/GEO setup. For current status (what works, which sites are connected) always run `setup_check.py`; it reads everything live. Update this file when a login, key or path changes.
+This is the example behind `~/.config/seo-aeo-geo-kit/setup-facts.md`, which `install.sh` and `setup_check.py --init` create from it. Fill in the `<...>` parts of your copy as you set things up. Your copy lives outside the kit, so it is never published and no update replaces it. It holds static facts about your shared SEO/AEO/GEO setup. For current status (what works, which sites are connected) always run `setup_check.py`; it reads everything live. Update this file when a login, key or path changes.
 
 ## Shared tools (set up once, used for every client)
 
@@ -23,7 +23,7 @@ Copy this file to `setup-facts.md` in the same folder and fill in the `<...>` pa
 - Our own logins: the `our_accounts` list in agency.json. Anything else that has access to a client's tools is either the client's own staff or a stray user to review.
 
 ## Folders
-- Client template: `~/.claude/skills/client-onboarding/assets/client-template/`; `new_client.py <slug>` copies and fills it.
+- Client template: `assets/client-template/` in the client-onboarding skill; its `new_client.py <slug>` copies and fills it.
 - Clients: `<client root>/<slug>/` for each `client_roots` entry in agency.json. Some folders may already have their own CLAUDE.md: add files, never replace theirs.
 - Own sites: the repo; context files go in `.agents/`.
 
@@ -31,7 +31,7 @@ Copy this file to `setup-facts.md` in the same folder and fill in the `<...>` pa
 - DataForSEO SERP (live, advanced): about $0.002 per search, $0.004 with the AI Overview loaded. Backlinks summary: about $0.024. A full first audit: about $4 to $5.
 - AI panel, per answer: ChatGPT $0.0024, AI Mode $0.004, Perplexity $0.006, Gemini $0.031, Google results with AI Overview $0.004, Claude (opt-in) $0.0125. 20 questions on the five default engines: about $0.95.
 - DataForSEO's list endpoints (locations, languages, models) are free.
-- The shared budget tool `~/.claude/skills/seo/scripts/dataforseo_costs.py` (`check`, `log`, `summary`) approves anything under $0.50 by default and asks above it.
+- claude-seo's shared budget tool `dataforseo_costs.py` (`check`, `log`, `summary`; in claude-seo's `seo/scripts/` folder, normally `~/.claude/skills/seo/scripts/`) approves anything under $0.50 by default and asks above it.
 
 ## Gotchas found the hard way
 - **Google wraps result links.** DataForSEO SERP results often show `google.com` instead of the real domain. Organic results keep the real site in `breadcrumb`; AI Overview references only carry the site's name. Keep the titles and map-pack names, then confirm domains with `verify_domains.py`.

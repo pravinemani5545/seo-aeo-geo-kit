@@ -26,6 +26,7 @@ for s in seo-client-setup client-onboarding ai-visibility action-plan search-mon
   test -f "$SK/$s/SKILL.md" || { echo "missing skill $s"; exit 1; }
 done
 test -f "$HOME/.config/seo-aeo-geo-kit/agency.json"
+test -f "$HOME/.config/seo-aeo-geo-kit/setup-facts.md"      # private notes live with the config, not in a skill folder
 test ! -e "$SK/seo-client-setup/references/setup-facts.md"   # an operator's own facts file is never shipped
 
 echo "== every script answers --help"
@@ -98,7 +99,8 @@ test -f "$R/email.md"
 echo "== a full sample report assembles from made-up data"
 uv run --quiet --with requests --with markdown python "$KIT/tests/make_sample.py" --out "$TMP/sample" --no-pdf > /dev/null
 grep -q "On track" "$TMP/sample/report.html"
-grep -q "Google AI Overviews" "$TMP/sample/report.html"
+grep -q "AI features" "$TMP/sample/report.html"
+grep -q "In Google&#x27;s AI features\|In Google's AI features" "$TMP/sample/report.html"   # the chart's second line
 grep -q "Tracked keywords" "$TMP/sample/report.html"
 test "$(grep -c '<svg' "$TMP/sample/report.html")" -ge 1
 
@@ -113,5 +115,25 @@ grep -qF 'cap $2.00' "$TMP/list.txt"
 if $M enable "$TMP" > /dev/null 2>&1; then echo "enabled a folder with no site"; exit 1; fi
 $M schedule install --dry-run > "$TMP/schedule.txt"
 grep -qE "com.seo-aeo-geo-kit.monitor|crontab_line" "$TMP/schedule.txt"
+grep -q "monitor-job.py" "$TMP/schedule.txt"                 # the schedule runs the launcher, not a path that can move
+
+echo "== the same skills installed as a Claude Code plugin (no ~/.claude/skills at all)"
+export HOME="$TMP/home-plugin"
+PLUGIN="$HOME/.claude/plugins/cache/seo-aeo-geo-kit/seo-aeo-geo-kit/1.0.0"
+mkdir -p "$PLUGIN" "$HOME/.config/seo-aeo-geo-kit"
+cp -R "$KIT/skills" "$KIT/.claude-plugin" "$PLUGIN/"
+printf '{"version": 2, "plugins": {"seo-aeo-geo-kit@seo-aeo-geo-kit": [{"scope": "user", "installPath": "%s", "version": "1.0.0", "lastUpdated": "2026-12-09T00:00:00Z"}]}}\n' "$PLUGIN" \
+  > "$HOME/.claude/plugins/installed_plugins.json"
+$PY "$PLUGIN/skills/seo-client-setup/scripts/setup_check.py" --init --json > "$TMP/plugin-check.json" 2> "$TMP/plugin-init.txt"
+grep -q "created from the example" "$TMP/plugin-init.txt"
+test -f "$HOME/.config/seo-aeo-geo-kit/agency.json" && test -f "$HOME/.config/seo-aeo-geo-kit/setup-facts.md"
+grep -q '"product-marketing"' "$TMP/plugin-check.json"        # third-party skills are reported missing...
+if grep -q '"search-reporting"' "$TMP/plugin-check.json"; then echo "the kit's own skills were not found in the plugin"; exit 1; fi
+$PY "$PLUGIN/skills/seo-client-setup/scripts/setup_check.py" --init > /dev/null 2> "$TMP/plugin-init2.txt"
+grep -q "exists, left as is" "$TMP/plugin-init2.txt"         # a second --init never overwrites
+uv run --quiet python -I "$PLUGIN/skills/action-plan/scripts/tracker.py" --help > /dev/null
+cp "$PLUGIN/skills/search-monitoring/scripts/job.py" "$HOME/.config/seo-aeo-geo-kit/monitor-job.py"
+$PY "$HOME/.config/seo-aeo-geo-kit/monitor-job.py" "/nowhere/monitor.py" list > "$TMP/job.txt"   # the launcher finds the plugin's monitor.py
+grep -qi "no clients" "$TMP/job.txt"
 
 echo "OK: all smoke checks passed"

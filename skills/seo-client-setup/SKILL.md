@@ -1,6 +1,11 @@
 ---
 name: seo-client-setup
-description: Check and connect the SEO, AEO and GEO setup for a client or one of your own sites, draft the inputs a first audit needs, and run the full end-to-end analysis. Use this whenever the user asks whether the SEO tools or keys are set up or working, says a client has given access (Search Console, GA4, Bing), wants a site connected or added to claude-seo, asks for buyer questions, AI prompts to track or a competitor list, wants a site ready for its first audit, or asks for a full SEO/AEO/GEO analysis, a first audit, a re-audit or "audit <client> end to end". The full analysis gates on setup first, then runs the seo-audit passes and the ai-visibility panel and ends with an owner-by-owner action plan and next steps. It runs live checks (DataForSEO, the Google service account, Bing, Moz), records what is connected, flags stray users and lists exactly what the user or client still has to do. Use it even when the user just says "is everything connected for X", "X sent access" or "run the full analysis for X".
+description: Checks and connects the SEO, AEO and GEO setup for a client or one of the user's own sites, drafts the inputs a first audit needs, and runs the full end-to-end analysis. Use this whenever the user asks whether the SEO tools or keys are set up or working ("check my SEO setup"), says a client has given access (Search Console, GA4, Bing), wants a site connected, asks for buyer questions, AI prompts to track, keywords to track or a competitor list, or asks for a full SEO/AEO/GEO analysis, a first audit, a re-audit or "audit this client end to end". The full analysis gates on setup first, then runs the seo-audit passes and the ai-visibility panel and ends with an owner-by-owner action plan. Runs live checks (DataForSEO, the Google service account, Bing, Moz), records what is connected, flags stray users and lists what the user or client still has to do. Use it even for "is everything connected for X" or "X sent access". For a quick audit of a site or page with no client setup, use seo-audit or seo-page.
+license: MIT
+compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its scripts with uv and needs network access, a Google service account, a Bing Webmaster key and a DataForSEO account. The full analysis also needs claude-seo and marketingskills, which the kit's install.sh installs.
+metadata:
+  version: "1.0.0"
+  source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
 # SEO client setup
@@ -17,18 +22,20 @@ It has four parts. Run the ones the request needs:
 3. **Baseline inputs**: the buyer questions (`prompts.csv`), tracked keywords (`keywords.csv`), competitor list (`competitors.txt`) and AI panel file (`brand.json`).
 4. **Full analysis**: for "full analysis", "first audit", "re-audit" or "audit X end to end", read `references/full-analysis.md` and follow it phase by phase. It starts with a setup gate built from parts 1 to 3 and stops if anything blocking is missing, then runs the seo-audit passes and the ai-visibility panel and ends with the report, the action plan and next steps.
 
-Read `references/setup-facts.md` first. It says where every key, login and config lives and lists the gotchas already found. If it doesn't exist yet, this is a new install: read `references/setup-facts.example.md` and help the user create theirs as setup goes. The scripts check everything live, so trust their output over that file for status.
+Read `~/.config/seo-aeo-geo-kit/setup-facts.md` first. It is the user's private record of where every key, login and config lives, with the gotchas already found. If it doesn't exist yet, this is a new install: run `setup_check.py --init` (below), which creates it and the agency file from their examples without overwriting anything, then help the user fill both in as setup goes. The scripts check everything live, so trust their output over that file for status.
 
 Agency details live in `~/.config/seo-aeo-geo-kit/agency.json` (no secrets): `access_email` (the login clients add to their tools), `our_accounts`, `client_roots`, `teardowns_root` and an optional `playbook_url`. The scripts read it; `setup_check.py` reports it if it's missing.
 
 ## Running the scripts
 
-All scripts live in `~/.claude/skills/seo-client-setup/scripts/`. Run them with uv from any folder:
+All scripts live in this skill's `scripts/` folder. Run them with uv from any folder:
 
 ```bash
-S=~/.claude/skills/seo-client-setup/scripts
-uv run --quiet --with requests --with google-auth python -I $S/<script>.py <args>
+S="${CLAUDE_SKILL_DIR}/scripts"
+uv run --quiet --with requests --with google-auth python -I "$S/<script>.py" <args>
 ```
+
+`${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from. The kit's other skills sit next to this one, so their scripts are at `$S/../../<skill>/scripts/`.
 
 Add `--json` when you need to parse the output. The scripts read keys from the environment or `~/.env` (the environment wins) and the claude-seo config, and redact them from everything they print. Never print or paste a key yourself: if a step needs a key's value, pass it inside a script, not on a command line you show.
 
@@ -88,6 +95,7 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
    ```bash
    ~/.claude/skills/seo/scripts/claude-seo run gsc_query.py --property sc-domain:example.com --days 90 --dimensions query --limit 300 --json
    ```
+   That is claude-seo's launcher. If claude-seo is installed somewhere else, `setup_check.py` prints the folder as "claude-seo scripts".
    Use the property connect found. `--domain example.com` also works once the site is in the site list.
    Split brand from non-brand. Note the buying words people use (course, training, cost, near me, best, vs, legit, reviews).
 3. **The results page.** Pick 5 to 8 non-brand buying searches from step 2, adding the market where it fits ("bookkeeping training toronto"). Run them through Google results:

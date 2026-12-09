@@ -31,7 +31,7 @@ sys.path.insert(0, str(HERE.parents[1] / "seo-client-setup" / "scripts"))
 
 import markdown  # noqa: E402
 
-from common import AGENCY  # noqa: E402
+from common import AGENCY, SEO_SCRIPTS  # noqa: E402
 
 # Chart palette: categorical slots 1 and 2 of the dataviz reference palette (validated light mode).
 SURFACE, INK, INK2, MUTED, GRID, AXIS = "#fcfcfb", "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
@@ -141,8 +141,11 @@ def chart_impressions(data: dict) -> str:
     ymax = ticks[-1]
     step = pw / (len(series) - 1)
     pts = [(left + i * step, top + ph - s["impressions"] / ymax * ph) for i, s in enumerate(series)]
-    out = [svg_open(w, h, "Google search impressions by month"),
+    ai = [(i, s["ai_impressions"]) for i, s in enumerate(series) if s.get("ai_impressions") is not None]
+    out = [svg_open(w, h, "Google search impressions by month" + (", all and in Google's AI features" if ai else "")),
            f'<text x="{left}" y="16" font-size="13" font-weight="600" fill="{INK}">Google search impressions, by month</text>']
+    if ai:
+        out.append(legend([(S1, "All Google search"), (S2, "In Google's AI features (part of the total)")], left + 250, 16))
     for t in ticks:
         yy = top + ph - t / ymax * ph
         out.append(f'<line x1="{left}" x2="{w - right}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="{GRID if t else AXIS}" stroke-width="1"/>'
@@ -158,6 +161,16 @@ def chart_impressions(data: dict) -> str:
     out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{S1}" stroke="{SURFACE}" stroke-width="2"/>'
                f'<text x="{x - 8:.1f}" y="{y - 9:.1f}" font-size="11" font-weight="600" fill="{INK}" text-anchor="end">'
                f'{series[-1]["impressions"]:,}</text>')
+    if ai:  # Search Console's AI-feature impressions, a subset of the total, for the months it has them
+        ai_pts = [(left + i * step, top + ph - v / ymax * ph, v, series[i]["month"]) for i, v in ai]
+        if len(ai_pts) > 1:
+            out.append(f'<polyline points="{" ".join(f"{px:.1f},{py:.1f}" for px, py, _, _ in ai_pts)}" fill="none" stroke="{S2}" '
+                       f'stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>')
+        for px, py, v, month in ai_pts:
+            out.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="9" fill="transparent"><title>{month}: {v:,} impressions in AI features</title></circle>')
+        px, py, v, _ = ai_pts[-1]
+        out.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4" fill="{S2}" stroke="{SURFACE}" stroke-width="2"/>'
+                   f'<text x="{px - 8:.1f}" y="{py - 9:.1f}" font-size="11" font-weight="600" fill="{INK}" text-anchor="end">{v:,}</text>')
     out.append("</svg>")
     return "".join(out)
 
@@ -279,9 +292,9 @@ def find_chrome() -> str | None:
         "/Applications/Chromium.app/Contents/MacOS/Chromium",
         "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
     ] + [shutil.which(n) or "" for n in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge")]
-    candidates += sorted(glob.glob(os.path.expanduser(
-        "~/.claude/skills/seo/ms-playwright/chromium-*/chrome-*/*.app/Contents/MacOS/*")), reverse=True)
-    candidates += sorted(glob.glob(os.path.expanduser("~/.claude/skills/seo/ms-playwright/chromium-*/chrome-linux*/chrome")), reverse=True)
+    bundled = str(SEO_SCRIPTS.parent / "ms-playwright" / "chromium-*")  # the Chromium claude-seo installs
+    candidates += sorted(glob.glob(bundled + "/chrome-*/*.app/Contents/MacOS/*"), reverse=True)
+    candidates += sorted(glob.glob(bundled + "/chrome-linux*/chrome"), reverse=True)
     return next((c for c in candidates if c and os.path.exists(c)), None)
 
 

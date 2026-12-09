@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
+import re
 import shutil
 import sys
 import tempfile
@@ -20,7 +22,9 @@ for skill in ("seo-client-setup", "ai-visibility", "action-plan", "search-monito
     sys.path.insert(0, str(KIT / "skills" / skill / "scripts"))
 
 import ai_panel_prep  # noqa: E402
+import common  # noqa: E402
 import crawler_hits  # noqa: E402
+import job  # noqa: E402
 import metrics_lib  # noqa: E402
 import panel  # noqa: E402
 import report  # noqa: E402
@@ -341,6 +345,197 @@ def test_country_lookup():
             {"location_code": 2276, "location_type": "Country", "country_iso_code": "DE"}]
     assert ai_panel_prep.country_location(rows, "DE") == 2276
     assert ai_panel_prep.country_location(rows, "FR") is None and ai_panel_prep.country_location(None, "DE") is None
+
+
+# ---------------------------------------------------------------- Google's AI features, from Search Console
+
+class FakeSearchConsole:
+    """Stands in for the Search Console API: answers from a list of (date, page, impressions, clicks) rows."""
+
+    def __init__(self, rows):
+        self.rows, self.bodies = rows, []
+
+    def post(self, url, json=None, timeout=None):
+        self.bodies.append(json)
+        dims = json.get("dimensions") or []
+        grouped: dict = {}
+        for day, page, impressions, clicks in self.rows:
+            if not json["startDate"] <= day <= json["endDate"]:
+                continue
+            key = tuple({"date": day, "page": page}[d] for d in dims)
+            slot = grouped.setdefault(key, {"keys": list(key), "impressions": 0, "clicks": 0})
+            slot["impressions"] += impressions
+            slot["clicks"] += clicks
+        rows = list(grouped.values())
+        for r in rows:
+            r["ctr"] = r["clicks"] / r["impressions"] if r["impressions"] else 0
+            if not dims:
+                r.pop("keys")
+
+        class Response:
+            def raise_for_status(self):
+                pass
+
+            def json(self):
+                return {"rows": rows}
+        return Response()
+
+
+def test_google_ai_features_come_from_search_console_with_their_own_scope():
+    api = FakeSearchConsole([("2026-05-10", "https://a.example/x", 99, 9),          # before Search Console has this data
+                             ("2026-05-20", "https://a.example/x", 40, 2), ("2026-07-03", "https://a.example/x", 100, 5),
+                             ("2026-07-09", "https://a.example/y", 300, 1)])
+    assert sd.gsc_ai_totals(api, "sc-domain:a.example", dt.date(2026, 4, 1), dt.date(2026, 4, 30)) is None and not api.bodies
+    may = sd.gsc_ai_totals(api, "sc-domain:a.example", dt.date(2026, 5, 1), dt.date(2026, 5, 31))
+    assert may == {"impressions": 40, "clicks": 2, "ctr": 0.05, "partial": True}                # counted from the 18th only
+    assert api.bodies[-1]["scope"] == "generativeAi" and api.bodies[-1]["startDate"] == "2026-05-18"
+    july = sd.gsc_ai_totals(api, "sc-domain:a.example", dt.date(2026, 7, 1), dt.date(2026, 7, 31))
+    assert july == {"impressions": 400, "clicks": 6, "ctr": 0.015, "partial": False}
+    months = sd.gsc_ai_by_month(api, "sc-domain:a.example", "2026-03", "2026-07")
+    assert list(months) == ["2026-05", "2026-06", "2026-07"] and months["2026-06"] == {"impressions": 0, "clicks": 0}
+    assert months["2026-07"] == {"impressions": 400, "clicks": 6}
+    pages = sd.gsc_ai_pages(api, "sc-domain:a.example", dt.date(2026, 7, 1), dt.date(2026, 7, 31))
+    assert [x["page"] for x in pages] == ["https://a.example/y", "https://a.example/x"]          # by impressions, not clicks
+    plain = sd.gsc_rows(api, "sc-domain:a.example", dt.date(2026, 7, 1), dt.date(2026, 7, 31))
+    assert "scope" not in api.bodies[-1] and plain                                               # the default stays everything
+
+
+def test_google_ai_section_of_a_report():
+    period = {"label": "July 2026", "prev_label": "June 2026", "unfinished": False}
+    cur = {"google_ai_impressions": 400, "google_ai_clicks": 6, "impressions": 2000, "organic_clicks": 60}
+    prev = {"google_ai_impressions": 200, "google_ai_clicks": 3}
+    data = {"period": period, "site": {"gsc_property": "sc-domain:a.example"}, "values": {"cur": cur, "prev": prev},
+            "google_ai_pages": [{"page": "https://a.example/y", "impressions": 300, "clicks": 1}]}
+    md = report_data.google_ai_md(data)
+    assert "| Impressions in AI features | 400 | 200 | +100% | 20% |" in md and "| Clicks from AI features | 6 | 3 | +100% | 10% |" in md
+    assert "| a.example/y | 300 | 1 |" in md
+    partial = report_data.google_ai_md({**data, "values": {"cur": cur, "prev": {**prev, "google_ai_partial": True}}})
+    assert "not comparable" in partial                                    # a month that starts on the 18th isn't a fair base
+    nothing = report_data.google_ai_md({**data, "google_ai_pages": [], "values": {"cur": {**cur, "google_ai_impressions": 0, "google_ai_clicks": 0}, "prev": prev}})
+    assert "included in Search generative AI features" in nothing        # zero impressions points at the Search Console setting
+    assert "after this period" in report_data.google_ai_md({**data, "values": {"cur": {}, "prev": {}}})
+    assert "not connected" in report_data.google_ai_md({**data, "site": {}, "values": {"cur": {}, "prev": {}}})
+
+
+# ---------------------------------------------------------------- installed anywhere: skills folder or plugin
+
+def test_skills_are_found_next_to_the_kit_in_the_skills_folder_and_in_plugins():
+    tmp = Path(tempfile.mkdtemp())
+    saved = common.CLAUDE_DIR, common.KIT_SKILLS_DIR
+    try:
+        claude = tmp / ".claude"
+        for where, name in ((claude / "skills", "ai-seo"), (tmp / "old" / "skills", "seo"), (tmp / "new" / "skills", "seo"),
+                            (tmp / "kit", "action-plan")):
+            (where / name).mkdir(parents=True)
+            (where / name / "SKILL.md").write_text("---\nname: x\n---\n")
+        (claude / "plugins").mkdir()
+        (claude / "plugins" / "installed_plugins.json").write_text(json.dumps({"version": 2, "plugins": {
+            "claude-seo@m": [{"installPath": str(tmp / "old"), "lastUpdated": "2026-01-01T00:00:00Z"},
+                             {"installPath": str(tmp / "new"), "lastUpdated": "2026-06-01T00:00:00Z"}],
+            "broken@m": "not a list"}}))
+        common.CLAUDE_DIR, common.KIT_SKILLS_DIR = claude, tmp / "kit"
+        assert common.find_skill("action-plan") == tmp / "kit" / "action-plan"          # the kit's own skills sit next to each other
+        assert common.find_skill("ai-seo") == claude / "skills" / "ai-seo"
+        assert common.find_skill("seo") == tmp / "new" / "skills" / "seo"               # the newest plugin install wins
+        assert common.find_skill("nope") is None
+        (claude / "plugins" / "installed_plugins.json").write_text("{not json")
+        assert common.find_skill("seo") is None and common.find_skill("ai-seo")         # an unreadable registry is not an error
+    finally:
+        common.CLAUDE_DIR, common.KIT_SKILLS_DIR = saved
+        shutil.rmtree(tmp)
+
+
+def test_schedule_launcher_finds_the_kit_wherever_it_lives_now():
+    tmp = Path(tempfile.mkdtemp())
+    saved = os.environ.get("CLAUDE_CONFIG_DIR")
+    try:
+        claude = tmp / ".claude"
+        os.environ["CLAUDE_CONFIG_DIR"] = str(claude)
+        rel = Path("skills") / "search-monitoring" / "scripts" / "monitor.py"
+        last_known = tmp / "gone" / rel
+        assert job.find_monitor(str(last_known)) is None                                  # nothing installed anywhere
+        for root in (tmp / "v1", tmp / "v2"):
+            (root / rel).parent.mkdir(parents=True)
+            (root / rel).write_text("")
+        (claude / "plugins").mkdir(parents=True)
+        (claude / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {
+            "kit@m": [{"installPath": str(tmp / "v1"), "lastUpdated": "2026-01-01"}, {"installPath": str(tmp / "v2"), "lastUpdated": "2026-02-01"}]}}))
+        assert job.find_monitor(str(last_known)) == tmp / "v2" / rel                       # after a plugin update, the new version
+        shutil.rmtree(tmp / "v2")
+        assert job.find_monitor(str(last_known)) == tmp / "v1" / rel
+        (claude / rel).parent.mkdir(parents=True)
+        (claude / rel).write_text("")
+        assert job.find_monitor(str(last_known)) == claude / rel                           # a personal skill comes first
+    finally:
+        os.environ.pop("CLAUDE_CONFIG_DIR", None) if saved is None else os.environ.__setitem__("CLAUDE_CONFIG_DIR", saved)
+        shutil.rmtree(tmp)
+
+
+def frontmatter(text: str) -> dict:
+    """Top-level keys of a SKILL.md's frontmatter (nested lines stay with their key)."""
+    block = text.split("---\n")[1]
+    out, key = {}, None
+    for line in block.splitlines():
+        m = re.match(r"([a-z_-]+):\s?(.*)", line)
+        if m:
+            key = m.group(1)
+            out[key] = m.group(2)
+        elif key and line.strip():
+            out[key] += "\n" + line
+    return out
+
+
+def test_the_repo_installs_as_a_plugin_and_follows_the_agent_skills_spec():
+    plugin = json.loads((KIT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    market = json.loads((KIT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    version = plugin["version"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version) and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", plugin["name"])
+    assert not plugin["name"].startswith(("claude-", "anthropic-"))                       # reserved by Claude Code
+    entry = market["plugins"][0]
+    assert market["owner"]["name"] and market["description"] and entry["name"] == plugin["name"] and entry["source"] == "./"
+    assert "version" not in entry and "version" not in market                             # one place only: plugin.json
+    changelog = (KIT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert re.search(r"^## \[?" + re.escape(version) + r"\b", changelog, re.M), "CHANGELOG.md has no entry for the plugin version"
+    allowed = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}      # the Agent Skills spec
+    skills = sorted(d for d in (KIT / "skills").iterdir() if d.is_dir())
+    assert len(skills) == 6
+    for folder in skills:
+        text = (folder / "SKILL.md").read_text(encoding="utf-8")
+        fm = frontmatter(text)
+        assert set(fm) <= allowed, (folder.name, set(fm) - allowed)
+        assert fm["name"] == folder.name and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", fm["name"]) and len(fm["name"]) <= 64
+        assert 1 <= len(fm["description"]) <= 1024, (folder.name, len(fm["description"]))
+        assert ": " not in fm["description"] and "<" not in fm["description"]            # stays valid YAML, and valid for uploads
+        assert len(fm["compatibility"]) <= 500 and fm["license"] == "MIT"
+        assert f'version: "{version}"' in fm["metadata"], f"{folder.name}: metadata.version must match plugin.json"
+        assert len(text.splitlines()) < 500, f"{folder.name}: keep SKILL.md under 500 lines and move detail to references/"
+        # nothing in a skill may assume where it was installed
+        for path in folder.rglob("*"):
+            if path.suffix in (".md", ".py") and "__pycache__" not in path.parts and path.name != "setup-facts.md":
+                body = path.read_text(encoding="utf-8")
+                for own in (d.name for d in skills):
+                    assert f".claude/skills/{own}/" not in body, f"{path.relative_to(KIT)} hard-codes where {own} is installed"
+    for doc in list(KIT.glob("*.md")) + list((KIT / "docs").glob("*.md")) + list((KIT / "skills").rglob("*.md")) + list((KIT / "evals").rglob("*.md")):
+        if doc.name != "setup-facts.md":
+            assert "\u2014" not in doc.read_text(encoding="utf-8"), f"{doc.relative_to(KIT)} has an em dash"
+
+
+def test_first_run_creates_the_config_files_once():
+    import setup_check
+    tmp = Path(tempfile.mkdtemp())
+    saved = setup_check.AGENCY_PATH, setup_check.FACTS_PATH
+    try:
+        setup_check.AGENCY_PATH, setup_check.FACTS_PATH = tmp / "cfg" / "agency.json", tmp / "cfg" / "setup-facts.md"
+        first = setup_check.init_files()
+        assert all("created from the example" in line for line in first)
+        assert json.loads(setup_check.AGENCY_PATH.read_text())["access_email"] == "you@your-agency.com"
+        assert oct(setup_check.AGENCY_PATH.stat().st_mode)[-3:] == "600"
+        setup_check.AGENCY_PATH.write_text('{"access_email": "me@mine.example"}')
+        assert all("left as is" in line for line in setup_check.init_files())             # never overwrites
+        assert "me@mine.example" in setup_check.AGENCY_PATH.read_text()
+    finally:
+        setup_check.AGENCY_PATH, setup_check.FACTS_PATH = saved
+        shutil.rmtree(tmp)
 
 
 if __name__ == "__main__":

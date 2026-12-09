@@ -104,12 +104,15 @@ def _gsc_url(prop: str, path: str = "searchAnalytics/query") -> str:
 
 def gsc_rows(session, prop: str, start: dt.date, end: dt.date, dimensions: list[str] | None = None,
              filters: list[dict] | None = None, limit: int = 1000, data_state: str = "final",
-             order_by_clicks: bool = True) -> list[dict]:
-    """Search Analytics rows (web search), paginated up to `limit`."""
+             order_by_clicks: bool = True, scope: str | None = None) -> list[dict]:
+    """Search Analytics rows (web search), paginated up to `limit`. `scope="generativeAi"` returns
+    Google's generative AI features alone; the default is everything, AI features included."""
     rows, start_row = [], 0
     while True:
         body = {"startDate": str(start), "endDate": str(end), "type": "web", "dataState": data_state,
                 "rowLimit": min(25000, limit - len(rows)), "startRow": start_row}
+        if scope:
+            body["scope"] = scope
         if dimensions:
             body["dimensions"] = dimensions
         if filters:
@@ -162,6 +165,54 @@ def gsc_by_month(session, prop: str, first_month: str, last_month: str, query_re
     for r in gsc_rows(session, prop, start, end, dimensions=["date"], filters=filters, limit=1000, order_by_clicks=False):
         by.setdefault(r["keys"][0][:7], []).append(r)
     return {m: _totals(rs) for m, rs in sorted(by.items())}
+
+
+# ---- Google's generative AI features (AI Overviews and AI Mode), from Search Console itself.
+# The API reports them together through scope "generativeAi", grouped by date, page, country or
+# device. It gives no queries and no positions for them, and has data from 2026-05-18 on.
+# https://developers.google.com/webmaster-tools/v1/searchanalytics/query
+
+GSC_AI_START = dt.date(2026, 5, 18)
+
+
+def gsc_ai_totals(session, prop: str, start: dt.date, end: dt.date) -> dict | None:
+    """Impressions and clicks in Google's AI features for the period, across every search (not only
+    tracked questions). None when the period ends before Search Console has this data; `partial`
+    when it starts before."""
+    if end < GSC_AI_START:
+        return None
+    t = _totals(gsc_rows(session, prop, max(start, GSC_AI_START), end, scope="generativeAi"))
+    return {"impressions": t["impressions"], "clicks": t["clicks"], "ctr": t["ctr"], "partial": start < GSC_AI_START}
+
+
+def gsc_ai_by_month(session, prop: str, first_month: str, last_month: str) -> dict[str, dict]:
+    """AI-feature impressions and clicks per calendar month. Months before the data starts are left
+    out; later months with nothing are zero."""
+    start, end = month_range(first_month)[0], month_range(last_month)[1]
+    if end < GSC_AI_START:
+        return {}
+    by: dict[str, dict] = {}
+    month = max(first_month, str(GSC_AI_START)[:7])
+    while month <= last_month:
+        by[month] = {"impressions": 0, "clicks": 0}
+        month = shift_month(month, 1)
+    for r in gsc_rows(session, prop, max(start, GSC_AI_START), end, dimensions=["date"], limit=1000,
+                      order_by_clicks=False, scope="generativeAi"):
+        m = by.get(r["keys"][0][:7])
+        if m is not None:
+            m["impressions"] += r.get("impressions", 0)
+            m["clicks"] += r.get("clicks", 0)
+    return by
+
+
+def gsc_ai_pages(session, prop: str, start: dt.date, end: dt.date, n: int = 10) -> list[dict]:
+    """The pages Google's AI features linked to most, by impressions."""
+    if end < GSC_AI_START:
+        return []
+    rows = gsc_rows(session, prop, max(start, GSC_AI_START), end, dimensions=["page"], limit=1000,
+                    order_by_clicks=False, scope="generativeAi")
+    rows.sort(key=lambda r: (-r.get("impressions", 0), -r.get("clicks", 0)))
+    return [{"page": r["keys"][0], "impressions": r.get("impressions", 0), "clicks": r.get("clicks", 0)} for r in rows[:n]]
 
 
 def gsc_movers(session, prop: str, cur: tuple[dt.date, dt.date], prev: tuple[dt.date, dt.date],

@@ -40,6 +40,7 @@ import tracker  # noqa: E402
 from common import CLIENT_ROOTS, GA_SCOPE, GSC_SCOPE, HOME, emit, google_session  # noqa: E402
 
 REGISTRY = HOME / ".config" / "seo-aeo-geo-kit" / "monitoring.json"
+JOB = HOME / ".config" / "seo-aeo-geo-kit" / "monitor-job.py"
 LABEL = "com.seo-aeo-geo-kit.monitor"
 PLIST = HOME / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 LOGS = HOME / "Library" / "Logs" / "seo-aeo-geo-kit"
@@ -138,6 +139,24 @@ def weekly(folder: Path, cfg: dict, s) -> tuple[list[str], list[str]]:
             lines.append(f"| {label} | {a[key]:,} | {b[key]:,} | {'n/a' if ch is None else f'{ch:+.0f}%'} |")
             if key in ("clicks", "nonbrand_clicks") and b[key] >= cfg["min_clicks"] and ch is not None and ch <= -cfg["alert_drop_pct"]:
                 alerts.append(f"{label} fell {abs(ch):.0f}% week on week ({b[key]:,} to {a[key]:,}). Check the losing pages in this week's report")
+        # Google's own count of its AI features (AI Overviews and AI Mode together), for every search
+        ai_now, ai_then = sd.gsc_ai_totals(s, prop, *cur), sd.gsc_ai_totals(s, prop, *prev)
+        if ai_now and ai_then:
+            for key, label in (("impressions", "Impressions in Google's AI features"), ("clicks", "Clicks from Google's AI features")):
+                ch = pct(ai_now[key], ai_then[key])
+                lines.append(f"| {label} | {ai_now[key]:,} | {ai_then[key]:,} | {'n/a' if ch is None else f'{ch:+.0f}%'} |")
+            if ai_then["impressions"] >= 100 and ai_now["impressions"] == 0:
+                alerts.append(f"Google's AI features stopped showing the site ({ai_then['impressions']:,} impressions last week, none this week). "
+                              "Check that the property is still included in Search generative AI features (a Search Console setting) "
+                              "and that pages still allow snippets")
+        # A drop during a Google update is often the update: say so before anyone rewrites a page
+        updates = sd.google_updates(cur[0] - dt.timedelta(days=14), dt.date.today())
+        if updates:
+            lines += ["", "Google ranking updates that began in the last three weeks: "
+                      + "; ".join(f"{u['name']} ({u['date']})" for u in updates) + "."]
+            if any(x.startswith(("Clicks fell", "Non-brand clicks fell")) for x in alerts):
+                alerts.append(f"That drop overlaps {updates[-1]['name']} (began {updates[-1]['date']}). See whether competitors moved too "
+                              "before changing pages: an update's effect can't be fixed page by page")
         mv = sd.gsc_movers(s, prop, cur, prev, "page", n=5)
         if mv["lost"]:
             lines += ["", "Pages losing the most clicks:", ""] + [f"- {x['key']}: {x['clicks_before']} to {x['clicks']}" for x in mv["lost"]]
@@ -431,12 +450,22 @@ def cmd_due(args) -> None:
 
 def cmd_schedule(args) -> None:
     uv = shutil.which("uv") or str(HOME / ".local" / "bin" / "uv")
-    stable = HOME / ".claude" / "skills" / "search-monitoring" / "scripts" / "monitor.py"
-    script = str(stable if stable.exists() else Path(__file__))
-    argv = [uv, "run", "--quiet", "--with", "requests", "--with", "google-auth", "python", "-I", script, "run", "--all"]
+    # The schedule runs a small launcher kept with the kit's config, not this file: the launcher
+    # finds the kit's current monitor.py on every run, so a plugin update or a reinstall (both
+    # can move this file) never leaves the schedule pointing at a folder that no longer exists.
+    argv = [uv, "run", "--quiet", "--with", "requests", "--with", "google-auth", "python", "-I",
+            str(JOB), str(Path(__file__).resolve()), "run", "--all"]
+    writes = args.action == "install" and not args.dry_run
+    if writes:
+        JOB.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(HERE / "job.py", JOB)
     if sys.platform != "darwin":
+        if args.action != "install":
+            emit({"platform": sys.platform, "how": "the schedule is a crontab line: `crontab -l` shows it, `crontab -e` removes it"}, True)
+            return
         line = f"0 {args.hour} * * {args.weekday} {' '.join(argv)} >> ~/.local/state/seo-aeo-geo-kit-monitor.log 2>&1"
-        emit({"platform": sys.platform, "crontab_line": line, "how": "crontab -e, then paste the line"}, True)
+        emit({"platform": sys.platform, "crontab_line": line, "how": "mkdir -p ~/.local/state, then crontab -e and paste the line",
+              "launcher": str(JOB) if writes else f"{JOB} (written without --dry-run)"}, True)
         return
     plist = {"Label": LABEL, "ProgramArguments": argv,
              "StartCalendarInterval": {"Weekday": args.weekday, "Hour": args.hour, "Minute": 0},
@@ -450,6 +479,7 @@ def cmd_schedule(args) -> None:
     elif args.action == "remove":
         subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
         PLIST.unlink(missing_ok=True)
+        JOB.unlink(missing_ok=True)
         emit({"removed": str(PLIST)}, True)
     elif args.dry_run:
         print(plistlib.dumps(plist).decode())

@@ -1,6 +1,11 @@
 ---
 name: ai-visibility
-description: Measure whether AI assistants (ChatGPT, Google AI Mode, Perplexity, Gemini, optionally Claude) and Google's AI Overviews name or cite a brand, with 95% intervals, and turn the result into a ranked work list. Use when the user asks for an AI visibility audit, AEO or GEO baseline, "do we show up in ChatGPT", "who does AI recommend instead of us", share of AI answers, share of voice, a monthly AI check, whether a change in AI visibility is real, or a before and after for AI search work. Runs a fixed question panel with stored answers; pair with ai-seo for what to change and seo-google for Search Console.
+description: Measures whether AI assistants (ChatGPT, Google AI Mode, Perplexity, Gemini, optionally Claude) and Google's AI Overviews name or cite a brand, with 95% intervals, and turns the result into a ranked work list. Use when the user asks for an AI visibility audit, an AEO or GEO baseline, "do we show up in ChatGPT", "who does AI recommend instead of us", share of AI answers, share of voice, a monthly AI check, whether a change in AI visibility is real, or a before and after for AI search work. Runs a fixed question panel with stored answers through DataForSEO (paid, about $0.95 for 20 questions). Not for checking whether one page is ready for AI search (use seo-geo), for what to change on the site (use ai-seo), or for Search Console data (use seo-google).
+license: MIT
+compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its scripts with uv and needs network access and a DataForSEO account (paid per answer).
+metadata:
+  version: "1.0.0"
+  source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
 # AI visibility
@@ -32,11 +37,13 @@ One folder per brand: the client's folder, or `.agents/` in an own site's repo.
 
 ```bash
 cd <folder>
-P=~/.claude/skills/ai-visibility/scripts
-uv run --no-project --python 3.12 python $P/panel.py . --dry-run        # counts calls, estimates cost, spends nothing
-uv run --no-project --python 3.12 python $P/panel.py .                  # resumes if interrupted; failed answers are retried on the next run
-uv run --no-project --python 3.12 python $P/report.py . <date> --json --review --compare <earlier date>
+P="${CLAUDE_SKILL_DIR}/scripts"
+uv run --no-project --python 3.12 python "$P/panel.py" . --dry-run        # counts calls, estimates cost, spends nothing
+uv run --no-project --python 3.12 python "$P/panel.py" .                  # resumes if interrupted; failed answers are retried on the next run
+uv run --no-project --python 3.12 python "$P/report.py" . <date> --json --review --compare <earlier date>
 ```
+
+`${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
 
 - `--engines chatgpt,aimode,perplexity,gemini,aio` is the default. Add `claude` when the client's buyers use it.
 - `--runs N` asks every question N times (tighter intervals, N times the cost). `--group NAME`, `--limit N`.

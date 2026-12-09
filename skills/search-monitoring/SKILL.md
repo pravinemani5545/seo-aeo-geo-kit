@@ -1,22 +1,28 @@
 ---
 name: search-monitoring
-description: Keep watch on SEO, AEO and GEO clients between audits, and say what's due. Runs a free weekly check per client (Google clicks week on week, losing pages, tracked keywords, queries that left the top 10, index status of the top pages, sitemap errors, robots.txt changes, whether Googlebot, Bingbot, GPTBot, OAI-SearchBot, ClaudeBot and PerplexityBot can reach the site), the monthly AI answer panel within a spending cap, counts AI crawler and AI assistant requests in server logs, writes alerts, and can schedule itself weekly. Use this whenever the user asks "what's due", "anything wrong with <client>", "did anything break", "check <client> this week", "monitor <client>", "set up monitoring", "schedule the checks", "are AI bots crawling the site", "analyze these server logs", or wants to know which reports, panels, re-audits or client asks are overdue. Also run its due list at the start of a session in a client folder.
+description: Keeps watch on SEO, AEO and GEO clients between audits and says what's due. Runs a free weekly check per client (Google clicks and AI-feature impressions week on week, losing pages, tracked keywords, index status of the top pages, sitemap errors, robots.txt changes, whether search and AI crawlers can reach the site, overlapping Google updates), the monthly AI answer panel within a spending cap, counts AI crawler and AI assistant requests in server logs, writes alerts, and can schedule itself weekly. Use this whenever the user asks "what's due", "anything wrong with this client", "did anything break", "check this client this week", "monitor this client", "set up monitoring", "schedule the checks", "are AI bots crawling the site", "analyze these server logs", or which reports, panels, re-audits or client asks are overdue. Also run its due list at the start of a session in a client folder. Not for a one-off audit (use seo-client-setup) or a before and after of one page (use seo-drift).
+license: MIT
+compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its scripts with uv and needs network access, a Google service account with Search Console access, and the kit's other skills next to it. The schedule is a LaunchAgent on macOS and a crontab line on Linux.
+metadata:
+  version: "1.0.0"
+  source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
 # Search monitoring
 
 The step that used to rely on memory. A weekly check catches breakage early (a robots.txt change, a page dropping out of the index, a crawler getting blocked, a money keyword slipping), the AI panel runs monthly inside a cap, server logs show whether AI assistants really fetch the site, and the due list says what each client needs next.
 
-```bash
-M="uv run --quiet --with requests --with google-auth python -I $HOME/.claude/skills/search-monitoring/scripts/monitor.py"
-$M due                                   # every client: what's due or overdue
-$M run --folder <folder> --weekly        # the free weekly check, now
-$M enable <folder> --panel-max 1.50      # add a client to the scheduled runs
-$M list
-$M schedule install                      # weekly, Mondays 07:00 (macOS LaunchAgent; prints a crontab line on Linux)
-$M schedule status | remove
+Run `monitor.py` as `uv run --quiet --with requests --with google-auth python -I "${CLAUDE_SKILL_DIR}/scripts/monitor.py" <command>`. `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
 
-uv run --quiet python -I ~/.claude/skills/search-monitoring/scripts/crawler_hits.py <log files> --folder <folder>
+```bash
+monitor.py due                                   # every client: what's due or overdue
+monitor.py run --folder <folder> --weekly        # the free weekly check, now
+monitor.py enable <folder> --panel-max 1.50      # add a client to the scheduled runs
+monitor.py list
+monitor.py schedule install                      # weekly, Mondays 07:00 (macOS LaunchAgent; prints a crontab line on Linux)
+monitor.py schedule status | remove
+
+uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" <log files> --folder <folder>
 ```
 
 ## What the weekly check does (free)
@@ -48,7 +54,7 @@ Enabling a client with the panel on is the user's standing approval for these ru
 Whether crawlers *can* reach the site is the weekly check. Whether they *do*, and which pages AI assistants fetch for people, is in the logs:
 
 ```bash
-uv run --quiet python -I ~/.claude/skills/search-monitoring/scripts/crawler_hits.py access.log access.log.1.gz --folder <folder>
+uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" access.log access.log.1.gz --folder <folder>
 ```
 
 - **Reads:** combined or common access logs (nginx, Apache, most hosts) and JSON-lines logs (Vercel log drains, Cloudflare Logpush, most log shippers). Gzipped files work; `-` reads stdin.
@@ -87,5 +93,5 @@ Own sites outside the client roots appear once they're enabled.
 
 - Never change a site, account or setting from here. Monitoring reads and reports; fixes go through action-plan with approval.
 - The scheduled job runs `run --all` with the user's own keys; it spends only on clients enabled with the panel on, within their caps.
-- Install the schedule only when the user asks. `schedule status` shows whether it's loaded; logs are in `~/Library/Logs/seo-aeo-geo-kit/monitor.log`.
+- Install the schedule only when the user asks. `schedule status` shows whether it's loaded; logs are in `~/Library/Logs/seo-aeo-geo-kit/monitor.log`. The schedule runs a small launcher (`~/.config/seo-aeo-geo-kit/monitor-job.py`) that finds the kit wherever it is installed, so it survives kit updates.
 - The scheduled job doesn't inherit your shell's environment: keep the keys it needs in `~/.env`.

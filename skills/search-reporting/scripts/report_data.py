@@ -36,6 +36,7 @@ MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "
                "October", "November", "December"]
 ENGINE_NAMES = {"chatgpt": "ChatGPT", "aimode": "Google AI Mode", "perplexity": "Perplexity", "gemini": "Gemini", "claude": "Claude"}
 GA4_METRICS = {"organic_sessions", "organic_key_events", "ai_referral_sessions"}
+GOOGLE_AI_METRICS = {"google_ai_impressions", "google_ai_clicks"}   # Search Console has them from 2026-05-18
 
 
 def month_label(m: str) -> str:
@@ -140,10 +141,15 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
             total = sd.gsc_by_month(s, site["gsc_property"], first, last)
             brand_re = sd.brand_regex(site["brand_names"])
             brand = sd.gsc_by_month(s, site["gsc_property"], first, last, brand_re) if brand_re else {}
+            ai_months = sd.gsc_ai_by_month(s, site["gsc_property"], first, last)
             data["series"] = [{"month": m, "clicks": t["clicks"], "impressions": t["impressions"],
                                "brand_clicks": brand.get(m, {}).get("clicks", 0),
-                               "nonbrand_clicks": t["clicks"] - brand.get(m, {}).get("clicks", 0)}
+                               "nonbrand_clicks": t["clicks"] - brand.get(m, {}).get("clicks", 0),
+                               "ai_impressions": ai_months.get(m, {}).get("impressions"),
+                               "ai_clicks": ai_months.get(m, {}).get("clicks")}
                               for m, t in total.items()]
+            if cur.get("google_ai_impressions") is not None:
+                data["google_ai_pages"] = sd.gsc_ai_pages(s, site["gsc_property"], *p["cur"], n=8)
             data["movers"] = {d: sd.gsc_movers(s, site["gsc_property"], p["cur"], p["prev"], d, n=5) for d in ("query", "page")}
             data["top"] = {d: [{"key": r["keys"][0], "clicks": r["clicks"], "impressions": r["impressions"],
                                 "ctr": r["ctr"], "position": round(r["position"], 1)}
@@ -230,7 +236,9 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
         f"Google numbers are Search Console web search, final data, {p['cur'][0]} to {p['cur'][1]}; brand queries match "
         f"{', '.join(site['brand_names']) or 'no brand names'}, non-brand is the rest",
         "Rankings count the queries the site appeared for, by Search Console's average position rounded to a whole position (up to 25,000 queries)",
-        "AI Overviews and AI Mode clicks are included in Google's click numbers; the Search Console API has no separate AI filter",
+        "Google's click and impression totals include its AI features. The AI-feature numbers are Search Console's own count of "
+        "AI Overviews and AI Mode together, for every search; Search Console gives no queries or positions for them, and has them "
+        f"from {sd.GSC_AI_START} on",
         "Visits from AI assistants are GA4's AI Assistant channel plus Referral visits from known AI sites; AI apps that hide the referrer count as Direct",
     ]
     if day:
@@ -250,10 +258,15 @@ def table(header: list[str], rows: list[list]) -> str:
     return "\n".join(out)
 
 
+def partial(data: dict, metric: str, which: str) -> bool:
+    """True when a source started recording partway through the period, so its number covers only part of it."""
+    v = data["values"][which]
+    return bool((metric in GA4_METRICS and v.get("ga4_partial")) or (metric in GOOGLE_AI_METRICS and v.get("google_ai_partial")))
+
+
 def comparable(data: dict, metric: str, other: str) -> bool:
-    """False when GA4 started recording partway through either period: the two numbers cover different spans."""
-    v = data["values"]
-    return not (metric in GA4_METRICS and (v["cur"].get("ga4_partial") or v[other].get("ga4_partial")))
+    """False when either period is partial for this metric: the two numbers cover different spans."""
+    return not (partial(data, metric, "cur") or partial(data, metric, other))
 
 
 def scorecard_md(data: dict) -> str:
@@ -264,8 +277,7 @@ def scorecard_md(data: dict) -> str:
 
         def cell(which: str) -> str:
             text = fmt(m, k[which])
-            partial = m in GA4_METRICS and data["values"][which].get("ga4_partial") and k[which] is not None
-            return f"{text} (partial)" if partial else text
+            return f"{text} (partial)" if k[which] is not None and partial(data, m, which) else text
 
         def delta(other: str) -> str:
             if k["cur"] is None or k[other] is None:
@@ -388,6 +400,35 @@ def ai_md(data: dict) -> str:
     return "\n".join(lines)
 
 
+def google_ai_md(data: dict) -> str:
+    """Google's own count of its AI features (AI Overviews and AI Mode), from Search Console: every search, real users."""
+    v, p = data["values"], data["period"]
+    cur, prev = v["cur"], v["prev"]
+    if cur.get("google_ai_impressions") is None:
+        return ("Search Console is not connected, so Google's AI-feature numbers were not measured." if not data["site"].get("gsc_property")
+                else f"Search Console has AI-feature numbers only from {sd.GSC_AI_START}, after this period.")
+    share = lambda part, whole: f"{part / whole:.0%}" if whole else "n/a"  # noqa: E731
+    rows = []
+    for name, key, total in (("Impressions in AI features", "google_ai_impressions", "impressions"),
+                             ("Clicks from AI features", "google_ai_clicks", "organic_clicks")):
+        before = prev.get(key)
+        delta = ("n/a" if before is None else "period not finished" if p.get("unfinished")
+                 else change(key, cur[key], before) if comparable(data, key, "prev") else "not comparable")
+        rows.append([name, fmt(key, cur[key]) + (" (partial)" if cur.get("google_ai_partial") else ""),
+                     fmt(key, before), delta, share(cur[key], cur.get(total))])
+    lines = ["From Search Console, across every search (not only the tracked questions). AI Overviews and AI Mode are counted together:", "",
+             table(["Measure", p["label"], p["prev_label"], "Change", "Share of the site's Google total"], rows)]
+    pages = data.get("google_ai_pages") or []
+    if pages:
+        lines += ["", "Pages Google's AI features link to most:", "",
+                  table(["Page", "Impressions in AI features", "Clicks"],
+                        [[strip_scheme(x["page"]), f"{x['impressions']:,}", f"{x['clicks']:,}"] for x in pages])]
+    elif cur["google_ai_impressions"] == 0:
+        lines += ["", "Google's AI features showed no links to this site in the period. If the site ranks well otherwise, check in Search Console "
+                      "that the property is included in Search generative AI features, and that its pages allow snippets."]
+    return "\n".join(lines)
+
+
 def aeo_md(data: dict) -> str:
     g = (data.get("panel") or {}).get("google")
     if not data.get("panel"):
@@ -395,7 +436,7 @@ def aeo_md(data: dict) -> str:
     if not g:
         return "Google's AI Overviews were not checked on this run (the panel ran without its `aio` engine)."
     shown, named, cited = g["shown"], g["named"], g["cited"]
-    lines = [f"Checked on the panel run of {data['panel']['day']}, for {g['questions']} tracked questions:", "",
+    lines = [f"On the {g['questions']} tracked questions, checked on the panel run of {data['panel']['day']}:", "",
              table(["Measure", "Result"],
                    [["An AI Overview shows", f"{shown['k']} of {shown['n']} questions"],
                     ["It names us", f"{named['k']} of {named['n']}"],
@@ -509,11 +550,15 @@ def skeleton(data: dict) -> str:
 
 {ai_md(data)}
 
-## Google AI Overviews
+## Google's AI features
+
+{google_ai_md(data)}
+
+### AI Overviews on the tracked questions
 
 {aeo_md(data)}
 
-<!-- WRITE: 2 or 3 sentences on AI search as a whole: what the assistant and AI Overview numbers mean for the business, and the next AI search action. A change in the panel counts only when its verdict is "likely real". Growth in AI visits "coincides with" our work unless proven: assistant usage is growing everywhere. -->
+<!-- WRITE: 2 or 3 sentences on AI search as a whole: what the assistant numbers and Google's AI-feature numbers mean for the business, and the next AI search action. Search Console's AI-feature numbers are real users across every search; the panel covers only the tracked questions. A change in the panel counts only when its verdict is "likely real". Growth in AI visits "coincides with" our work unless proven: assistant usage is growing everywhere. -->
 
 ## Work completed
 
@@ -585,7 +630,9 @@ def skeleton(data: dict) -> str:
 
 {ai_md(data)}
 
-### Google AI Overviews
+### Google's AI features
+
+{google_ai_md(data)}
 
 {aeo_md(data)}
 

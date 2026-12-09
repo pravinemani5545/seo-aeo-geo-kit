@@ -1,0 +1,15 @@
+{
+  "name": "seo-aeo-geo-kit",
+  "owner": {
+    "name": "Pravine Mani"
+  },
+  "description": "The seo-aeo-geo-kit: skills that run an SEO, AEO and GEO client engagement from Claude Code.",
+  "plugins": [
+    {
+      "name": "seo-aeo-geo-kit",
+      "source": "./",
+      "description": "Six skills that run an SEO, AEO and GEO client engagement end to end: setup, audit, action plan, monitoring and client reports.",
+      "category": "marketing"
+    }
+  ]
+}

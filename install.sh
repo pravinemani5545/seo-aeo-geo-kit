@@ -4,7 +4,10 @@
 #   ./install.sh                     install everything (pinned third-party packs + this kit's skills)
 #   ./install.sh --link              symlink this kit's skills to this checkout instead of copying
 #                                    (for whoever maintains the kit: edits land in git)
-#   ./install.sh --skip-third-party  only this kit's skills and the agency file
+#   ./install.sh --skip-third-party  only this kit's skills and your config files
+#   ./install.sh --third-party-only  only the pinned third-party packs and your config files
+#                                    (when the kit's own skills came as a Claude Code plugin
+#                                    or through `npx skills add`)
 #
 # It never installs system packages, never uses pip, and never touches ~/.env.
 set -euo pipefail
@@ -23,15 +26,20 @@ KIT_SKILLS=(seo-client-setup client-onboarding ai-visibility action-plan search-
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILLS_DIR="${HOME}/.claude/skills"
 BACKUP_DIR="${HOME}/.claude/backups/seo-aeo-geo-kit-$(date +%Y%m%d-%H%M%S)"
-AGENCY_FILE="${HOME}/.config/seo-aeo-geo-kit/agency.json"
+CONFIG_HOME="${HOME}/.config/seo-aeo-geo-kit"
+AGENCY_FILE="${CONFIG_HOME}/agency.json"
+FACTS_FILE="${CONFIG_HOME}/setup-facts.md"
+EXAMPLES="${KIT_DIR}/skills/seo-client-setup"
 
 LINK=0
 THIRD_PARTY=1
+KIT=1
 for arg in "$@"; do
   case "$arg" in
     --link) LINK=1 ;;
     --skip-third-party) THIRD_PARTY=0 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    --third-party-only) KIT=0 ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 2 ;;
   esac
 done
@@ -100,9 +108,21 @@ if [ "$THIRD_PARTY" = 1 ]; then
   done
 fi
 
+# ------------------------------------------------------------------ your private setup notes
+# They used to live inside the seo-client-setup skill folder. They now live with the rest of your
+# config, where no reinstall or update can replace them. An existing file is carried over once.
+OLD_FACTS="$SKILLS_DIR/seo-client-setup/references/setup-facts.md"
+if [ ! -f "$FACTS_FILE" ] && [ -f "$OLD_FACTS" ]; then
+  mkdir -p "$CONFIG_HOME"
+  cp "$OLD_FACTS" "$FACTS_FILE"
+  chmod 600 "$FACTS_FILE"
+  echo "  moved your setup notes to $FACTS_FILE"
+fi
+
 # ------------------------------------------------------------------ this kit's skills
-say "Kit skills ($([ "$LINK" = 1 ] && echo "symlinked to $KIT_DIR" || echo copied))"
+[ "$KIT" = 1 ] && say "Kit skills ($([ "$LINK" = 1 ] && echo "symlinked to $KIT_DIR" || echo copied))"
 for s in "${KIT_SKILLS[@]}"; do
+  [ "$KIT" = 1 ] || break
   src="$KIT_DIR/skills/$s"
   dest="$SKILLS_DIR/$s"
   if [ "$LINK" = 1 ] && [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
@@ -114,12 +134,6 @@ for s in "${KIT_SKILLS[@]}"; do
     echo "  $s: already installed"
     continue
   fi
-  # Keep the operator's own setup facts across reinstalls.
-  facts=""
-  if [ "$s" = seo-client-setup ] && [ -f "$dest/references/setup-facts.md" ] && [ ! -L "$dest" ]; then
-    facts="$TMP/setup-facts.md"
-    cp "$dest/references/setup-facts.md" "$facts"
-  fi
   backup "$dest"
   if [ "$LINK" = 1 ]; then
     ln -s "$src" "$dest"
@@ -127,29 +141,29 @@ for s in "${KIT_SKILLS[@]}"; do
     mkdir -p "$dest"
     (cd "$src" && tar -cf - --exclude __pycache__ --exclude evals --exclude setup-facts.md --exclude .DS_Store .) | (cd "$dest" && tar -xf -)
   fi
-  if [ -n "$facts" ] && [ ! -e "$dest/references/setup-facts.md" ]; then
-    cp "$facts" "$dest/references/setup-facts.md"
-  fi
   echo "  $s: done"
 done
 
 # ------------------------------------------------------------------ agency file
-say "Agency file"
-if [ -f "$AGENCY_FILE" ]; then
-  echo "  $AGENCY_FILE exists; left as is"
-else
-  mkdir -p "$(dirname "$AGENCY_FILE")"
-  cp "$KIT_DIR/config/agency.example.json" "$AGENCY_FILE"
-  chmod 600 "$AGENCY_FILE"
-  echo "  created $AGENCY_FILE from the example: fill it in"
-fi
+say "Your config files"
+mkdir -p "$CONFIG_HOME"
+for pair in "$AGENCY_FILE|$EXAMPLES/assets/agency.example.json" "$FACTS_FILE|$EXAMPLES/references/setup-facts.example.md"; do
+  target="${pair%%|*}"; example="${pair#*|}"
+  if [ -f "$target" ]; then
+    echo "  $target exists; left as is"
+  else
+    cp "$example" "$target"
+    chmod 600 "$target"
+    echo "  created $target from the example: fill it in"
+  fi
+done
 
 say "Next steps"
 cat <<EOF
   1. Fill in $AGENCY_FILE (access email, your accounts, client folders).
-  2. Add the keys in config/env.example to ~/.env (chmod 600). Paste values into the file, never into a chat.
-  3. Set up the Google service account and ~/.config/claude-seo/google-api.json (README, "Global setup").
-  4. Check everything:
-       uv run --quiet --with requests --with google-auth python -I ~/.claude/skills/seo-client-setup/scripts/setup_check.py
-  5. Restart Claude Code so it loads the new skills, then onboard a client: "onboard example.com as a client".
+  2. Add the keys in skills/seo-client-setup/assets/env.example to ~/.env (chmod 600), or export them.
+     Paste values into the file, never into a chat.
+  3. Set up the Google service account and ~/.config/claude-seo/google-api.json (README, "One-time setup").
+  4. Restart Claude Code so it loads the new skills, then say: "check my SEO setup".
+  5. Onboard a client: "onboard https://example.com as a client".
 EOF

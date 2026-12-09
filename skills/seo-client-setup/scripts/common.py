@@ -26,8 +26,42 @@ HOME = Path.home()
 ENV_PATH = HOME / ".env"
 CONFIG_DIR = Path(os.environ.get("CLAUDE_SEO_PROFILE_DIR") or HOME / ".config" / "claude-seo")
 CONFIG_PATH = CONFIG_DIR / "google-api.json"
-SEO_SCRIPTS = HOME / ".claude" / "skills" / "seo" / "scripts"
 AGENCY_PATH = Path(os.environ.get("SEO_KIT_AGENCY") or HOME / ".config" / "seo-aeo-geo-kit" / "agency.json")
+# The operator's private notes on where every key and login lives. Kept outside the skill
+# folder so no reinstall, update or plugin upgrade can replace it.
+FACTS_PATH = HOME / ".config" / "seo-aeo-geo-kit" / "setup-facts.md"
+# This skill's own folder, and the skills folder it sits in (the kit's other skills are siblings
+# however the kit was installed: install.sh, `npx skills add`, or as a Claude Code plugin).
+SKILL_DIR = Path(__file__).resolve().parents[1]
+KIT_SKILLS_DIR = SKILL_DIR.parent
+CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude")
+
+
+def _plugin_roots() -> list[Path]:
+    """Install folders of the Claude Code plugins on this machine, newest first."""
+    roots: list[tuple[str, Path]] = []
+    try:
+        data = json.loads((CLAUDE_DIR / "plugins" / "installed_plugins.json").read_text(encoding="utf-8"))
+        for entries in (data.get("plugins") or {}).values():
+            for entry in entries if isinstance(entries, list) else [entries]:
+                if isinstance(entry, dict) and entry.get("installPath"):
+                    roots.append((str(entry.get("lastUpdated") or ""), Path(entry["installPath"])))
+    except (OSError, ValueError, AttributeError):
+        pass
+    return [path for _, path in sorted(roots, key=lambda r: r[0], reverse=True)]
+
+
+def find_skill(name: str) -> Path | None:
+    """A skill's folder wherever it is installed: next to this kit, in ~/.claude/skills,
+    or inside an installed plugin. None when it isn't installed."""
+    for base in [KIT_SKILLS_DIR, CLAUDE_DIR / "skills"] + [root / "skills" for root in _plugin_roots()]:
+        if (base / name / "SKILL.md").is_file():
+            return base / name
+    return None
+
+
+# claude-seo's scripts (its Google tooling, the DataForSEO budget tool, the runtime launcher).
+SEO_SCRIPTS = (find_skill("seo") or CLAUDE_DIR / "skills" / "seo") / "scripts"
 
 
 def load_agency() -> dict:

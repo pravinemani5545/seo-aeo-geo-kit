@@ -31,7 +31,7 @@ Phase 0 setup gate -> 1 history -> 2 audit passes (parallel) + 3 AI panel (backg
 
 Nothing is audited until this passes. Write the result to `audits/<date>-audit/00-setup-gate.md` as a table (check, status, proof, blocking or not) and show it to the user.
 
-`S=~/.claude/skills/seo-client-setup/scripts`. Run each command with `uv run --quiet --with requests --with google-auth python -I`.
+`S` is this skill's `scripts/` folder, as SKILL.md sets it ("Running the scripts"). Run each command with `uv run --quiet --with requests --with google-auth python -I`.
 
 | # | Check | How | Blocking? |
 |---|---|---|---|
@@ -94,7 +94,7 @@ If a pass hits its turn limit, continue it with SendMessage instead of starting 
 Uses the ai-visibility skill. It asks every prompts.csv question to ChatGPT, Google AI Mode, Perplexity and Gemini, and checks Google's results page for each (the `aio` engine: AI Overview, organic rank, featured snippet, People Also Ask). It scores whether an answer **names** the brand and whether it **cites** the brand's pages, each with a 95% interval. Add `claude` to `--engines` when the client's buyers use Claude (about $0.0125 an answer).
 
 ```bash
-cd <folder>; P=~/.claude/skills/ai-visibility/scripts
+cd <folder>; P="$S/../../ai-visibility/scripts"     # the ai-visibility skill sits next to this one
 uv run --no-project --python 3.12 python $P/panel.py . --dry-run     # free: counts the calls and estimates the cost
 uv run --no-project --python 3.12 python $P/panel.py .               # run in the background; it resumes if interrupted
 uv run --no-project --python 3.12 python $P/report.py . <date> --json --review [--compare <earlier date>]
@@ -140,7 +140,7 @@ On the first run, say it's the baseline. On later runs, report a change only whe
 - **Playbook doc:** add a dated "Audit <date>" section to the client's tab with the score, AI panel headline, top 5 actions, spend and the folder path. Don't rewrite other sections.
 - **Clients:** add a log line to their CLAUDE.md. **Own repos:** add or update a project memory note pointing to the ACTION-PLAN. Follow the project's own rule for where manual to-dos go (an admin portal, a task tracker).
 - **PDF:** offer it (`google_report.py --type full`). Don't make it unasked.
-- **Tracker:** import the plan: `uv run --quiet python -I ~/.claude/skills/action-plan/scripts/tracker.py import <folder>/audits/<date>-audit/ACTION-PLAN.md`. Older plans' open rows become `superseded`; this plan carries forward what still applies.
+- **Tracker:** import the plan: `uv run --quiet python -I "$S/../../action-plan/scripts/tracker.py" import <folder>/audits/<date>-audit/ACTION-PLAN.md`. Older plans' open rows become `superseded`; this plan carries forward what still applies.
 - **Targets:** if the folder has no `targets.csv`, run search-reporting's `targets.py init <folder>` and propose targets for the user to confirm with the client. On a re-audit, check the targets still make sense.
 - **Monitoring:** if the client isn't enabled yet, offer search-monitoring (`monitor.py enable <folder>`), saying the panel's monthly cost.
 - **Next report:** say when the first monthly report is due (the first week of next month) and that search-reporting builds it.
