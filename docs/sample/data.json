@@ -1,25 +1,26 @@
 {
  "client": "Acme Dental",
- "generated": "2026-03-03",
+ "generated": "2026-12-03",
  "site": {
   "domain": "acme.example",
   "brand_names": [
    "Acme",
    "Acme Dental"
-  ]
+  ],
+  "gsc_property": "sc-domain:acme.example"
  },
  "period": {
   "kind": "monthly",
-  "id": "2026-02",
-  "label": "February 2026",
+  "id": "2026-11",
+  "label": "November 2026",
   "months": [
-   "2026-02"
+   "2026-11"
   ],
-  "prev_label": "January 2026",
-  "yoy_label": "February 2025",
+  "prev_label": "October 2026",
+  "yoy_label": "November 2025",
   "cur": [
-   "2026-02-01",
-   "2026-02-28"
+   "2026-11-01",
+   "2026-11-30"
   ],
   "unfinished": false
  },
@@ -49,6 +50,9 @@
    "bing_clicks": 75,
    "manual:leads": 41,
    "notes": [],
+   "google_ai_impressions": 9480,
+   "google_ai_clicks": 131,
+   "google_ai_partial": false,
    "ranking": {
     "top3": 96,
     "p4_10": 214,
@@ -93,6 +97,9 @@
    "bing_clicks": 66,
    "manual:leads": 33,
    "notes": [],
+   "google_ai_impressions": 8020,
+   "google_ai_clicks": 104,
+   "google_ai_partial": false,
    "ranking": {
     "top3": 81,
     "p4_10": 190,
@@ -151,95 +158,143 @@
  },
  "series": [
   {
-   "month": "2025-02",
+   "month": "2025-11",
    "clicks": 310,
    "impressions": 14200,
    "brand_clicks": 88,
-   "nonbrand_clicks": 222
-  },
-  {
-   "month": "2025-03",
-   "clicks": 335,
-   "impressions": 15100,
-   "brand_clicks": 90,
-   "nonbrand_clicks": 245
-  },
-  {
-   "month": "2025-04",
-   "clicks": 320,
-   "impressions": 14800,
-   "brand_clicks": 85,
-   "nonbrand_clicks": 235
-  },
-  {
-   "month": "2025-05",
-   "clicks": 360,
-   "impressions": 16900,
-   "brand_clicks": 92,
-   "nonbrand_clicks": 268
-  },
-  {
-   "month": "2025-06",
-   "clicks": 372,
-   "impressions": 17400,
-   "brand_clicks": 95,
-   "nonbrand_clicks": 277
-  },
-  {
-   "month": "2025-07",
-   "clicks": 401,
-   "impressions": 19800,
-   "brand_clicks": 96,
-   "nonbrand_clicks": 305
-  },
-  {
-   "month": "2025-08",
-   "clicks": 455,
-   "impressions": 23100,
-   "brand_clicks": 101,
-   "nonbrand_clicks": 354
-  },
-  {
-   "month": "2025-09",
-   "clicks": 498,
-   "impressions": 25600,
-   "brand_clicks": 104,
-   "nonbrand_clicks": 394
-  },
-  {
-   "month": "2025-10",
-   "clicks": 540,
-   "impressions": 28900,
-   "brand_clicks": 108,
-   "nonbrand_clicks": 432
-  },
-  {
-   "month": "2025-11",
-   "clicks": 610,
-   "impressions": 33400,
-   "brand_clicks": 110,
-   "nonbrand_clicks": 500
+   "nonbrand_clicks": 222,
+   "ai_impressions": null,
+   "ai_clicks": null
   },
   {
    "month": "2025-12",
-   "clicks": 655,
-   "impressions": 36800,
-   "brand_clicks": 112,
-   "nonbrand_clicks": 543
+   "clicks": 335,
+   "impressions": 15100,
+   "brand_clicks": 90,
+   "nonbrand_clicks": 245,
+   "ai_impressions": null,
+   "ai_clicks": null
   },
   {
    "month": "2026-01",
-   "clicks": 742,
-   "impressions": 41200,
-   "brand_clicks": 118,
-   "nonbrand_clicks": 624
+   "clicks": 320,
+   "impressions": 14800,
+   "brand_clicks": 85,
+   "nonbrand_clicks": 235,
+   "ai_impressions": null,
+   "ai_clicks": null
   },
   {
    "month": "2026-02",
+   "clicks": 360,
+   "impressions": 16900,
+   "brand_clicks": 92,
+   "nonbrand_clicks": 268,
+   "ai_impressions": null,
+   "ai_clicks": null
+  },
+  {
+   "month": "2026-03",
+   "clicks": 372,
+   "impressions": 17400,
+   "brand_clicks": 95,
+   "nonbrand_clicks": 277,
+   "ai_impressions": null,
+   "ai_clicks": null
+  },
+  {
+   "month": "2026-04",
+   "clicks": 401,
+   "impressions": 19800,
+   "brand_clicks": 96,
+   "nonbrand_clicks": 305,
+   "ai_impressions": null,
+   "ai_clicks": null
+  },
+  {
+   "month": "2026-05",
+   "clicks": 455,
+   "impressions": 23100,
+   "brand_clicks": 101,
+   "nonbrand_clicks": 354,
+   "ai_impressions": 1310,
+   "ai_clicks": 14
+  },
+  {
+   "month": "2026-06",
+   "clicks": 498,
+   "impressions": 25600,
+   "brand_clicks": 104,
+   "nonbrand_clicks": 394,
+   "ai_impressions": 4480,
+   "ai_clicks": 52
+  },
+  {
+   "month": "2026-07",
+   "clicks": 540,
+   "impressions": 28900,
+   "brand_clicks": 108,
+   "nonbrand_clicks": 432,
+   "ai_impressions": 5630,
+   "ai_clicks": 69
+  },
+  {
+   "month": "2026-08",
+   "clicks": 610,
+   "impressions": 33400,
+   "brand_clicks": 110,
+   "nonbrand_clicks": 500,
+   "ai_impressions": 6410,
+   "ai_clicks": 83
+  },
+  {
+   "month": "2026-09",
+   "clicks": 655,
+   "impressions": 36800,
+   "brand_clicks": 112,
+   "nonbrand_clicks": 543,
+   "ai_impressions": 7240,
+   "ai_clicks": 92
+  },
+  {
+   "month": "2026-10",
+   "clicks": 742,
+   "impressions": 41200,
+   "brand_clicks": 118,
+   "nonbrand_clicks": 624,
+   "ai_impressions": 8020,
+   "ai_clicks": 104
+  },
+  {
+   "month": "2026-11",
    "clicks": 838,
    "impressions": 46900,
    "brand_clicks": 121,
-   "nonbrand_clicks": 717
+   "nonbrand_clicks": 717,
+   "ai_impressions": 9480,
+   "ai_clicks": 131
+  }
+ ],
+ "google_ai_pages": [
+  {
+   "page": "https://acme.example/implants/cost",
+   "impressions": 3120,
+   "clicks": 49
+  },
+  {
+   "page": "https://acme.example/emergency",
+   "impressions": 2260,
+   "clicks": 31
+  },
+  {
+   "page": "https://acme.example/",
+   "impressions": 1790,
+   "clicks": 22
+  },
+  {
+   "page": "https://acme.example/services",
+   "impressions": 1240,
+   "clicks": 18
   }
  ],
  "rankings": {
@@ -440,7 +495,7 @@
   }
  ],
  "crawlers": {
-  "days": 28,
+  "days": 30,
   "by_purpose": {
    "user": 412,
    "search": 1260,
@@ -454,7 +509,7 @@
   "top_user_pages": []
  },
  "panel": {
-  "day": "2026-02-10",
+  "day": "2026-11-10",
   "total_rows": 20,
   "failed": 1,
   "answers": 13,
@@ -699,7 +754,7 @@
   },
   "cost": 0.095,
   "compare": {
-   "day": "2026-01-10",
+   "day": "2026-10-10",
    "named": {
     "pairs": 12,
     "now": {
@@ -747,17 +802,17 @@
    "reddit.com": 7
   }
  },
- "panel_first": "2026-01-10",
+ "panel_first": "2026-10-10",
  "panel_runs": [
   {
-   "day": "2026-01-10",
+   "day": "2026-10-10",
    "answers": 12,
    "named": 3,
    "cited": 1,
    "sov": 0.25
   },
   {
-   "day": "2026-02-10",
+   "day": "2026-11-10",
    "answers": 13,
    "named": 10,
    "cited": 5,
@@ -765,8 +820,8 @@
   }
  ],
  "plan": {
-  "audit": "2026-01-15",
-  "month": "2026-02",
+  "audit": "2026-10-15",
+  "month": "2026-11",
   "counts": {
    "open": 3,
    "in-progress": 0,
@@ -780,33 +835,33 @@
   "finished": [
    {
     "id": "3",
-    "audit": "2026-01-15",
+    "audit": "2026-10-15",
     "priority": "high",
     "action": "Add Organization and Service schema",
     "owner": "Claude",
-    "due": "2026-01-29",
+    "due": "2026-10-29",
     "status": "done",
-    "status_date": "2026-02-06",
+    "status_date": "2026-11-06",
     "evidence": "",
     "notes": ""
    },
    {
     "id": "7",
-    "audit": "2026-01-15",
+    "audit": "2026-10-15",
     "priority": "high",
     "action": "Rewrite the implant cost page to answer the price in its first lines",
     "owner": "Claude",
-    "due": "2026-02-12",
+    "due": "2026-11-12",
     "status": "verified",
-    "status_date": "2026-02-11",
+    "status_date": "2026-11-11",
     "evidence": "",
     "notes": ""
    }
   ],
   "work": [
    {
-    "date": "2026-02-06",
-    "id": "2026-01-15:3",
+    "date": "2026-11-06",
+    "id": "2026-10-15:3",
     "type": "schema",
     "summary": "Added Organization and Service schema to 6 pages",
     "urls": "https://acme.example/services",
@@ -814,8 +869,8 @@
     "proof": ""
    },
    {
-    "date": "2026-02-11",
-    "id": "2026-01-15:7",
+    "date": "2026-11-11",
+    "id": "2026-10-15:7",
     "type": "content",
     "summary": "Rewrote the implant cost page",
     "urls": "https://acme.example/implants/cost",
@@ -823,7 +878,7 @@
     "proof": ""
    },
    {
-    "date": "2026-02-19",
+    "date": "2026-11-19",
     "id": "-",
     "type": "content",
     "summary": "Published the emergency dentist page",
@@ -835,13 +890,13 @@
   "waiting_client": [
    {
     "id": "2",
-    "audit": "2026-01-15",
+    "audit": "2026-10-15",
     "priority": "critical",
     "action": "Decide which of the two Business Profiles is real",
     "owner": "Sam (client)",
-    "due": "2026-01-20",
+    "due": "2026-10-20",
     "status": "waiting-client",
-    "status_date": "2026-02-10",
+    "status_date": "2026-11-10",
     "evidence": "",
     "notes": "",
     "waiting_days": 18
@@ -851,37 +906,37 @@
   "next": [
    {
     "id": "4",
-    "audit": "2026-01-15",
+    "audit": "2026-10-15",
     "priority": "medium",
     "action": "Publish the crowns service page",
     "owner": "Claude",
-    "due": "2026-03-15",
+    "due": "2026-12-15",
     "status": "open",
-    "status_date": "2026-01-15",
+    "status_date": "2026-10-15",
     "evidence": "",
     "notes": ""
    },
    {
     "id": "5",
-    "audit": "2026-01-15",
+    "audit": "2026-10-15",
     "priority": "medium",
     "action": "Publish the whitening service page",
     "owner": "Claude",
-    "due": "2026-03-15",
+    "due": "2026-12-15",
     "status": "open",
-    "status_date": "2026-01-15",
+    "status_date": "2026-10-15",
     "evidence": "",
     "notes": ""
    },
    {
     "id": "6",
-    "audit": "2026-01-15",
+    "audit": "2026-10-15",
     "priority": "medium",
     "action": "Ask the two local directories the engines cite to list Acme",
     "owner": "Operator",
-    "due": "2026-03-20",
+    "due": "2026-12-20",
     "status": "open",
-    "status_date": "2026-01-15",
+    "status_date": "2026-10-15",
     "evidence": "",
     "notes": ""
    }
@@ -889,33 +944,45 @@
  },
  "annotations": [
   {
-   "month": "2025-06",
-   "date": "2025-06-30",
-   "text": "June 2025 core update (Google)",
+   "month": "2025-12",
+   "date": "2025-12-11",
+   "text": "December 2025 core update (Google)",
    "kind": "google"
   },
   {
-   "month": "2026-01",
-   "date": "2026-01",
+   "month": "2026-03",
+   "date": "2026-03-27",
+   "text": "March 2026 core update (Google)",
+   "kind": "google"
+  },
+  {
+   "month": "2026-05",
+   "date": "2026-05-21",
+   "text": "May 2026 core update (Google)",
+   "kind": "google"
+  },
+  {
+   "month": "2026-10",
+   "date": "2026-10",
    "text": "1 site change logged",
    "kind": "work"
   },
   {
-   "month": "2026-02",
-   "date": "2026-02",
+   "month": "2026-11",
+   "date": "2026-11",
    "text": "3 site changes logged",
    "kind": "work"
   },
   {
-   "month": "2026-02",
-   "date": "2026-02-09",
-   "text": "February 2026 core update (Google)",
+   "month": "2026-11",
+   "date": "2026-11-10",
+   "text": "November 2026 core update (Google)",
    "kind": "google"
   }
  ],
  "audits": [
   {
-   "date": "2026-01-15",
+   "date": "2026-10-15",
    "score": 68,
    "previous": null,
    "previous_audit": null
@@ -925,80 +992,91 @@
   {
    "metric": "manual:leads",
    "baseline": "29",
-   "baseline_period": "2025-11",
+   "baseline_period": "2026-08",
    "target": "50",
    "stretch": "60",
-   "due": "2026-05-31",
+   "due": "2027-02-28",
    "owner": "Sam",
    "notes": "enquiries logged at the front desk"
   },
   {
    "metric": "organic_key_events",
    "baseline": "24",
-   "baseline_period": "2025-11",
+   "baseline_period": "2026-08",
    "target": "45",
    "stretch": "60",
-   "due": "2026-05-31",
+   "due": "2027-02-28",
    "owner": "Claude",
    "notes": "form sends and call clicks"
   },
   {
    "metric": "nonbrand_clicks",
    "baseline": "512",
-   "baseline_period": "2025-11",
+   "baseline_period": "2026-08",
    "target": "800",
    "stretch": "1000",
-   "due": "2026-05-31",
+   "due": "2027-02-28",
    "owner": "Claude",
    "notes": ""
   },
   {
    "metric": "queries_top10",
    "baseline": "228",
-   "baseline_period": "2025-11",
+   "baseline_period": "2026-08",
    "target": "350",
    "stretch": "",
-   "due": "2026-05-31",
+   "due": "2027-02-28",
    "owner": "Claude",
    "notes": ""
   },
   {
    "metric": "ai_referral_sessions",
    "baseline": "118",
-   "baseline_period": "2025-11",
+   "baseline_period": "2026-08",
    "target": "",
    "stretch": "",
-   "due": "2026-05-31",
+   "due": "2027-02-28",
    "owner": "",
    "notes": "context, no target: assistant usage is growing everywhere"
   },
   {
+   "metric": "google_ai_clicks",
+   "baseline": "69",
+   "baseline_period": "2026-08",
+   "target": "150",
+   "stretch": "",
+   "due": "2027-02-28",
+   "owner": "Claude",
+   "notes": "Search Console's own count, every search"
+  },
+  {
    "metric": "ai_named_rate",
    "baseline": "0.25",
-   "baseline_period": "2025-11",
+   "baseline_period": "2026-08",
    "target": "0.5",
    "stretch": "",
-   "due": "2026-05-31",
+   "due": "2027-02-28",
    "owner": "Operator",
    "notes": "panel of 6 questions; grow it before trusting small moves"
   },
   {
    "metric": "aio_cited_rate",
    "baseline": "0.33",
-   "baseline_period": "2025-11",
+   "baseline_period": "2026-08",
    "target": "0.6",
    "stretch": "",
-   "due": "2026-05-31",
+   "due": "2027-02-28",
    "owner": "Claude",
    "notes": ""
   }
  ],
  "notes": [
   "Every number in this sample is invented: Acme Dental does not exist",
-  "Google numbers are Search Console web search, final data, 2026-02-01 to 2026-02-28; brand queries match Acme, Acme Dental, non-brand is the rest",
+  "Google numbers are Search Console web search, final data, 2026-11-01 to 2026-11-28; brand queries match Acme, Acme Dental, non-brand is the rest",
   "Rankings count the queries the site appeared for, by Search Console's average position rounded to a whole position",
+  "Google's AI-feature numbers are Search Console's own count of AI Overviews and AI Mode together, for every search; it gives no queries or positions for them, and has them from 2026-05-18 on",
   "Visits from AI assistants are GA4's AI Assistant channel plus Referral visits from known AI sites",
-  "AI answers come from the panel run of 2026-02-10 (13 non-branded answers across 3 assistants), asked logged out from one country. Rates carry 95% intervals; a change counts only when its interval excludes zero and the next run agrees",
+  "AI answers come from the panel run of 2026-11-10 (13 non-branded answers across 3 assistants), asked logged out from one country. Rates carry 95% intervals; a change counts only when its interval excludes zero and the next run agrees",
   "Leads are entered by hand from the client's own count"
  ],
  "scorecard": [
@@ -1051,6 +1129,16 @@
    "target": null,
    "stretch": null,
    "status": "No target"
+  },
+  {
+   "metric": "google_ai_clicks",
+   "label": "Clicks from Google's AI features",
+   "cur": 131,
+   "prev": 104,
+   "yoy": null,
+   "target": "150",
+   "stretch": null,
+   "status": "On track"
   },
   {
    "metric": "ai_named_rate",

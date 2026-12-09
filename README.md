@@ -1,5 +1,7 @@
 # seo-aeo-geo-kit
 
+[![smoke](https://github.com/pravinemani5545/seo-aeo-geo-kit/actions/workflows/smoke.yml/badge.svg)](https://github.com/pravinemani5545/seo-aeo-geo-kit/actions/workflows/smoke.yml)
+
 A Claude Code kit that runs a whole search engagement for a website: set the client up, audit the site, act on the audit, watch for problems, and report to the client.
 
 - **SEO:** ranking on Google and Bing.
@@ -7,6 +9,14 @@ A Claude Code kit that runs a whole search engagement for a website: set the cli
 - **GEO:** being named and cited by ChatGPT, Perplexity, Gemini, Claude and Google AI Mode.
 
 Claude does the analysis and the drafting. You and the client make the account changes and approve every fix. The kit was built from real client work, and every cost in this README was measured on real runs or taken from the provider's own pricing page.
+
+**Install** with one command, then say "check my SEO setup" in Claude Code:
+
+```bash
+git clone https://github.com/pravinemani5545/seo-aeo-geo-kit.git && cd seo-aeo-geo-kit && ./install.sh
+```
+
+Or as a plugin, from inside Claude Code: `/plugin install seo-aeo-geo-kit --marketplace pravinemani5545/seo-aeo-geo-kit`. The [Install](#install) section compares the three routes.
 
 ![Page 1 of the sample monthly report](docs/sample/report-page-1.png)
 
@@ -33,7 +43,7 @@ Claude does the analysis and the drafting. You and the client make the account c
 17. [Updating and removing](#updating-and-removing)
 18. [Maintaining the kit](#maintaining-the-kit)
 
-More: [the 90-day playbook](docs/playbook.md), [what the kit covers and what it leaves out](docs/coverage.md), [third-party packs](THIRD_PARTY.md).
+More: [the 90-day playbook](docs/playbook.md), [references: the repos and sources behind the kit](docs/references.md), [what the kit covers and what it leaves out](docs/coverage.md), [third-party packs](THIRD_PARTY.md), [changelog](CHANGELOG.md), [working on the kit](AGENTS.md).
 
 ## What you get
 
@@ -45,12 +55,24 @@ Six skills of the kit's own, which Claude Code loads on its own when a request m
 | `seo-client-setup` | Checks your shared setup, connects a client's Search Console, GA4 and Bing, drafts the buyer questions, tracked keywords and competitor list, and runs the full analysis |
 | `ai-visibility` | Asks every buyer question to the AI engines, stores each answer with its sources, and scores whether the brand is named, cited and recommended, with 95% intervals |
 | `action-plan` | Turns an audit's plan into a live tracker and works through it: the right skill for each row, your approval, a live re-check, a work log |
-| `search-monitoring` | A free weekly check, the monthly AI panel inside a spending cap, AI crawler hits from server logs, alerts, and a list of what's due across clients |
-| `search-reporting` | Targets, the monthly client report and the quarterly business review, as a PDF with charts |
+| `search-monitoring` | A free weekly check (Google clicks, Google's AI features, tracked keywords, index status, crawler access), the monthly AI panel inside a spending cap, AI crawler hits from server logs, alerts, and a list of what's due across clients |
+| `search-reporting` | Targets, the monthly client report and the quarterly business review, as a PDF with charts. Includes Google's own count of clicks and impressions from its AI features |
 
 Plus:
 - `install.sh`, which installs the kit and the three open-source skill packs it builds on, at pinned versions: [claude-seo](https://github.com/AgriciDaniel/claude-seo) (the audit passes and Google tooling), [claude-blog](https://github.com/AgriciDaniel/claude-blog) (writing) and 13 skills from [marketingskills](https://github.com/coreyhaines31/marketingskills). Details in [THIRD_PARTY.md](THIRD_PARTY.md).
-- A client folder template, config examples, [the playbook](docs/playbook.md) and a test suite.
+- A client folder template, config examples, [the playbook](docs/playbook.md), a test suite and routing evals.
+- A plugin manifest, so the six skills also install through Claude Code's plugin system or `npx skills add`.
+
+What the kit measures, and where each number comes from:
+
+| Question | Source | Cost |
+|---|---|---|
+| Do we rank, and for what? | Search Console: clicks, queries by position, tracked keywords | Free |
+| Does Google's AI show us? | Search Console's own count of clicks and impressions in AI Overviews and AI Mode, for every search | Free |
+| Do AI assistants name, cite and recommend us, and who instead? | The AI panel: tracked buyer questions asked to ChatGPT, Google AI Mode, Perplexity, Gemini and Google's AI Overviews, with 95% intervals | About $0.95 a run |
+| Do AI answers send people? | GA4: visits from AI assistants and the pages they land on | Free |
+| Can the engines fetch the site, and do they? | The weekly crawler check, and AI crawler hits from server logs | Free |
+| Did the work get done? | The tracker and the work log | Free |
 
 How the pieces fit:
 
@@ -75,13 +97,14 @@ account, Bing                           3  Connect          each connection prov
 | | |
 |---|---|
 | A computer | macOS or Linux. The whole kit is tested on macOS; the kit's own skills are tested on Linux on every push. Windows only through WSL, untested |
-| Tools | `git`, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), Node.js. Chrome, Chromium or Edge for PDFs (the Chromium that claude-seo installs also works) |
+| Tools | `git`, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Claude Code](https://code.claude.com/docs/en/setup) (2.1.275 or later for the one-line plugin install), Node.js. Chrome, Chromium or Edge for PDFs (the Chromium that claude-seo installs also works) |
 | Accounts | A Claude plan that includes Claude Code; a DataForSEO account (paid as you go); a Google account for a free Cloud project; a Bing Webmaster Tools login |
 | From each client | Search Console access. GA4, Bing, their CMS and a Business Profile are optional but each unlocks part of the work |
 
 **Limits to know before you start**
 
 - **Google and Bing only for search data.** Rankings and clicks come from Search Console and Bing Webmaster Tools.
+- **Google's AI-feature numbers start on 2026-05-18,** the first day Search Console has them, and count AI Overviews and AI Mode together. Google gives no queries for them, so the AI panel covers which questions and who is named instead.
 - **GA4 for visits and conversions.** For a client on another analytics tool, enter those numbers by hand as `manual:` metrics; everything else still works.
 - **Any country and language DataForSEO supports** for the AI panel, but brand names are matched as whole words, which suits languages written with spaces. Chinese, Japanese and Korean names are matched anywhere in the text.
 - **Report labels are in English.** Claude can write the narrative in the client's language.
@@ -95,8 +118,9 @@ account, Bing                           3  Connect          each connection prov
    ```bash
    git clone https://github.com/pravinemani5545/seo-aeo-geo-kit.git && cd seo-aeo-geo-kit && ./install.sh
    ```
+   Other routes (plugin, `npx skills add`) are under [Install](#install).
 2. **Set up once** (plan for about an hour, mostly creating accounts): fill in `~/.config/seo-aeo-geo-kit/agency.json`, add your keys, and create the Google service account. See [One-time setup](#one-time-setup).
-3. **Restart Claude Code** and say "check my SEO setup". Fix whatever it lists under next steps.
+3. **Restart Claude Code** and say "check my SEO setup". It checks everything live and lists what's left to do, in order. Fix whatever it lists under next steps.
 4. **First client:** say "onboard https://client.com as a client". Send the access email it writes. When the client has granted access: "client.com sent access", then "run the full analysis for client.com".
 5. **After the audit:** "set targets", "work on the action plan", "monitor this client", and in the first week of each month "the monthly report".
 
@@ -135,6 +159,18 @@ Sources: [DataForSEO minimum payment](https://dataforseo.com/help-center/minimum
 
 ## Install
 
+Three routes. All of them end with the same six skills; they differ in who keeps them up to date.
+
+| Route | Best when | Installs |
+|---|---|---|
+| **A. The installer** (recommended) | You want everything in one step, at the versions the workflow was tested on | The six kit skills, the three third-party packs, your config files |
+| **B. Claude Code plugin** | You manage your skills as plugins and want `/plugin` to update the kit | The six kit skills. Run the installer once for the packs |
+| **C. `npx skills add`** | You use the skills CLI, or want the skills in another agent too | The six kit skills. Run the installer once for the packs |
+
+Pick one route for the kit's own skills. Installing them twice (say, the installer and the plugin) makes every skill appear twice.
+
+### A. The installer
+
 ```bash
 git clone https://github.com/pravinemani5545/seo-aeo-geo-kit.git
 cd seo-aeo-geo-kit
@@ -143,16 +179,47 @@ cd seo-aeo-geo-kit
 
 The installer:
 - checks for `git` and `uv` (it stops without them) and warns if Claude Code, Node.js or agent-browser are missing. It installs no system packages and never uses pip.
-- installs claude-seo v2.6.2 (the `seo` skill, 34 `seo-*` skills, 21 audit agents and its own Python runtime), claude-blog v2.3.2 and 13 marketingskills skills at a pinned commit.
+- installs claude-seo v2.6.2 (the `seo` skill, 34 `seo-*` skills, 21 audit agents and its own Python runtime), claude-blog v2.3.2 and 13 marketingskills skills at release v2.14.53.
 - copies the kit's six skills into `~/.claude/skills/`.
-- creates `~/.config/seo-aeo-geo-kit/agency.json` from the example.
+- creates `~/.config/seo-aeo-geo-kit/agency.json` and `setup-facts.md` from their examples.
 - backs up anything it replaces to `~/.claude/backups/`, and skips what is already installed. It is safe to rerun.
 
-Options: `--skip-third-party` installs only the kit's own skills; `--link` symlinks them to your checkout instead of copying (for maintainers).
+| Option | Does |
+|---|---|
+| `--skip-third-party` | Only the kit's own skills and your config files |
+| `--third-party-only` | Only the three packs and your config files: for routes B and C |
+| `--link` | Symlinks the kit's skills to your checkout instead of copying, so your edits are git changes (for maintainers) |
 
-Optional, for sites that render with JavaScript: `npm i -g agent-browser && agent-browser install`, then `npx skills add vercel-labs/agent-browser`.
+### B. Claude Code plugin
 
-Restart Claude Code afterwards so it loads the new skills.
+In Claude Code (2.1.275 or later):
+
+```
+/plugin install seo-aeo-geo-kit --marketplace pravinemani5545/seo-aeo-geo-kit
+```
+
+On older versions, in two steps: `/plugin marketplace add pravinemani5545/seo-aeo-geo-kit`, then `/plugin install seo-aeo-geo-kit@seo-aeo-geo-kit`. From a terminal, the same commands start with `claude plugin`.
+
+Then install the third-party packs once:
+
+```bash
+git clone https://github.com/pravinemani5545/seo-aeo-geo-kit.git && cd seo-aeo-geo-kit && ./install.sh --third-party-only
+```
+
+As a plugin the skills are named `seo-aeo-geo-kit:<skill>` (for example `/seo-aeo-geo-kit:search-reporting`); plain requests load them exactly as before. Claude Code does not update third-party plugins on its own unless you turn auto-update on for the marketplace in `/plugin`.
+
+### C. The skills CLI
+
+```bash
+npx skills add pravinemani5545/seo-aeo-geo-kit --skill '*' -g -a claude-code -y
+```
+
+Install all six: they use each other's scripts. Then install the third-party packs once, as under B.
+
+### After any route
+
+- Optional, for sites that render with JavaScript: `npm i -g agent-browser && agent-browser install`, then `npx skills add vercel-labs/agent-browser`.
+- Restart Claude Code so it loads the new skills, and say **"check my SEO setup"**. On a fresh install it creates your config files, then lists what is still missing, in order.
 
 ## One-time setup
 
@@ -160,7 +227,7 @@ Everything here is shared by all your clients.
 
 ### 1. Agency file
 
-Edit `~/.config/seo-aeo-geo-kit/agency.json`. It holds no secrets.
+Edit `~/.config/seo-aeo-geo-kit/agency.json`. The installer creates it; after a plugin or skills CLI install, "check my SEO setup" does. It holds no secrets.
 
 | Field | What it's for |
 |---|---|
@@ -176,7 +243,7 @@ Edit `~/.config/seo-aeo-geo-kit/agency.json`. It holds no secrets.
 
 ### 2. Keys
 
-Put the keys from [`config/env.example`](config/env.example) in `~/.env` (then `chmod 600 ~/.env`), or export the same names in your environment. A name set in both places is read from the environment. Paste values straight into the file, never into a chat or a doc.
+Put the keys from [`env.example`](skills/seo-client-setup/assets/env.example) in `~/.env` (then `chmod 600 ~/.env`), or export the same names in your environment. A name set in both places is read from the environment. Paste values straight into the file, never into a chat or a doc.
 
 | Key | Needed? | Where to get it |
 |---|---|---|
@@ -228,17 +295,17 @@ claude mcp add -s user dataforseo \
 
 ### 6. Check it
 
-Say "check my SEO setup", or run:
+Say "check my SEO setup". Or run it yourself (this path is for routes A and C; a plugin keeps its scripts in its own folder, so ask Claude there):
 
 ```bash
 uv run --quiet --with requests --with google-auth python -I ~/.claude/skills/seo-client-setup/scripts/setup_check.py
 ```
 
-It reads everything live and changes nothing: the agency file, which keys are set (never their values), the DataForSEO balance, the service account and what it can read, the Bing key's sites, the installed skills and claude-seo's runtime, then a table of every site it can see and the next steps.
+It reads everything live and changes nothing: the agency file, which keys are set (never their values), the DataForSEO balance, the service account and what it can read, the Bing key's sites, the installed skills and claude-seo's runtime wherever they are installed, then a table of every site it can see and the next steps. With `--init` it first creates the agency file and your setup notes from their examples if they don't exist; it never overwrites one.
 
 ### 7. Your setup notes
 
-Copy `~/.claude/skills/seo-client-setup/references/setup-facts.example.md` to `setup-facts.md` in the same folder and fill it in. It's your private record of where every key and login lives, and the skills read it first. It is never part of the repo.
+Fill in `~/.config/seo-aeo-geo-kit/setup-facts.md` as you go. It's your private record of where every key and login lives, and the skills read it first. It sits with your config, outside the kit, so it is never part of the repo and no update replaces it.
 
 ## Setting up a client
 
@@ -273,7 +340,7 @@ For your own sites, the same files go in the site repo's `.agents/` folder inste
 ### 3. Connect
 
 - **Say:** "client.com sent access"
-- **What happens:** `connect_site.py` proves each connection with real data: 28 days of Search Console clicks and top queries, a GA4 query, the Bing site list. It lists anyone with Bing access who isn't you or the client. Then it records the site.
+- **What happens:** `connect_site.py` proves each connection with real data: 28 days of Search Console clicks and top queries, how many of those came from Google's AI features, a GA4 query, the Bing site list. It lists anyone with Bing access who isn't you or the client. Then it records the site.
 - **Writes:** the site's entry in `google-api.json`, dates in `access.md`, `audits/<date>-setup/connect.md`.
 - **Never:** adds or removes users, or signs in for anyone. Those are the owner's to do.
 - **Cost:** free.
@@ -281,7 +348,7 @@ For your own sites, the same files go in the site repo's `.agents/` folder inste
 ### 4. Baseline inputs
 
 - **Say:** "draft buyer questions, keywords and competitors for client.com"
-- **What happens:** from 90 days of Search Console queries and live Google results for the main buying searches, it drafts:
+- **What happens:** `query_evidence.py` sorts 90 days of Search Console queries into the questions people type (the nearest evidence of what they ask an AI assistant), the buying searches and the rest. From those and live Google results for the main buying searches, it drafts:
   - `prompts.csv`: 20 questions buyers ask AI assistants, each traced to a real search
   - `keywords.csv`: 10 to 30 searches the client most wants to rank for, with the page meant to rank and a priority
   - `competitors.txt`: competitor domains, each confirmed
@@ -301,7 +368,7 @@ For your own sites, the same files go in the site repo's `.agents/` folder inste
 | 2. Audit passes, in parallel | Technical, content, schema, AI search, Google data, AI visibility and authority, search experience; plus local, ecommerce or links when they apply | `findings/<pass>.md`, `raw/` |
 | 3. AI panel, in the background | Every buyer question to ChatGPT, Google AI Mode, Perplexity and Gemini, and Google's results page for each (AI Overview, rank, featured snippet) | `audits/<date>/panel-*` |
 | 4. Verify | Every Critical and High finding re-checked live | |
-| 5. Report and plan | Health score by category, AI panel headline, top issues, quick wins, then the plan with owners and due dates | `FULL-AUDIT-REPORT.md`, `ACTION-PLAN.md` |
+| 5. Report and plan | Verified issues by severity, the measured AI numbers, top issues, quick wins, then the plan with owners and due dates. The audit's checklist score is shown as a rough index, never as a result | `FULL-AUDIT-REPORT.md`, `ACTION-PLAN.md` |
 | 6. Hand off | Imports the plan into the tracker, proposes targets, offers monitoring | `tracker.csv` |
 
 - **You approve:** nothing yet. The whole run is read-only: nothing on the site, in the code or in any account changes.
@@ -335,14 +402,15 @@ For your own sites, the same files go in the site repo's `.agents/` folder inste
 | A tracked keyword slipping; titles and snippets | `seo-page`, `seo-sxo`, `seo-google` |
 
 - **You approve:** every change. Code shows the diff before any deploy. Content shows the draft. Outreach stays a draft until you say send. Account changes go to their owner and wait as `waiting-client`.
+- **A changed page is left alone for 28 days,** unless something broke, so the next check can tell what the change did.
 - **Writes:** `tracker.csv` (status of every row) and `worklog.csv` (what was done, when, with proof).
-- **Rules the skills enforce:** no fake reviews, testimonials, accounts or undisclosed posts; the client is never ranked first on its own "best of" list.
+- **Rules the skills enforce:** no fake reviews, testimonials, accounts or undisclosed posts; no paid followed links; no promised lift in a plan or a report; the client is never ranked first on its own "best of" list.
 
 ### 8. Monitor
 
 - **Say:** "monitor this client", "schedule the checks", "what's due?", "anything wrong this week?"
 - **What happens:**
-  - **Weekly, free:** Google clicks week on week, tracked keywords, the index status of the top 20 pages, sitemap errors, robots.txt changes, and whether Googlebot, Bingbot, GPTBot, OAI-SearchBot, ClaudeBot and PerplexityBot can reach the site.
+  - **Weekly, free:** Google clicks week on week, impressions and clicks in Google's AI features, tracked keywords, the index status of the top 20 pages, sitemap errors, robots.txt changes, and whether Googlebot, Bingbot, GPTBot, OAI-SearchBot, ClaudeBot and PerplexityBot can reach the site. A click drop that overlaps a Google ranking update says so.
   - **Monthly, paid:** the AI panel, inside the client's cap, compared with the last run.
   - **On request, free:** AI crawler hits from server logs you export: which bots visit, and which pages AI assistants fetch for people.
   - **"What's due":** missing weekly checks, panels older than 30 days, reports and quarterly reviews not produced, targets not set, re-audits due, overdue actions, client asks waiting more than two weeks.
@@ -353,7 +421,7 @@ For your own sites, the same files go in the site repo's `.agents/` folder inste
 
 - **Say:** "the November report for client.com", "the Q4 QBR for client.com". If the client gave you numbers the kit can't pull, say them too: "leads were 14".
 - **What happens:** scripts pull every number and fill every table. Claude writes the narrative: the summary, the reason behind each big move, the next steps and the one thing you need from the client. Rendering refuses until every narrative part is written.
-- **The monthly report contains:** executive summary; scorecard against targets (this month, last month, same month last year); 13 months of clicks with numbered events (your site changes, Google core updates); rankings (queries by position, tracked keywords); what moved; AI assistants (visits and where they land, crawler hits, named and cited rates with intervals, the change verdict, who is named instead, sources); Google AI Overviews; work completed; next month; needs from you; data notes; appendix.
+- **The monthly report contains:** executive summary; scorecard against targets (this month, last month, same month last year); 13 months of clicks with numbered events (your site changes, Google core updates); rankings (queries by position, tracked keywords); what moved; AI assistants (visits and where they land, crawler hits, named and cited rates with intervals, the change verdict, who is named instead, sources); Google's AI features (Search Console's clicks and impressions, the pages shown most, and AI Overviews on the tracked questions); work completed; next month; needs from you; data notes; appendix.
 - **The quarterly review contains:** goals against results month by month; the quarter in numbers; initiatives and outcomes; what worked and what didn't; audit score change; AI visibility across panel runs; risks; proposed targets; decisions and asks.
 - **You approve:** the report before it goes anywhere. The cover email is a draft; nothing is sent for you.
 - **Writes:** `reports/<period>/report.pdf`, `report.html`, `report.md`, `data.json`, `email.md`.
@@ -395,7 +463,7 @@ Every step is a plain request. The skill that handles it loads on its own.
 | "check my SEO setup" | `seo-client-setup` |
 | "onboard https://client.com as a client" | `client-onboarding` |
 | "client.com sent access" / "is client.com connected?" | `seo-client-setup` |
-| "draft buyer questions, keywords and competitors for client.com" | `seo-client-setup` |
+| "draft buyer questions, keywords and competitors for client.com" / "what do people ask about us on Google?" | `seo-client-setup` |
 | "run the full analysis for client.com" / "re-audit client.com" | `seo-client-setup` |
 | "do we show up in ChatGPT for client.com?" / "run the AI panel" / "is that change real?" | `ai-visibility` |
 | "review the panel answers" | `ai-visibility` |
@@ -418,7 +486,13 @@ Every step is a plain request. The skill that handles it loads on its own.
 
 **Share of voice:** answers naming the brand, divided by those plus the answers naming each tracked competitor.
 
-**Google AI Overviews** are reported apart from the assistants: how often one shows for the tracked questions, and whether it names or cites the brand.
+**Google's AI features** are reported apart from the assistants, from two sources:
+- **Search Console's own count:** how often links to the site were shown in AI Overviews and AI Mode (impressions) and clicked, across every search by real users, with the pages shown most. This is the number to lead with. Google counts the two features together and gives no queries or positions for them.
+- **The panel's Google rows:** for the tracked questions only, whether an AI Overview shows, whether it names or cites the brand, and who it cites instead.
+
+**A first-party number beats a sample.** Where an engine reports its own data (Search Console for Google, GA4 for visits, Bing's AI Performance and ChatGPT's Business Hub entered by hand), use it as the KPI. The panel is for what no dashboard shows: who is named instead, which sources the engines draw on, and whether an answer really recommends the brand.
+
+**No single "AI score".** The kit prints measured rates with their intervals, and checks that passed or failed. Nothing published shows that a composite score predicts being cited; the [references](docs/references.md#5-what-the-kit-refuses-and-the-evidence) list what the kit refuses and why.
 
 **Rankings.** Search Console gives an average position per query. "Queries in the top 10" counts the queries the site appeared for whose average position rounds to 10 or better. Tracked keywords are matched to Search Console queries word for word.
 
@@ -442,7 +516,8 @@ The definitions are in [`skills/search-reporting/references/metrics.md`](skills/
 | `~/.config/claude-seo/google-api.json` | Google API key, the service account's path, one entry per connected site |
 | `~/.config/claude-seo/service_account.json` | The service account's private key (chmod 600) |
 | `~/.config/claude-seo/dataforseo-ledger.json` | DataForSEO spend log |
-| `~/.claude/skills/seo-client-setup/references/setup-facts.md` | Your private notes on where everything lives |
+| `~/.config/seo-aeo-geo-kit/setup-facts.md` | Your private notes on where everything lives |
+| `~/.config/seo-aeo-geo-kit/monitor-job.py` | The scheduled job's launcher, written by `schedule install`. It finds the kit wherever it is installed, so an update never breaks the schedule |
 | `~/Library/Logs/seo-aeo-geo-kit/monitor.log` | The scheduled job's output (macOS) |
 
 ### A client folder
@@ -485,7 +560,9 @@ The definitions are in [`skills/search-reporting/references/metrics.md`](skills/
 
 ## Command reference
 
-You rarely need these: asking Claude runs them. They are here for scripting and for checking what a request does. Every script has `--help`. All paths are under `~/.claude/skills/`.
+You rarely need these: asking Claude runs them. They are here for scripting and for checking what a request does. Every script has `--help`, nothing here changes a site or an account, and the Cost column is what a run spends at DataForSEO.
+
+Paths are relative to the folder that holds the skills: `~/.claude/skills/` after the installer or the skills CLI, or the plugin's own `skills/` folder (`setup_check.py` prints it as "Kit skills folder").
 
 <details>
 <summary><b>seo-client-setup</b>: setup check, connecting a site, baseline inputs</summary>
@@ -494,8 +571,9 @@ Run with `uv run --quiet --with requests --with google-auth python -I <script>`.
 
 | Command | Does | Cost |
 |---|---|---|
-| `seo-client-setup/scripts/setup_check.py [--deep] [--json]` | Checks the whole shared setup live. `--deep` also tests the Moz key (uses one Moz row) | Free |
+| `seo-client-setup/scripts/setup_check.py [--init] [--deep] [--json]` | Checks the whole shared setup live. `--init` first creates your config files from the examples if they are missing. `--deep` also tests the Moz key (uses one Moz row) | Free |
 | `seo-client-setup/scripts/connect_site.py DOMAIN [--ga4 ID] [--folder PATH] [--known EMAILS] [--write] [--json]` | Proves Search Console, GA4 and Bing access. Without `--write` nothing changes. `--known` lists the client's own emails so they aren't flagged | Free |
+| `seo-client-setup/scripts/query_evidence.py DOMAIN [--names "Brand,Other"] [--folder PATH] [--days 90] [--limit 30] [--json]` | Sorts the site's Search Console queries into questions people type, buying searches, other and brand: the evidence for `prompts.csv` and `keywords.csv` | Free |
 | `seo-client-setup/scripts/serp_landscape.py "search one" "search two" --location "City,Region,Country" [--language en] [--yes] [--no-ai-overview] [--out FILE]` | Google's results for buying searches: who shows, AI Overviews, People Also Ask. Stops for approval above the budget threshold unless `--yes` | About $0.002 to $0.004 a search |
 | `seo-client-setup/scripts/verify_domains.py "Name=domain.com" ...` | Confirms a domain belongs to the business | Free |
 | `seo-client-setup/scripts/ai_panel_prep.py FOLDER --names "Brand,Other" --domains site.com [--country CC] [--language xx] [--location-code N] [--group core] [--write]` | Builds `brand.json` and brings `prompts.csv` into the panel's format. Any country and language DataForSEO supports | Free |
@@ -572,6 +650,7 @@ Run with `uv run --quiet --with requests --with google-auth python -I search-rep
 |---|---|
 | The KPIs in the scorecard | `targets.py init <folder> --metrics manual:leads,nonbrand_clicks,queries_top10,ai_named_rate`, or add one with `targets.py set`. Keys are in `metrics.md` |
 | Numbers from a CRM or another analytics tool | `report_data.py ... --manual leads=14 --manual sessions=2300`, then make `manual:leads` a target |
+| Bing's AI citations, ChatGPT's Business Hub numbers | Read them off the dashboard each month: `--manual bing_ai_citations=210 --manual chatgpt_mentions=95`. Neither has an API yet |
 | Report logo, color and paper size | `logo_path`, `brand_color`, `report_paper` in `agency.json` |
 | The AI engines asked | `panel.py --engines chatgpt,aimode,perplexity,aio`, or per monitored client: `monitor.py enable <folder> --engines ...` |
 | A cheaper or different model | `"gemini_model"`, `"perplexity_model"`, `"claude_model"` in the client's `brand.json` |
@@ -589,12 +668,16 @@ Run with `uv run --quiet --with requests --with google-auth python -I search-rep
 - **What leaves your machine:** the buyer questions and search queries go to DataForSEO (and through it to the AI engines); read requests go to Google's and Bing's APIs; public pages are fetched from the client's site. Client reports, audits and answers stay in the client's folder on your disk.
 - **Nothing is changed in any account.** Adding users, enabling APIs, CDN settings and Business Profile edits are listed for their owner.
 - **Don't commit client folders to a public repo.** The template's `.gitignore` covers `.env`; the rest is client data.
+- **Found a problem?** Open an issue on GitHub. For anything that could expose a key or client data, use GitHub's private "Report a vulnerability" on the repo's Security tab instead of a public issue.
 
 ## Troubleshooting
 
 | Problem | Cause and fix |
 |---|---|
-| Claude doesn't use the skills | Restart Claude Code after installing. Check `ls ~/.claude/skills` shows the six kit skills |
+| Claude doesn't use the skills | Restart Claude Code after installing. Check `ls ~/.claude/skills` shows the six kit skills, or `/plugin` lists `seo-aeo-geo-kit` as enabled |
+| Every kit skill appears twice | The kit is installed by two routes. Keep one: `/plugin uninstall seo-aeo-geo-kit@seo-aeo-geo-kit`, or delete the six folders from `~/.claude/skills` |
+| `Missing skills: ...` in the setup check | The third-party packs aren't installed: `./install.sh --third-party-only` from a clone of this repo |
+| Google's AI features show 0 impressions | Search Console has this data from 2026-05-18. If the site ranks and still shows none, the owner should check that the property is included in Search generative AI features (Search Console settings) and that pages allow snippets |
 | `Agency file: NO ... still has the example values` | Edit `~/.config/seo-aeo-geo-kit/agency.json` |
 | `DATAFORSEO_USERNAME / DATAFORSEO_PASSWORD are not set` | Add them to `~/.env` or export them. They are the API login and password from DataForSEO's API Access page |
 | `Google service account key file missing` | Do [step 3 of the one-time setup](#3-google-cloud-one-api-key-and-one-service-account) |
@@ -606,7 +689,7 @@ Run with `uv run --quiet --with requests --with google-auth python -I search-rep
 | `N <!-- WRITE --> marker(s) left in report.md` | The narrative isn't finished. Ask Claude to complete the report, or use `--draft` to preview |
 | The scorecard says "(partial)" or "not comparable" | GA4 started recording partway through that period. The numbers settle after a full month; reset the baseline then |
 | "No baseline" in the status column | The target has no baseline or due date: `targets.py set <folder> <metric> --baseline N --due YYYY-MM-DD` |
-| The scheduled check didn't run | `monitor.py schedule status`, then read `~/Library/Logs/seo-aeo-geo-kit/monitor.log`. Keys must be in `~/.env`; a scheduled job doesn't see your shell's environment |
+| The scheduled check didn't run | `monitor.py schedule status`, then read `~/Library/Logs/seo-aeo-geo-kit/monitor.log`. Keys must be in `~/.env`; a scheduled job doesn't see your shell's environment. If the log says the skill is no longer installed, reinstall the kit or run `schedule remove` |
 | "AI panel skipped: estimate ... is over this client's cap" | Raise it: `monitor.py enable <folder> --panel-max 3` |
 | Tracked keyword shows "not shown" | Search Console has no impressions for that exact query in the period. Write the keyword the way Search Console shows it |
 | Uninstalling claude-seo removed `seo-client-setup` | Its uninstaller deletes every `seo-*` skill. Rerun `./install.sh --skip-third-party` |
@@ -615,20 +698,35 @@ More, from client work: Google hides most result domains in DataForSEO's data, s
 
 ## Updating and removing
 
-- **Update:** `git pull && ./install.sh`. It skips what is current and backs up what it replaces. Your `agency.json`, keys, `setup-facts.md` and client folders are never touched.
+| Route | Update | Remove |
+|---|---|---|
+| A. The installer | `git pull && ./install.sh`. It skips what is current and backs up what it replaces | Delete `~/.claude/skills/{seo-client-setup,client-onboarding,ai-visibility,action-plan,search-monitoring,search-reporting}` |
+| B. Plugin | `claude plugin update seo-aeo-geo-kit@seo-aeo-geo-kit`, then restart Claude Code. A new version arrives when the kit's version number changes | `claude plugin uninstall seo-aeo-geo-kit@seo-aeo-geo-kit` |
+| C. Skills CLI | `npx skills update -g` | `npx skills remove -g` and pick the six |
+
+- **Never touched by an update:** `agency.json`, your keys, `setup-facts.md`, the monitoring registry and your client folders.
 - **Check after updating:** "check my SEO setup".
-- **Stable versions:** releases are tagged (`v1.0.0`, ...). `git checkout v1.0.0` before `./install.sh` pins one.
-- **Remove:** `monitor.py schedule remove` if you scheduled monitoring, then delete `~/.claude/skills/{seo-client-setup,client-onboarding,ai-visibility,action-plan,search-monitoring,search-reporting}` and `~/.config/seo-aeo-geo-kit/`. The third-party packs have their own uninstallers (see [THIRD_PARTY.md](THIRD_PARTY.md)).
+- **Stable versions:** releases are tagged (`v1.0.0`, ...) and listed in the [changelog](CHANGELOG.md). `git checkout v1.0.0` before `./install.sh` pins one; `owner/repo@v1.0.0` does the same for the skills CLI.
+- **Third-party packs** are updated only by the kit's installer, when the kit moves a pin. Their own uninstallers are in [THIRD_PARTY.md](THIRD_PARTY.md).
+- **Removing everything:** run `monitor.py schedule remove` first if you scheduled monitoring, remove the skills as above, then delete `~/.config/seo-aeo-geo-kit/`.
 
 ## Maintaining the kit
 
-Install with `./install.sh --link --skip-third-party`: the six kit skills become symlinks into your checkout, so every edit is a git change. Your own `setup-facts.md` and any `evals/` folders stay in the checkout but are gitignored.
+The rules for changing the kit are in [AGENTS.md](AGENTS.md). In short:
+
+Install with `./install.sh --link --skip-third-party`: the six kit skills become symlinks into your checkout, so every edit is a git change.
 
 Before every commit:
-1. `bash tests/smoke.sh` (CI runs it on every push). It runs the unit tests, installs the kit into a throwaway home, and exercises the setup check, the client template, the tracker, the AI panel scoring, the log parser, report rendering and monitoring, all without accounts.
-2. Keep personal and client details out of tracked files: emails, service accounts, project and property IDs, client names and keys belong in `agency.json`, `setup-facts.md` or the client folders.
-3. To move a third-party pin, follow "Updating a pin" in [THIRD_PARTY.md](THIRD_PARTY.md).
-4. To rebuild the sample report: `uv run --quiet --with requests --with markdown python tests/make_sample.py`.
+1. `bash tests/smoke.sh` (CI runs it on every push). It runs the unit tests, installs the kit into a throwaway home, and exercises the setup check, the client template, the tracker, the AI panel scoring, the log parser, report rendering, monitoring and the plugin layout, all without accounts.
+2. `claude plugin validate --strict .` checks the manifests and every skill's frontmatter the way Claude Code reads them.
+3. After changing a skill's description: `claude plugin eval . --ablation none` runs the 14 [routing cases](evals/README.md). It uses model sessions on your plan.
+4. Keep personal and client details out of tracked files: emails, service accounts, project and property IDs, client names and keys belong in `~/.config/seo-aeo-geo-kit/` or the client folders.
+5. To move a third-party pin, follow "Updating a pin" in [THIRD_PARTY.md](THIRD_PARTY.md).
+6. To rebuild the sample report: `uv run --quiet --with requests --with markdown python tests/make_sample.py`.
+
+## References and credits
+
+The kit stands on other people's work. [docs/references.md](docs/references.md) lists every repo, standard and primary source it was built from or checked against: the three skill packs it installs, the Agent Skills specification and Claude Code's plugin docs it is packaged to, the twelve SEO, AEO and GEO skill repos reviewed (with what was taken from each and what was left out), the sources for every fact the scripts encode, and the practices the kit refuses with the evidence for refusing them.
 
 ## License
 
