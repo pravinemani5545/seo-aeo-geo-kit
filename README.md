@@ -590,7 +590,7 @@ Run with `uv run --no-project --python 3.12 python <script>`.
 |---|---|---|
 | `ai-visibility/scripts/panel.py FOLDER --dry-run` | Counts the calls and estimates the cost | Free |
 | `ai-visibility/scripts/panel.py FOLDER [--engines LIST] [--runs N] [--group NAME] [--limit N]` | Asks the questions. Engines: `chatgpt`, `aimode`, `perplexity`, `gemini`, `aio` (default: those five), `claude`. Resumes if interrupted; failed answers are retried on the next run | See the cost table |
-| `ai-visibility/scripts/report.py FOLDER [DATE] [--compare DATE] [--json] [--review]` | Scores a run. `--compare` tests the change against an earlier run, `--json` writes the numbers for reports, `--review` writes the review file | Free |
+| `ai-visibility/scripts/report.py FOLDER [DATE] [--compare DATE] [--json] [--review] [--print-json]` | Scores a run. `--compare` tests the change against an earlier run, `--json` also writes the numbers as a file, `--review` writes the review file, `--print-json` prints the numbers and writes nothing | Free |
 
 </details>
 

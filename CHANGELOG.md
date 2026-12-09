@@ -40,5 +40,5 @@ The first tagged release. Everything below is new since the untagged first versi
 - marketingskills moved to release v2.14.53. claude-seo stays at v2.6.2 and claude-blog at v2.3.2; newer versions and the reasons are in `THIRD_PARTY.md`.
 
 ### For maintainers
-- 34 unit tests, a smoke test that also exercises the plugin layout, 14 routing evals, `claude plugin validate --strict` clean.
+- 35 unit tests, a smoke test that also exercises the plugin layout, 14 routing evals, `claude plugin validate --strict` clean, and an independent code review whose ten findings are fixed and covered by tests.
 - `docs/references.md`: every repo, standard and primary source the kit was built from, with what was taken and what was left out. `docs/coverage.md`, `AGENTS.md`, and a sample report built from made-up data.
