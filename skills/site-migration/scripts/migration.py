@@ -5,7 +5,7 @@
 """Keep search traffic through a redesign, a platform change or a domain move.
 
 Usage (run with: uv run --quiet migration.py ...):
-  migration.py baseline  <folder> [--months 16] [--sitemap URL ...] [--urls FILE ...] [--limit 2000] [--no-fetch]
+  migration.py baseline  <folder> [--months 16] [--sitemap URL ...] [--urls FILE ...] [--limit 2000] [--no-fetch] [--refresh]
   migration.py map-check <folder>
   migration.py check     <folder> [--host staging.example.com] [--limit N] [--json]
   migration.py watch     <folder> --launched YYYY-MM-DD [--new-domain new.example]
@@ -226,6 +226,22 @@ def merge_sources(gsc: list[dict], sitemap: list[str], listed: list[str]) -> lis
     return sorted(rows.values(), key=lambda x: (-x["clicks"], -x["impressions"], x["url"]))
 
 
+FACTS = ("status", "location", "indexable", "canonical", "title")
+
+
+def keep_first_reading(rows: list[dict], before: list[dict]) -> list[dict]:
+    """A second baseline run adds URLs and refreshes clicks. What a page returned the first time is kept,
+    because once the new site is live that reading can never be taken again."""
+    seen = {r["url"]: r for r in before if r.get("url")}
+    for r in rows:
+        old = seen.pop(r["url"], None)
+        if old and old.get("status"):
+            r.update({k: old.get(k, "") for k in FACTS})
+    for old in seen.values():           # gone from Search Console's window or the sitemap since: still worth protecting
+        rows.append({**old, "clicks": int(float(old.get("clicks") or 0)), "impressions": int(float(old.get("impressions") or 0))})
+    return sorted(rows, key=lambda x: (-x["clicks"], -x["impressions"], x["url"]))
+
+
 def cmd_baseline(args) -> None:
     folder = Path(args.folder).expanduser().resolve()
     site = sd.site_properties(folder, args.domain)
@@ -248,11 +264,17 @@ def cmd_baseline(args) -> None:
     if not in_sitemap:
         notes.append("No sitemap was found: add the site's page list with --urls (a crawl or CMS export)")
     listed = [u for f in args.urls or [] for u in read_url_list(Path(f).expanduser())]
-    rows = merge_sources(gsc, in_sitemap, listed)
+    earlier = [] if args.refresh else read_csv(out / "baseline.csv", BASELINE_FIELDS)
+    rows = keep_first_reading(merge_sources(gsc, in_sitemap, listed), earlier)
+    kept = sum(1 for r in rows if r.get("status"))
     if not args.no_fetch:
+        todo = [r for r in rows if not r.get("status")][:args.limit]
         with ThreadPoolExecutor(max_workers=6) as pool:
-            for r, facts in zip(rows[:args.limit], pool.map(lambda r: page_facts(r["url"], fetch), rows[:args.limit])):
+            for r, facts in zip(todo, pool.map(lambda r: page_facts(r["url"], fetch), todo)):
                 r.update(facts)
+    if kept:
+        notes.append(f"{kept:,} URLs keep the reading taken on an earlier run. If the new site is not live yet and you want them "
+                     "taken again, add --refresh")
     write_csv(out / "baseline.csv", BASELINE_FIELDS, rows)
     old = read_csv(out / "redirects.csv", REDIRECT_FIELDS)
     known = {norm(r["old_url"]) for r in old if r["old_url"]}
@@ -567,6 +589,7 @@ def main() -> None:
     p.add_argument("--urls", action="append", metavar="FILE", help="a file of URLs: a crawl or CMS export (repeatable)")
     p.add_argument("--limit", type=int, default=2000, help="request this many URLs for their status and title, most clicks first")
     p.add_argument("--no-fetch", action="store_true", help="don't request the pages")
+    p.add_argument("--refresh", action="store_true", help="take every page's reading again (only while the old site is still live)")
     p.set_defaults(fn=cmd_baseline)
     p = sub.add_parser("map-check", help="find gaps, chains and loops in the map, without a request")
     common_args(p)

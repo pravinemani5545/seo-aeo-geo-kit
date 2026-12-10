@@ -974,6 +974,13 @@ def test_a_redirect_map_is_checked_on_paper_before_anything_is_requested():
                            ["https://acme.example/a", "https://acme.example/c"], ["https://acme.example/c"])
     assert [(r["url"][-1], r["clicks"], r["sources"]) for r in rows] == [("b", 9, "search-console"), ("a", 7, "search-console+sitemap"), ("c", 0, "sitemap+list")]
 
+    # run again after launch, the baseline keeps what each page returned before, and never forgets a URL
+    first = [{"url": "https://acme.example/a", "clicks": "7", "impressions": "59", "status": "200", "title": "A", "location": "", "indexable": "yes", "canonical": ""},
+             {"url": "https://acme.example/old-only", "clicks": "3", "impressions": "30", "status": "200", "title": "Old", "location": "", "indexable": "yes", "canonical": ""}]
+    again = m.keep_first_reading([{"url": "https://acme.example/a", "clicks": 9, "impressions": 70, "sources": "search-console"},
+                                  {"url": "https://acme.example/new", "clicks": 1, "impressions": 5, "sources": "sitemap"}], first)
+    assert [(r["url"][-1], r["clicks"], r.get("status", "")) for r in again] == [("a", 9, "200"), ("y", 3, "200"), ("w", 1, "")]
+
     base = [{"url": f"https://acme.example/{p}", "clicks": c} for p, c in (("a", 40), ("b", 30), ("c", 0), ("d", 5), ("e", 3), ("f", 2))]
     plan = [{"old_url": "https://acme.example/a", "new_url": "https://acme.example/b", "note": ""},          # a chain: b moves on
             {"old_url": "https://acme.example/b", "new_url": "https://acme.example/new-b", "note": ""},
@@ -1050,6 +1057,40 @@ def test_each_redirect_is_judged_by_what_the_server_really_does():
                          after={new: 70, "https://acme.example/old": 20, "https://acme.example/stays": 44, "https://acme.example/found": 12})
     assert (moved["before"], moved["after"]) == (200, 146)                # clicks still landing on the old URL count as kept
     assert [r["old_url"][-4:] for r in moved["lost"]] == ["lost"]
+
+
+def _slug(heading: str) -> str:
+    """The anchor GitHub gives a heading."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading.replace("`", "")).strip().lower()
+    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+
+
+def test_every_link_between_the_docs_lands_on_a_real_page_and_heading():
+    docs = [p for p in list(KIT.glob("*.md")) + list((KIT / "docs").glob("*.md")) + list((KIT / "skills").rglob("*.md"))
+            + list((KIT / "evals").glob("*.md")) if "sample" not in p.parts]
+    anchors = {}
+    for doc in docs:
+        text = re.sub(r"```.*?```", "", doc.read_text(encoding="utf-8"), flags=re.S)
+        seen: dict[str, int] = {}
+        found = set()
+        for heading in re.findall(r"^#{1,6} +(.+?)\s*$", text, re.M):
+            base = _slug(heading)
+            found.add(base if base not in seen else f"{base}-{seen[base]}")
+            seen[base] = seen.get(base, 0) + 1
+        anchors[doc.resolve()] = found
+    broken = []
+    for doc in docs:
+        text = re.sub(r"```.*?```", "", doc.read_text(encoding="utf-8"), flags=re.S)
+        for target in re.findall(r"\]\(([^)\s]+)\)", text):
+            if re.match(r"[a-z][a-z0-9+.-]*:", target) or "{{" in target:       # a web link, a mailto, a template placeholder
+                continue
+            path, _, anchor = target.partition("#")
+            where = (doc.parent / path).resolve() if path else doc.resolve()
+            if not where.exists():
+                broken.append(f"{doc.relative_to(KIT)}: {target} (no such file)")
+            elif anchor and where.suffix == ".md" and anchor not in anchors.get(where, {anchor}):
+                broken.append(f"{doc.relative_to(KIT)}: {target} (no such heading)")
+    assert not broken, "\n" + "\n".join(broken)
 
 
 def test_only_a_sure_folder_match_is_written_to_and_only_secrets_are_hidden():

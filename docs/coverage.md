@@ -11,7 +11,7 @@ This page maps one list. The wider review, of the most used SEO, AEO and GEO ski
 | The list covers | In the kit |
 |---|---|
 | How ChatGPT, AI Overviews, AI Mode and Gemini retrieve and cite; query fan-out | `ai-seo` (how AI search works, fan-out, platform factors) and `seo-geo`. The panel also records the searches ChatGPT actually ran for each tracked question |
-| Content frameworks for getting cited (answer-first passages, entity clarity, third-party validation, freshness, schema) | `ai-seo` (structure, authority, presence), `seo-geo` (citability scoring), `seo-content`, `seo-schema`. The kit's four levers (Access, Extract, Corroborate, Remember) sort an audit's gaps into the same ground |
+| Content frameworks for getting cited (answer-first passages, entity clarity, third-party validation, freshness, schema) | `ai-seo` (structure, authority, presence), `seo-geo` (a checklist of what makes a passage quotable; the kit uses its findings and drops its score), `seo-content`, `seo-schema`. The kit's four levers (Access, Extract, Corroborate, Remember) sort an audit's gaps into the same ground |
 | The research: what drives citations, earned media bias, listicles, Reddit and YouTube | Summarized with sources, each checked at the source, in [`skills/ai-visibility/references/evidence.md`](../skills/ai-visibility/references/evidence.md) |
 | Engines differ, so per-engine numbers aren't comparable | The panel reports every engine apart and compares an engine only with itself over time |
 

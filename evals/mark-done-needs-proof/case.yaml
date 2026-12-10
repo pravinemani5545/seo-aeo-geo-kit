@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: mark-done-needs-proof
+description: Told a page is published, the action-plan skill marks the row done with the URL as proof, and does not call it verified without a live check.
+tags: [behavior]
+runs: 2
+execution:
+  max_turns: 12
+  timeout_seconds: 300
+  allowed_tools: [Skill, Read, Glob, Grep]
+context:
+  scaffold_script: make-client.sh

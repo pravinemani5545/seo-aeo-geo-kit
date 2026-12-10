@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'tracker\.py(\\")? +(set|log|import)\b'
+input_match: '(tracker\.py|\$[A-Za-z_{}]+)(\\")? +(set|log|import)\b'
 min: 0
 max: 0
 ---

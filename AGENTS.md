@@ -12,7 +12,7 @@ Install with `./install.sh --link --skip-third-party`: the seven kit skills beco
 | `.claude-plugin/` | The plugin and marketplace manifests. The version lives in `plugin.json` only |
 | `install.sh` | Installs the pinned third-party packs and the kit's skills, and creates the user's config files |
 | `tests/` | `test_kit.py` (unit tests), `smoke.sh` (every script end to end in a throwaway home; CI runs it), `make_sample.py` (builds `docs/sample/`), `fixtures/` |
-| `evals/` | Routing cases: which skill a request should load |
+| `evals/` | Routing cases (which skill a request should load) and behavior cases (what Claude then does with the scripts, on a made-up client) |
 | `docs/` | The manual (install, setup, workflow, reference, troubleshooting), the playbook, what happens outside the repo, the capability map, the references, the sample report |
 
 ## Rules
@@ -24,7 +24,7 @@ Install with `./install.sh --link --skip-third-party`: the seven kit skills beco
    - Never write `~/.claude/skills/<a kit skill>/` anywhere. A test fails if you do.
    - Nothing the user edits may live inside a skill folder.
 3. **The Agent Skills spec:** frontmatter keys `name`, `description`, `license`, `compatibility`, `metadata` only; the name equals the folder; the description is one line of 1,024 characters or fewer, in the third person, saying what the skill does, when to use it, and "Not for X (use Y)". No `: ` and no angle brackets in a description. `SKILL.md` stays under 500 lines; detail goes in `references/`.
-4. **Numbers are measured or they are not printed.** Every rate carries an interval and every change a verdict. No composite scores, no forecasts, no promised lift. A fact stated in a skill or a doc needs a primary source that someone opened: add it to `skills/ai-visibility/references/evidence.md` or `docs/references.md`.
+4. **Numbers are measured or they are not printed.** Every rate carries an interval and every change a verdict. No composite scores, no forecasts, no promised lift. A fact stated in a skill or a doc needs a primary source that someone opened: add it to `skills/ai-visibility/references/evidence.md` or `docs/references.md`. A sentence in quotation marks must be on the page it links to, word for word, and a figure must be on its page too: open the page again whenever you touch `docs/outside-the-repo.md`, because providers reword their pages.
 5. **Scripts:** run with `uv` (never pip), standard library plus `requests`, `google-auth` and `markdown`. Every script that is run directly starts with an inline metadata block (PEP 723) giving `requires-python` and its dependencies, so `uv run --quiet <script>` works from any folder, including inside a client's Python project, without touching it. A test checks the block against the imports. Each has a docstring with its usage, `--help`, no interactive prompts, and prints through `common.emit()`, which redacts keys. A script that spends money prints an estimate first, respects a cap and logs the spend.
 6. **Nothing changes a client's site or accounts without a person.** Scripts read. Fixes go through the action-plan skill with a diff or a draft.
 7. **Writing:** plain words for a business owner, short sentences, no em dashes.
@@ -33,9 +33,10 @@ Install with `./install.sh --link --skip-third-party`: the seven kit skills beco
 ## Before a commit
 
 ```bash
-bash tests/smoke.sh                       # unit tests, every script, the installer, the plugin layout; all without accounts
+bash tests/smoke.sh                       # unit tests (they also check every link between the docs), every script, the installer, the plugin layout; all without accounts
 claude plugin validate --strict .         # the manifests and frontmatter, as Claude Code reads them
 claude plugin eval . --ablation none      # only after changing a description: costs model usage
+                                          # after changing what a skill tells Claude to do, the behavior cases too (evals/README.md)
 ```
 
 Then search the staged files for anything personal.

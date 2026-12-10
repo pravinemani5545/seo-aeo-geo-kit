@@ -72,6 +72,11 @@ Also read and not used: [every-app/open-seo](https://github.com/every-app/open-s
 | GA4's AI Assistant channel | [GA4 default channel group](https://support.google.com/analytics/answer/9164320) | Visits from AI assistants |
 | The AI engines' answers, sources and prices | [DataForSEO API](https://docs.dataforseo.com/v3/) | The AI panel. Costs in the docs were measured on real runs |
 | How much AI answers vary, and what moves citations | The studies listed there, each opened and checked | [`evidence.md`](../skills/ai-visibility/references/evidence.md) |
+| Core Web Vitals for real visitors: the 75th percentile of LCP, INP and CLS per 28-day window, about nine months back | [CrUX History API](https://developer.chrome.com/docs/crux/history-api); [page experience](https://developers.google.com/search/docs/appearance/page-experience) for how Google uses them | `search_data.crux_history`, the reports' speed section |
+| The robots meta tag and `X-Robots-Tag`: `noindex`, `nosnippet`, `max-snippet`, rules addressed to one crawler | [Robots meta tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag) | The weekly snippet-tag check, the migration check |
+| Site moves: map every URL, permanent server-side redirects, no chains, no mass redirect to the homepage, keep redirects a year, Change of Address for a new domain | [Site moves with URL changes](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes), [redirects](https://developers.google.com/search/docs/crawling-indexing/301-redirects), [Change of Address](https://support.google.com/webmasters/answer/9370220) | The `site-migration` skill |
+| Search Console's Links report: linking sites by root domain, tables capped at 1,000 rows, no API | [Links report](https://support.google.com/webmasters/answer/9049606) | `manual:gsc_linking_sites`, the monthly look by hand |
+| What links, listings, reviews, mentions, forum threads and videos do for ranking and for AI answers | Google, Microsoft, OpenAI, Apple, Cloudflare and Reddit's own pages, and the studies by Ahrefs, Semrush, BrightLocal and G2, each quoted and linked where it is used | [Outside the repo](outside-the-repo.md) |
 
 ## 5. What the kit refuses, and the evidence
 

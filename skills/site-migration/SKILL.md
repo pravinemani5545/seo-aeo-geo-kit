@@ -39,7 +39,7 @@ Everything is free and read-only. Files go in `<folder>/migration/`.
 
 `baseline` reads the pages Search Console has shown in the last 16 months with their clicks, the sitemap, and any list you add with `--urls` (a crawl or a CMS export). It requests each page and records what it returned. It writes `baseline.csv` and starts `redirects.csv` with one row per URL, most clicks first.
 
-Run it as early as you can. Clicks stay in Search Console for 16 months, but what each old page returned can't be recovered after launch.
+Run it as early as you can. Clicks stay in Search Console for 16 months, but what each old page returned can't be recovered after launch. Running it again later adds new URLs and refreshes the clicks, and keeps each page's first reading (`--refresh` takes them all again, which only makes sense while the old site is still live).
 
 Ask whoever can sign in to Search Console for the Links report's "Top linked pages" export and add it with `--urls`: a page with links and no clicks still needs its redirect. Keep the "Top linking sites" list too, for step 6.
 
