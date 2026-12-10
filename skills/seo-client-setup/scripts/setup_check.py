@@ -198,7 +198,15 @@ def check_claude_seo_runtime() -> dict:
         return {"ok": False, "detail": "claude-seo launcher not found"}
     try:
         proc = subprocess.run([str(launcher), "doctor", "--json"], capture_output=True, text=True, timeout=120)
-        return {"ok": proc.returncode == 0, "detail": "" if proc.returncode == 0 else f"run: {launcher} setup"}
+        if proc.returncode == 0:
+            return {"ok": True, "detail": ""}
+        try:                                   # claude-seo says what is wrong: pass it on instead of a bare "run setup"
+            report = json.loads(proc.stdout)
+            reasons = "; ".join(str(r) for r in report.get("reasons") or []) or "not ready"
+            browser = "" if report.get("browser_ready", True) else " (its browser isn't installed: page rendering and screenshots won't work; audits of plain HTML still do)"
+        except ValueError:
+            reasons, browser = (proc.stderr or proc.stdout).strip()[-200:] or "doctor failed", ""
+        return {"ok": False, "detail": f"{reasons}{browser}. To repair: {launcher} setup"}
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"ok": False, "detail": type(exc).__name__}
 

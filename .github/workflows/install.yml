@@ -27,6 +27,7 @@ jobs:
       - name: Every skill is in place and claude-seo's runtime works
         run: |
           test "$(ls ~/.claude/skills | wc -l)" -ge 86
+          ~/.claude/skills/seo/scripts/claude-seo doctor --json || true
           uv run --quiet --with requests --with google-auth python -I ~/.claude/skills/seo-client-setup/scripts/setup_check.py --json > check.json || true
           uv run --quiet python -I - <<'PY'
           import json
