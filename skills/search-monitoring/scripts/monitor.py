@@ -495,12 +495,20 @@ def cmd_list(args) -> None:
 
 # ---------------------------------------------------------------- due
 
+def _onboarded(p: Path) -> bool:
+    try:
+        return p.is_dir() and not p.name.startswith(("_", ".")) and any((p / f).exists() for f in ONBOARDED)
+    except OSError:          # a folder we may not read is not one of ours; it must not stop the list
+        return False
+
+
 def client_folders() -> list[Path]:
     found = {Path(c["folder"]).expanduser().resolve() for c in load_registry()["clients"]}
     for root in CLIENT_ROOTS:
-        if root.exists():
-            found |= {p.resolve() for p in root.iterdir() if p.is_dir() and not p.name.startswith(("_", "."))
-                      and any((p / f).exists() for f in ONBOARDED)}
+        try:
+            found |= {p.resolve() for p in root.iterdir() if _onboarded(p)}
+        except OSError:      # a client root that is missing or unreadable
+            continue
     return sorted(found)
 
 

@@ -1258,15 +1258,21 @@ def test_research_remembers_between_runs_and_hands_work_to_the_tracker():
         saved_due = monitor.REGISTRY, monitor.CLIENT_ROOTS, monitor.emit
         out = []
         try:
-            monitor.REGISTRY, monitor.CLIENT_ROOTS = tmp / "monitoring.json", [tmp.parent]
+            locked = tmp / "roots" / "not-ours"
+            locked.mkdir(parents=True)
+            os.chmod(locked, 0o000)                          # a folder in a client root that can't be read
+            monitor.REGISTRY, monitor.CLIENT_ROOTS = tmp / "monitoring.json", [tmp / "roots", tmp / "no-such-root"]
             monitor.emit = lambda rows, as_json, text: out.append(rows)
 
             class Due:
-                json = False
+                json, folder = False, None
+            monitor.cmd_due(Due)                             # ... never stops the list
+            assert out[-1] == []
+            Due.folder = str(tmp)
             monitor.cmd_due(Due)
-            mine = [r for r in out[-1] if r["folder"] == str(tmp.resolve())]
-            assert any(r["item"] == "Research" and "2026-11-01" in r["detail"] for r in mine)      # due again a month after the last run
+            assert any(r["item"] == "Research" and "2026-11-01" in r["detail"] for r in out[-1])   # due again a month after the last run
         finally:
+            os.chmod(tmp / "roots" / "not-ours", 0o700)
             monitor.REGISTRY, monitor.CLIENT_ROOTS, monitor.emit = saved_due
     finally:
         shutil.rmtree(tmp)
