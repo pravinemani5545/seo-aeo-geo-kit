@@ -170,6 +170,38 @@ def test_panel_fixture_scores():
         assert section in text, section
 
 
+def test_map_pack_and_local_section():
+    folder = str(FIXTURES / "panel")
+    cfg = json.loads((FIXTURES / "panel" / "brand.json").read_text())
+    _, s = report.build(folder, "2026-02-10", None, cfg, do_review=False)
+    pack = s["google"]["local_pack"]
+    assert (pack["shown"]["k"], pack["shown"]["n"]) == (2, 4)             # a map pack on two of the four results pages
+    assert (pack["ours"]["k"], pack["ours"]["n"]) == (1, 2)               # in one by our site's domain, though the listing's name differs
+    assert pack["listed_instead"]["Rival Dental"] == 2 and "A. Dental Group" not in pack["listed_instead"]
+    m = metrics_lib.panel_metrics(s)
+    assert m["local_pack_shown_rate"] == 0.5 and m["local_pack_listed_rate"] == 0.5
+    period = {"label": "February 2026", "prev_label": "January 2026"}
+    cur = {"manual:gbp_calls": 31.0, "manual:gbp_directions": 54.0, "manual:gbp_rating": 4.7}
+    prev = {"manual:gbp_calls": 24.0, "manual:gbp_directions": 54.0}
+    md = report_data.local_md({"period": period, "values": {"cur": cur, "prev": prev}, "panel": {"day": "2026-02-10", "google": s["google"]}})
+    assert "| Calls from the Business Profile | 31 | 24 | +29% |" in md and "| Google review rating | 4.7 | n/a | n/a |" in md
+    assert "| Direction requests (Business Profile) | 54 | 54 | no change |" in md and md.index("Calls from") < md.index("Google review rating")
+    assert metrics_lib.change("manual:gbp_rating", 4.8, 4.6) == "+0.2"
+    assert "for 2 of 4, and lists us in 1 of 2" in md and "Rival Dental (2)" in md
+    assert report_data.local_md({"period": period, "values": {"cur": {}, "prev": {}}, "panel": None}) == ""   # not a local business
+    assert report_data.local_section({"period": period, "values": {"cur": {}, "prev": {}}}) == ""
+
+
+def test_stores_get_revenue_first():
+    cur = {"organic_revenue": 12850.5, "organic_clicks": 900, "nonbrand_clicks": 700, "organic_sessions": 800, "organic_key_events": 40}
+    rows = report_data.scorecard(cur, {}, {}, cur, [], dt.date(2026, 11, 30))
+    assert rows[0]["metric"] == "organic_revenue" and rows[0]["label"] == "Revenue from Google search"
+    assert metrics_lib.fmt("organic_revenue", 12850.5) == "12,850" and metrics_lib.fmt("organic_revenue", 412.5) == "412.50"
+    no_store = report_data.scorecard({**cur, "organic_revenue": 0}, {}, {}, cur, [], dt.date(2026, 11, 30))
+    assert all(r["metric"] != "organic_revenue" for r in no_store)       # a site that sells nothing online isn't shown a zero
+    assert metrics_lib.label("manual:bing_ai_citations") == "Citations in Bing's AI answers" and metrics_lib.label("manual:store_visits") == "Store visits"
+
+
 def test_review_file_round_trip():
     tmp = Path(tempfile.mkdtemp())
     try:

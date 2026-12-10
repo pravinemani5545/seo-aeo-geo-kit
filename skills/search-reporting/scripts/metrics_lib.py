@@ -25,11 +25,15 @@ from common import GA_SCOPE, GSC_SCOPE, SEO_SCRIPTS, google_session, read_env  #
 
 LOWER_IS_BETTER = {"avg_position"}
 RATES = {"ctr", "ai_named_rate", "ai_cited_rate", "ai_share_of_voice", "ai_recommended_rate",
-         "aio_shown_rate", "aio_named_rate", "aio_cited_rate"}
+         "aio_shown_rate", "aio_named_rate", "aio_cited_rate", "local_pack_shown_rate", "local_pack_listed_rate"}
+MONEY = {"organic_revenue", "ai_referral_revenue"}          # in the GA4 property's own currency
 LABELS = {
     "organic_key_events": "Key events from Google search",
     "organic_sessions": "Visits from Google search",
+    "organic_revenue": "Revenue from Google search",
+    "organic_purchases": "Purchases from Google search",
     "ai_referral_sessions": "Visits from AI assistants",
+    "ai_referral_revenue": "Revenue from AI assistant visits",
     "organic_clicks": "Clicks from Google search",
     "nonbrand_clicks": "Non-brand clicks from Google",
     "impressions": "Google search impressions",
@@ -45,10 +49,28 @@ LABELS = {
     "aio_shown_rate": "Questions showing a Google AI Overview",
     "aio_named_rate": "AI Overviews naming us",
     "aio_cited_rate": "AI Overviews citing our pages",
+    "local_pack_shown_rate": "Questions showing a map pack",
+    "local_pack_listed_rate": "Map packs listing us",
     "queries_top3": "Queries in Google's top 3",
     "queries_top10": "Queries in Google's top 10",
     "tracked_top10": "Tracked keywords in the top 10",
     "referring_domains": "Referring domains",
+}
+# Numbers that only a dashboard shows, entered by hand under these names so every report labels them the same way.
+MANUAL_LABELS = {
+    "gbp_calls": "Calls from the Business Profile",
+    "gbp_directions": "Direction requests (Business Profile)",
+    "gbp_website_clicks": "Website clicks from the Business Profile",
+    "gbp_views": "Business Profile views",
+    "gbp_bookings": "Bookings from the Business Profile",
+    "gbp_messages": "Messages from the Business Profile",
+    "gbp_reviews": "Google reviews, total",
+    "gbp_rating": "Google review rating",
+    "bing_ai_citations": "Citations in Bing's AI answers",
+    "chatgpt_mentions": "Mentions in ChatGPT (Business Hub)",
+    "chatgpt_clicks": "Website clicks from ChatGPT (Business Hub)",
+    "leads": "Leads",
+    "revenue": "Revenue",
 }
 MANUAL_FILE = "metrics-manual.csv"
 MANUAL_FIELDS = ["period", "metric", "value"]
@@ -56,7 +78,7 @@ MANUAL_FIELDS = ["period", "metric", "value"]
 
 def label(metric: str) -> str:
     if metric.startswith("manual:"):
-        return metric[7:].replace("_", " ").replace("-", " ").capitalize()
+        return MANUAL_LABELS.get(metric[7:]) or metric[7:].replace("_", " ").replace("-", " ").capitalize()
     return LABELS.get(metric, metric)
 DEFAULT_KPIS = ["organic_key_events", "organic_sessions", "nonbrand_clicks", "organic_clicks",
                 "google_ai_clicks", "ai_referral_sessions", "ai_named_rate"]
@@ -109,7 +131,9 @@ def panel_metrics(summary: dict) -> dict:
     n = summary.get("answers") or 0
     share = lambda r: round(r["k"] / r["n"], 4) if r and r.get("n") else None  # noqa: E731
     google = summary.get("google") or {}
-    return {"ai_named_rate": round(summary["named"] / n, 4) if n else None,
+    pack = google.get("local_pack") or {}
+    return {"local_pack_shown_rate": share(pack.get("shown")), "local_pack_listed_rate": share(pack.get("ours")),
+            "ai_named_rate": round(summary["named"] / n, 4) if n else None,
             "ai_cited_rate": round(summary["cited"] / n, 4) if n else None,
             "ai_share_of_voice": (summary.get("share_of_voice") or {}).get("value"),
             "ai_recommended_rate": share((summary.get("review") or {}).get("recommended")),
@@ -232,10 +256,14 @@ def collect(folder: Path, site: dict, s, start: dt.date, end: dt.date, links: bo
             ai = sd.ga4_ai_sessions(s, site["ga4_property"], start, end)
             organic = ch.get("Organic Search", {})
             out.update({"organic_sessions": organic.get("sessions", 0), "organic_key_events": organic.get("key_events", 0),
-                        "ai_referral_sessions": ai["sessions"], "ai_sources": ai["by_source"], "channels": ch,
-                        "all_key_events": sum(c["key_events"] for c in ch.values())})
+                        "organic_revenue": organic.get("revenue", 0), "organic_purchases": organic.get("purchases", 0),
+                        "ai_referral_sessions": ai["sessions"], "ai_referral_revenue": ai.get("revenue", 0),
+                        "ai_sources": ai["by_source"], "channels": ch,
+                        "all_key_events": sum(c["key_events"] for c in ch.values()),
+                        "all_revenue": round(sum(c.get("revenue", 0) for c in ch.values()), 2)})
             if not ch:  # the property didn't exist yet, or recorded nothing: not measured, not zero
-                for k in ("organic_sessions", "organic_key_events", "ai_referral_sessions", "all_key_events"):
+                for k in ("organic_sessions", "organic_key_events", "organic_revenue", "organic_purchases",
+                          "ai_referral_sessions", "ai_referral_revenue", "all_key_events", "all_revenue"):
                     out[k] = None
                 out["notes"].append("GA4 has no data for this period")
             else:
@@ -307,10 +335,14 @@ def target_status(metric: str, actual, row: dict, period_end: dt.date) -> str:
 def fmt(metric: str, value) -> str:
     if value is None:
         return "n/a"
+    if metric.endswith("_rating"):
+        return f"{value:.1f}"
     if metric.startswith("manual:"):
         return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.2f}"
     if metric in RATES:
         return f"{value * 100:.1f}%" if value < 0.1 else f"{value * 100:.0f}%"
+    if metric in MONEY:
+        return f"{value:,.0f}" if abs(value) >= 1000 else f"{value:,.2f}"
     if metric == "avg_position":
         return f"{value:.1f}"
     return f"{int(round(value)):,}"
@@ -324,6 +356,10 @@ def change(metric: str, now, before) -> str:
     if metric == "avg_position":
         d = now - before
         return "no change" if abs(d) < 0.05 else f"{d:+.1f} ({'better' if d < 0 else 'worse'})"
+    if metric.endswith("_rating"):                      # a star rating moves in tenths, not in per cent
+        return "no change" if abs(now - before) < 0.05 else f"{now - before:+.1f}"
+    if now == before:
+        return "no change"
     if before == 0:
         return "new" if now else "no change"
     return f"{(now - before) / before * 100:+.0f}%"

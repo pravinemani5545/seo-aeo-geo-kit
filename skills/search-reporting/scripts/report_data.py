@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import requests  # noqa: E402
 
-from metrics_lib import (DEFAULT_KPIS, RATES, change, collect, fmt, label, panel_days, panel_for, panel_summary,  # noqa: E402
+from metrics_lib import (DEFAULT_KPIS, MANUAL_LABELS, RATES, change, collect, fmt, label, panel_days, panel_for, panel_summary,  # noqa: E402
                          read_targets, sd, session, set_manual, target_status)
 from common import emit  # noqa: E402
 import tracker  # noqa: E402  (action-plan's tracker, path set up by metrics_lib)
@@ -35,7 +35,8 @@ import tracker  # noqa: E402  (action-plan's tracker, path set up by metrics_lib
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
                "October", "November", "December"]
 ENGINE_NAMES = {"chatgpt": "ChatGPT", "aimode": "Google AI Mode", "perplexity": "Perplexity", "gemini": "Gemini", "claude": "Claude"}
-GA4_METRICS = {"organic_sessions", "organic_key_events", "ai_referral_sessions"}
+GA4_METRICS = {"organic_sessions", "organic_key_events", "organic_revenue", "organic_purchases",
+               "ai_referral_sessions", "ai_referral_revenue"}
 GOOGLE_AI_METRICS = {"google_ai_impressions", "google_ai_clicks"}   # Search Console has them from 2026-05-18
 
 
@@ -93,7 +94,10 @@ def client_name(folder: Path, site: dict) -> str:
 def scorecard(cur: dict, prev: dict, yoy: dict, judged: dict, targets: list[dict], period_end: dt.date) -> list[dict]:
     """One row per KPI: the targets' metrics (else the defaults that have a reading), plus numbers entered by hand."""
     metrics = [t["metric"] for t in targets] or [m for m in DEFAULT_KPIS if cur.get(m) is not None]
-    metrics += [k for k in cur if k.startswith("manual:") and k not in metrics]
+    if not targets and (cur.get("organic_revenue") or prev.get("organic_revenue")):
+        metrics.insert(0, "organic_revenue")             # a store: money first
+    # numbers entered by hand join the scorecard; Business Profile ones have their own section unless they are targets
+    metrics += [k for k in cur if k.startswith("manual:") and k not in metrics and not k.startswith("manual:gbp_")]
     by_metric = {t["metric"]: t for t in targets}
     return [{"metric": m, "label": label(m), "cur": cur.get(m), "prev": prev.get(m), "yoy": yoy.get(m),
              "target": by_metric.get(m, {}).get("target") or None, "stretch": by_metric.get(m, {}).get("stretch") or None,
@@ -257,6 +261,11 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
         f"from {sd.GSC_AI_START} on",
         "Visits from AI assistants are GA4's AI Assistant channel plus Referral visits from known AI sites; AI apps that hide the referrer count as Direct",
     ]
+    if cur.get("all_revenue"):
+        notes.append("Revenue and purchases are GA4's purchase revenue and ecommerce purchases, in the property's currency, for the "
+                     "sessions GA4 assigns to that channel")
+    if any(k.startswith("manual:gbp_") for k in cur):
+        notes.append("Business Profile numbers are read off Google's Performance screen and entered by hand: Google gives no open API for them")
     if day:
         notes.append(f"AI answers come from the panel run of {day} ({data['panel']['answers']} non-branded answers across "
                      f"{len(data['panel']['by_engine'])} assistants), asked logged out from one country. Rates carry 95% intervals; "
@@ -366,6 +375,9 @@ def ai_md(data: dict) -> str:
               if before is not None and comparable(data, "ai_referral_sessions", "prev") else "")
         lines.append(f"Visits from AI assistants: {fmt('ai_referral_sessions', v['cur']['ai_referral_sessions'])} in {p['label']}{vs}. "
                      f"By source: {src}.")
+        if v["cur"].get("ai_referral_revenue"):
+            lines.append(f"Those visits brought {fmt('ai_referral_revenue', v['cur']['ai_referral_revenue'])} in purchase revenue "
+                         "(GA4, in the property's currency).")
         if data.get("ai_landing_pages"):
             lines += ["", "Pages they land on:", "",
                       table(["Page", "Visits from AI assistants"], [[x["page"], f"{x['sessions']:,}"] for x in data["ai_landing_pages"]])]
@@ -446,6 +458,29 @@ def google_ai_md(data: dict) -> str:
     return "\n".join(lines)
 
 
+def local_md(data: dict) -> str:
+    """Local search: Business Profile numbers entered by hand, and the map pack on the tracked questions.
+    Empty when the client has neither, so the section only appears for local businesses."""
+    v, p = data["values"], data["period"]
+    cur, prev = v["cur"], v["prev"]
+    lines = []
+    known = [f"manual:{name}" for name in MANUAL_LABELS]                       # calls first, rating last
+    profile = sorted((k for k in set(cur) | set(prev) if k.startswith("manual:gbp_")),
+                     key=lambda k: (known.index(k) if k in known else len(known), k))
+    if profile:
+        rows = [[label(k), fmt(k, cur.get(k)), fmt(k, prev.get(k)), change(k, cur.get(k), prev.get(k))] for k in profile]
+        lines += ["Google Business Profile, read from its Performance screen and entered by hand:", "",
+                  table(["Measure", p["label"], p["prev_label"], "Change"], rows)]
+    pack = ((data.get("panel") or {}).get("google") or {}).get("local_pack")
+    if pack:
+        shown, ours = pack["shown"], pack["ours"]
+        lines += ["" if lines else None, f"Map pack, on the tracked questions (panel run of {data['panel']['day']}): Google shows a box of local "
+                  f"businesses for {shown['k']} of {shown['n']}, and lists us in {ours['k']} of {ours['n']}."]
+        if pack.get("listed_instead"):
+            lines += ["", "Listed there most often: " + ", ".join(f"{k} ({n})" for k, n in list(pack["listed_instead"].items())[:6]) + "."]
+    return "\n".join(x for x in lines if x is not None)
+
+
 def aeo_md(data: dict) -> str:
     g = (data.get("panel") or {}).get("google")
     if not data.get("panel"):
@@ -466,6 +501,11 @@ def aeo_md(data: dict) -> str:
     if g.get("people_also_ask"):
         lines += ["", "Questions Google shows under these searches (content ideas): " + "; ".join(g["people_also_ask"][:6]) + "."]
     return "\n".join(lines)
+
+
+def local_section(data: dict, level: str = "##") -> str:
+    body = local_md(data)
+    return f"\n{level} Local search\n\n{body}\n" if body else ""
 
 
 def plan_md(data: dict) -> tuple[str, str, str]:
@@ -576,7 +616,7 @@ def skeleton(data: dict) -> str:
 {aeo_md(data)}
 
 <!-- WRITE: 2 or 3 sentences on AI search as a whole: what the assistant numbers and Google's AI-feature numbers mean for the business, and the next AI search action. Search Console's AI-feature numbers are real users across every search; the panel covers only the tracked questions. A change in the panel counts only when its verdict is "likely real". Growth in AI visits "coincides with" our work unless proven: assistant usage is growing everywhere. -->
-
+{local_section(data)}
 ## Work completed
 
 {work}
@@ -654,6 +694,7 @@ def skeleton(data: dict) -> str:
 {google_ai_md(data)}
 
 {aeo_md(data)}
+{local_section(data, "###")}
 
 ## Risks
 

@@ -356,16 +356,20 @@ def ga4_coverage(session, prop: str, start: dt.date, end: dt.date) -> dict:
 
 
 def ga4_channels(session, prop: str, start: dt.date, end: dt.date) -> dict[str, dict]:
-    rows = ga4_report(session, prop, [(start, end)], ["sessionDefaultChannelGroup"], ["sessions", "keyEvents"])
-    return {r["sessionDefaultChannelGroup"]: {"sessions": int(r["sessions"]), "key_events": int(r["keyEvents"])}
+    """Sessions, key events, purchases and purchase revenue by default channel group. Revenue is in the
+    property's own currency, and is zero for a site that doesn't send ecommerce events."""
+    rows = ga4_report(session, prop, [(start, end)], ["sessionDefaultChannelGroup"],
+                      ["sessions", "keyEvents", "ecommercePurchases", "purchaseRevenue"])
+    return {r["sessionDefaultChannelGroup"]: {"sessions": int(r["sessions"]), "key_events": int(r["keyEvents"]),
+                                              "purchases": int(r["ecommercePurchases"]), "revenue": round(r["purchaseRevenue"], 2)}
             for r in rows}
 
 
 def ga4_ai_sessions(session, prop: str, start: dt.date, end: dt.date) -> dict:
     """AI assistant visits: GA4's AI Assistant channel plus Referral sessions from known AI hosts."""
     rows = ga4_report(session, prop, [(start, end)], ["sessionDefaultChannelGroup", "sessionSource"],
-                      ["sessions", "keyEvents"])
-    by_source, channel, referral = {}, 0, 0
+                      ["sessions", "keyEvents", "purchaseRevenue"])
+    by_source, channel, referral, key_events, revenue = {}, 0, 0, 0, 0.0
     for r in rows:
         group, source = r["sessionDefaultChannelGroup"], (r["sessionSource"] or "").lower()
         is_ai_channel = group.lower().startswith("ai")
@@ -374,7 +378,10 @@ def ga4_ai_sessions(session, prop: str, start: dt.date, end: dt.date) -> dict:
             by_source[source] = by_source.get(source, 0) + int(r["sessions"])
             channel += int(r["sessions"]) if is_ai_channel else 0
             referral += int(r["sessions"]) if is_ai_referral else 0
+            key_events += int(r["keyEvents"])
+            revenue += r["purchaseRevenue"]
     return {"sessions": channel + referral, "ai_assistant_channel": channel, "ai_referral_other": referral,
+            "key_events": key_events, "revenue": round(revenue, 2),
             "by_source": dict(sorted(by_source.items(), key=lambda kv: -kv[1]))}
 
 

@@ -1,0 +1,25 @@
+name: windows-experiment
+on: push
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      - name: unit tests
+        continue-on-error: true
+        run: uv run --quiet --with requests python tests/test_kit.py
+      - name: smoke
+        continue-on-error: true
+        run: bash tests/smoke.sh
+      - name: full install
+        continue-on-error: true
+        run: ./install.sh
+      - name: what landed
+        continue-on-error: true
+        run: |
+          ls ~/.claude/skills | wc -l
+          uv run --quiet --with requests --with google-auth python -I ~/.claude/skills/seo-client-setup/scripts/setup_check.py | head -20

@@ -227,8 +227,8 @@ def ask_aio(q, cfg):
         elif kind == 'discussions_and_forums':
             serp['forums'] += [{'title': p.get('title'), 'url': p.get('url'), 'source': p.get('source')}
                                for p in it.get('items') or [] if p.get('url')]
-        elif kind == 'local_pack' and it.get('title'):
-            serp['local_pack'].append(it['title'])
+        elif kind == 'local_pack' and it.get('title'):       # one item per business in the map pack
+            serp['local_pack'].append({'title': it['title'], 'domain': real_domain(it)})
     return dict(text='\n'.join(text), sources=src, source_names=names, serp=serp, brands=[],
                 cost=t.get('cost') or 0, error=t.get('error'))
 

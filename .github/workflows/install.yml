@@ -1,0 +1,39 @@
+name: install
+# The whole installer, third-party packs included, on a clean machine, the way a new user runs it.
+# Weekly as well as on change: it is the early warning when a pinned upstream tag moves or disappears.
+on:
+  push:
+    paths:
+      - install.sh
+      - THIRD_PARTY.md
+      - .github/workflows/install.yml
+      - skills/seo-client-setup/scripts/setup_check.py
+      - skills/seo-client-setup/scripts/common.py
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+jobs:
+  full-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      - name: Install everything
+        run: ./install.sh
+      - name: Every skill is in place and claude-seo's runtime works
+        run: |
+          test "$(ls ~/.claude/skills | wc -l)" -ge 86
+          uv run --quiet --with requests --with google-auth python -I ~/.claude/skills/seo-client-setup/scripts/setup_check.py --json > check.json || true
+          uv run --quiet python -I - <<'PY'
+          import json
+          check = json.load(open("check.json"))
+          assert check["skills"]["ok"], check["skills"]["missing"]
+          assert check["claude_seo_runtime"]["ok"], check["claude_seo_runtime"]
+          print("every skill found; claude-seo runtime ok")
+          PY
+      - name: A second run changes nothing
+        run: ./install.sh | tee second.log && ! grep -q "backed up" second.log

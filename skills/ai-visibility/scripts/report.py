@@ -274,7 +274,22 @@ def google_summary(google, cfg):
             if s.lower() not in own_names:
                 instead[s] += 1
     paa = collections.Counter(q for r in google for q in set((r.get('serp') or {}).get('paa') or []))
-    return {'questions': len({r['question'] for r in google}), 'rows': len(google),
+    # The map pack (Google's box of local businesses). A business is ours when its site is ours or its
+    # name is one of our names. Runs stored before 1.1 kept only the business names.
+    names = cfg.get('any_names') or []
+    protect = names + list(cfg.get('competitors') or {})
+    in_pack, pack_others = {}, collections.Counter()           # id(row) -> are we in its map pack
+    for r in google:
+        entries = [e if isinstance(e, dict) else {'title': e, 'domain': None} for e in (r.get('serp') or {}).get('local_pack') or []]
+        if not entries:
+            continue
+        ours = [e for e in entries if (e.get('domain') and is_own(e['domain'], own)) or names_in(e.get('title') or '', names, protect)]
+        in_pack[id(r)] = bool(ours)
+        pack_others.update(e['title'] for e in entries if e not in ours and e.get('title'))
+    with_pack = [r for r in google if id(r) in in_pack]
+    local = {'shown': rate(google, lambda r: id(r) in in_pack), 'ours': rate(with_pack, lambda r: in_pack[id(r)]),
+             'listed_instead': dict(pack_others.most_common(8))} if with_pack else None
+    return {'questions': len({r['question'] for r in google}), 'rows': len(google), 'local_pack': local,
             'shown': rate(google, lambda r: (r.get('serp') or {}).get('aio')),
             'named': rate(shown, lambda r: r['mentioned']), 'cited': rate(shown, lambda r: r['cited']),
             'own_top3': sum(1 for x in ranks if x and x <= 3), 'own_top10': sum(1 for x in ranks if x and x <= 10),
@@ -471,6 +486,12 @@ def build(folder, day, cmp_day, cfg, do_review):
                 f"- Featured snippets: {aeo['featured_snippets']} shown, {aeo['own_featured_snippets']} ours."]
         if aeo['cited_instead']:
             out.append('- Cited in AI Overviews most often: ' + ', '.join(f'{k} {v}' for k, v in aeo['cited_instead'].items()) + '.')
+        if aeo.get('local_pack'):
+            pack = aeo['local_pack']
+            out.append(f"- A map pack of local businesses shows for {with_interval(pack['shown'])} of the tracked questions, "
+                       f"and lists us in {with_interval(pack['ours'])} of those.")
+            if pack['listed_instead']:
+                out.append('- Listed in those map packs most often: ' + ', '.join(f'{k} {v}' for k, v in pack['listed_instead'].items()) + '.')
         if aeo['not_shown_for']:
             out.append(f"- No AI Overview for: {'; '.join(aeo['not_shown_for'][:8])}.")
         if aeo['people_also_ask']:

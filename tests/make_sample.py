@@ -117,6 +117,9 @@ def sample_data(folder: Path) -> dict:
     _, earlier = report.build(str(folder), "2026-10-10", None, cfg, do_review=False)
     prev.update(metrics_lib.panel_metrics(earlier))
     cur["tracked_top10"], prev["tracked_top10"] = 3, 2
+    # Business Profile numbers, as the owner reads them off Google's Performance screen
+    cur.update({"manual:gbp_calls": 46, "manual:gbp_directions": 88, "manual:gbp_website_clicks": 131, "manual:gbp_reviews": 214, "manual:gbp_rating": 4.8})
+    prev.update({"manual:gbp_calls": 39, "manual:gbp_directions": 81, "manual:gbp_website_clicks": 117, "manual:gbp_reviews": 203, "manual:gbp_rating": 4.8})
 
     targets = [dict(zip(metrics_lib.TARGET_FIELDS, row)) for row in [
         ("manual:leads", "29", "2026-08", "50", "60", "2027-02-28", "Sam", "enquiries logged at the front desk"),
@@ -192,7 +195,8 @@ def sample_data(folder: Path) -> dict:
                   "Visits from AI assistants are GA4's AI Assistant channel plus Referral visits from known AI sites",
                   "AI answers come from the panel run of 2026-11-10 (13 non-branded answers across 3 assistants), asked logged out from one "
                   "country. Rates carry 95% intervals; a change counts only when its interval excludes zero and the next run agrees",
-                  "Leads are entered by hand from the client's own count"],
+                  "Leads are entered by hand from the client's own count",
+                  "Business Profile numbers are read off Google's Performance screen and entered by hand: Google gives no open API for them"],
     }
     data["scorecard"] = report_data.scorecard(cur, prev, yoy, cur, targets, end)
     return data
