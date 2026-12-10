@@ -1,6 +1,10 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests", "google-auth"]
+# ///
 """Set and check a client's targets (targets.csv) against the metric catalog.
 
-Usage (run with: uv run --quiet --with requests --with google-auth python -I targets.py ...):
+Usage (run with: uv run --quiet targets.py ...):
   targets.py init   <folder> [--month YYYY-MM] [--metrics a,b,c] [--due YYYY-MM-DD] [--links] [--force] [--json]
   targets.py set    <folder> <metric> [--target N] [--stretch N] [--due YYYY-MM-DD] [--owner TEXT] [--notes TEXT]
   targets.py status <folder> [--month YYYY-MM] [--json]

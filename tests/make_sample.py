@@ -1,6 +1,10 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests"]
+# ///
 """Build the sample monthly report from made-up data. No accounts, keys or network needed.
 
-  uv run --quiet --with requests --with markdown python tests/make_sample.py [--out DIR] [--no-pdf]
+  uv run --quiet tests/make_sample.py [--out DIR] [--no-pdf]
 
 "Acme Dental" does not exist: every number here is invented. The report is built with the same code
 a real one uses (the panel scorer, the tracker, the skeleton writer and the renderer), so this also
@@ -222,8 +226,7 @@ def main() -> None:
         text = text.replace(mark, words, 1)
     (out / "data.json").write_text(json.dumps(data, indent=1, default=str), encoding="utf-8")
     (out / "report.md").write_text(text, encoding="utf-8")
-    cmd = ["uv", "run", "--quiet", "--with", "markdown", "python", "-I",
-           str(KIT / "skills" / "search-reporting" / "scripts" / "render.py"), str(out)] + (["--no-pdf"] if args.no_pdf else [])
+    cmd = ["uv", "run", "--quiet", str(KIT / "skills" / "search-reporting" / "scripts" / "render.py"), str(out)] + (["--no-pdf"] if args.no_pdf else [])
     # the sample carries the example agency's name, never the name of whoever builds it
     env = {**os.environ, "SEO_KIT_AGENCY": str(KIT / "skills" / "seo-client-setup" / "assets" / "agency.example.json")}
     done = subprocess.run(cmd, capture_output=True, text=True, env=env)

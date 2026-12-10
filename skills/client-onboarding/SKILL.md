@@ -30,7 +30,7 @@ One pass that turns a client's website, plus whatever the user already knows, in
 
 1. Work out the client name and a slug (lowercase with hyphens: `acme`, `kr-real-estate`).
 2. If no folder for the slug exists under any client root, create it from the template:
-   `uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/new_client.py" <slug> [--root <client root>]`
+   `uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/new_client.py" <slug> [--root <client root>]`
    `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
    It refuses to touch an existing folder and creates `.env` with chmod 600. If it says a value wasn't filled, fix agency.json or the claude-seo config, then edit the placeholder in the files.
 3. If it exists, read what's there before asking anything:

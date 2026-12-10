@@ -1,6 +1,10 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """AI visibility panel: ask buyer questions to AI engines and record who is named and cited.
 
-  uv run --no-project --python 3.12 python panel.py <folder> [--engines chatgpt,aimode,perplexity,gemini,aio]
+  uv run --quiet panel.py <folder> [--engines chatgpt,aimode,perplexity,gemini,aio]
                                                      [--runs 1] [--group NAME] [--limit N] [--dry-run]
 
 Engines

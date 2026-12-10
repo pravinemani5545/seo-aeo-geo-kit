@@ -9,15 +9,17 @@ export HOME="$TMP/home"
 mkdir -p "$HOME"
 # No real keys may leak in from the shell that runs the test.
 unset DATAFORSEO_USERNAME DATAFORSEO_PASSWORD BING_WEBMASTER_API_KEY MOZ_API_KEY PIXABAY_API_KEY GEMINI_API_KEY SEO_KIT_AGENCY CLAUDE_SEO_PROFILE_DIR
-PY="uv run --quiet --with requests --with google-auth python -I"
-PLAIN="uv run --quiet --no-project --python 3.12 python"
+# Every script declares its own Python version and dependencies (PEP 723), so one short command runs any of them.
+PY="uv run --quiet"
+PLAIN="uv run --quiet"
 SK="$HOME/.claude/skills"
 
 echo "== compile every script"
-uv run --quiet --python 3.12 python -m py_compile $(find "$KIT/skills" "$KIT/tests" -name '*.py')
+# on the oldest Python the scripts declare support for
+uv run --quiet --no-project --python 3.10 python -m py_compile $(find "$KIT/skills" "$KIT/tests" -name '*.py')
 
 echo "== unit tests"
-uv run --quiet --with requests python "$KIT/tests/test_kit.py"
+uv run --quiet "$KIT/tests/test_kit.py"
 
 echo "== installer: syntax, then the kit skills into an empty home"
 bash -n "$KIT/install.sh"
@@ -35,9 +37,14 @@ for script in seo-client-setup/scripts/{setup_check,connect_site,query_evidence,
               search-reporting/scripts/{targets,report_data}.py client-onboarding/scripts/new_client.py; do
   $PY "$SK/$script" --help > /dev/null || { echo "--help failed: $script"; exit 1; }
 done
-uv run --quiet --with markdown python -I "$SK/search-reporting/scripts/render.py" --help > /dev/null
+uv run --quiet "$SK/search-reporting/scripts/render.py" --help > /dev/null
 $PLAIN "$SK/ai-visibility/scripts/panel.py" --help > /dev/null
 $PLAIN "$SK/ai-visibility/scripts/report.py" --help > /dev/null
+
+echo "== scripts run from inside a client's own Python project without touching it"
+mkdir -p "$TMP/client-repo" && printf '[project]\nname = "client-site"\nversion = "0.1.0"\ndependencies = ["no-such-package-kit-smoke==9.9.9"]\n' > "$TMP/client-repo/pyproject.toml"
+(cd "$TMP/client-repo" && $PY "$SK/action-plan/scripts/tracker.py" --help > /dev/null && $PY "$SK/search-monitoring/scripts/monitor.py" list > /dev/null)
+if [ -e "$TMP/client-repo/.venv" ] || [ -e "$TMP/client-repo/uv.lock" ]; then echo "a kit script changed the client's project folder"; exit 1; fi
 
 echo "== setup check with nothing configured reports next steps"
 $PY "$SK/seo-client-setup/scripts/setup_check.py" > "$TMP/check.txt"
@@ -52,14 +59,14 @@ grep -q "DATAFORSEO_PASSWORD" "$TMP/check-env.txt"            # the name is repo
 if grep -q "not-a-real-password-123" "$TMP/check-env.txt"; then echo "a key value was printed"; exit 1; fi   # the value never is
 
 echo "== new client from the template"
-uv run --quiet python -I "$SK/client-onboarding/scripts/new_client.py" acme > /dev/null
+uv run --quiet "$SK/client-onboarding/scripts/new_client.py" acme > /dev/null
 C="$HOME/clients/acme"
 grep -q "you@your-agency.com" "$C/access.md"
 test -f "$C/keywords.csv"
 test "$(stat -c %a "$C/.env" 2>/dev/null || stat -f %Lp "$C/.env")" = "600"
 
 echo "== tracker: import, update, summarize"
-T="uv run --quiet python -I $SK/action-plan/scripts/tracker.py"
+T="uv run --quiet $SK/action-plan/scripts/tracker.py"
 mkdir -p "$C/audits/2026-01-15-audit"
 cp "$KIT/tests/fixtures/ACTION-PLAN.md" "$C/audits/2026-01-15-audit/"
 $T import "$C/audits/2026-01-15-audit/ACTION-PLAN.md" --json > "$TMP/import.json"
@@ -84,20 +91,20 @@ test -f "$C/audits/2026-02-10/panel-summary.json"
 test "$(wc -l < "$C/audits/2026-02-10/panel-review.csv" | tr -d ' ')" = "13"   # header + 12 answers naming the brand
 
 echo "== AI crawler hits from a server log"
-uv run --quiet python -I "$SK/search-monitoring/scripts/crawler_hits.py" "$KIT/tests/fixtures/access.log" --folder "$C" > "$TMP/crawl.txt"
+uv run --quiet "$SK/search-monitoring/scripts/crawler_hits.py" "$KIT/tests/fixtures/access.log" --folder "$C" > "$TMP/crawl.txt"
 grep -q "| ChatGPT-User | OpenAI | user | 3 |" "$TMP/crawl.txt"
 test -f "$C/monitoring/ai-crawlers.json"
 
 echo "== report renders to HTML with charts"
 R="$TMP/report"
 cp -R "$KIT/tests/fixtures/report" "$R"
-uv run --quiet --with markdown python -I "$SK/search-reporting/scripts/render.py" "$R" --no-pdf > /dev/null
+uv run --quiet "$SK/search-reporting/scripts/render.py" "$R" --no-pdf > /dev/null
 grep -q "<svg" "$R/report.html"
 grep -q "On track" "$R/report.html"
 test -f "$R/email.md"
 
 echo "== a full sample report assembles from made-up data"
-uv run --quiet --with requests --with markdown python "$KIT/tests/make_sample.py" --out "$TMP/sample" --no-pdf > /dev/null
+uv run --quiet "$KIT/tests/make_sample.py" --out "$TMP/sample" --no-pdf > /dev/null
 grep -q "On track" "$TMP/sample/report.html"
 grep -q "AI features" "$TMP/sample/report.html"
 grep -q "In Google&#x27;s AI features\|In Google's AI features" "$TMP/sample/report.html"   # the chart's second line
@@ -131,7 +138,7 @@ grep -q '"product-marketing"' "$TMP/plugin-check.json"        # third-party skil
 if grep -q '"search-reporting"' "$TMP/plugin-check.json"; then echo "the kit's own skills were not found in the plugin"; exit 1; fi
 $PY "$PLUGIN/skills/seo-client-setup/scripts/setup_check.py" --init > /dev/null 2> "$TMP/plugin-init2.txt"
 grep -q "exists, left as is" "$TMP/plugin-init2.txt"         # a second --init never overwrites
-uv run --quiet python -I "$PLUGIN/skills/action-plan/scripts/tracker.py" --help > /dev/null
+uv run --quiet "$PLUGIN/skills/action-plan/scripts/tracker.py" --help > /dev/null
 cp "$PLUGIN/skills/search-monitoring/scripts/job.py" "$HOME/.config/seo-aeo-geo-kit/monitor-job.py"
 $PY "$HOME/.config/seo-aeo-geo-kit/monitor-job.py" "/nowhere/monitor.py" list > "$TMP/job.txt"   # the launcher finds the plugin's monitor.py
 grep -qi "no clients" "$TMP/job.txt"

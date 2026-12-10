@@ -12,7 +12,7 @@ metadata:
 
 The step that used to rely on memory. A weekly check catches breakage early (a robots.txt change, a page dropping out of the index, a crawler getting blocked, a money keyword slipping), the AI panel runs monthly inside a cap, server logs show whether AI assistants really fetch the site, and the due list says what each client needs next.
 
-Run `monitor.py` as `uv run --quiet --with requests --with google-auth python -I "${CLAUDE_SKILL_DIR}/scripts/monitor.py" <command>`. `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
+Run `monitor.py` as `uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/monitor.py" <command>`. `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
 
 ```bash
 monitor.py due                                   # every client: what's due or overdue
@@ -22,7 +22,7 @@ monitor.py list
 monitor.py schedule install                      # weekly, Mondays 07:00 (macOS LaunchAgent; prints a crontab line on Linux)
 monitor.py schedule status | remove
 
-uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" <log files> --folder <folder>
+uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" <log files> --folder <folder>
 ```
 
 ## What the weekly check does (free)
@@ -56,7 +56,7 @@ Enabling a client with the panel on is the user's standing approval for these ru
 Whether crawlers *can* reach the site is the weekly check. Whether they *do*, and which pages AI assistants fetch for people, is in the logs:
 
 ```bash
-uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" access.log access.log.1.gz --folder <folder>
+uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" access.log access.log.1.gz --folder <folder>
 ```
 
 - **Reads:** combined or common access logs (nginx, Apache, most hosts) and JSON-lines logs (Vercel log drains, Cloudflare Logpush, most log shippers). Gzipped files work; `-` reads stdin.

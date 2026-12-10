@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["markdown"]
+# ///
 """Render a client report: report.md + data.json -> report.html (inline SVG charts) -> report.pdf.
 
 Usage:
-  uv run --quiet --with markdown python -I render.py <folder>/reports/<period> [--draft] [--paper Letter|A4] [--no-pdf]
+  uv run --quiet render.py <folder>/reports/<period> [--draft] [--paper Letter|A4] [--no-pdf]
 
 The paper size defaults to `report_paper` in agency.json, else Letter.
 

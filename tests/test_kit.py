@@ -1,6 +1,10 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests"]
+# ///
 """Unit tests for the kit's scripts. No accounts, keys or network needed.
 
-  uv run --quiet --with requests python tests/test_kit.py
+  uv run --quiet tests/test_kit.py
 
 Plain asserts, no test framework: each test_ function runs, and the first failure stops with its name.
 """
@@ -576,6 +580,30 @@ def test_the_repo_installs_as_a_plugin_and_follows_the_agent_skills_spec():
     for doc in list(KIT.glob("*.md")) + list((KIT / "docs").glob("*.md")) + list((KIT / "skills").rglob("*.md")) + list((KIT / "evals").rglob("*.md")):
         if doc.name != "setup-facts.md":
             assert "\u2014" not in doc.read_text(encoding="utf-8"), f"{doc.relative_to(KIT)} has an em dash"
+
+
+def test_every_script_declares_what_it_needs():
+    """Each script that is run directly carries a PEP 723 block, so `uv run <script>` works from any folder."""
+    needs_requests = {"search_data", "metrics_lib", "monitor", "setup_check"}          # kit modules that import requests
+    for path in sorted(list((KIT / "skills").rglob("scripts/*.py")) + list((KIT / "tests").glob("*.py"))):
+        text = path.read_text(encoding="utf-8")
+        if "__main__" not in text:
+            assert not text.startswith("# /// script"), f"{path.name} is a library, not an entry point"
+            continue
+        m = re.match(r'# /// script\n# requires-python = ">=3\.10"\n# dependencies = \[(.*)\]\n# ///\n', text)
+        assert m, f"{path.relative_to(KIT)} needs the inline metadata block at its top"
+        deps = {d.strip().strip('"') for d in m.group(1).split(",") if d.strip()}
+        if path.parent.name == "tests":            # the tests name these modules in their own text
+            continue
+        imports = set(re.findall(r"^\s*(?:import|from) (\w+)", text, re.M))
+        want = set()
+        if "requests" in imports or imports & needs_requests or path.name == "job.py":   # job.py runs monitor.py in its own process
+            want.add("requests")
+        if "google_session" in text or "session()" in text or path.name == "job.py":
+            want.add("google-auth")
+        if "markdown" in imports:
+            want.add("markdown")
+        assert want <= deps, f"{path.relative_to(KIT)} declares {sorted(deps)} but needs {sorted(want)}"
 
 
 def test_first_run_creates_the_config_files_once():

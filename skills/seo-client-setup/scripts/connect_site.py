@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests", "google-auth"]
+# ///
 """Connect one site: prove Search Console, GA4 and Bing access, and with --write record it.
 
 Usage:
-  uv run --quiet --with requests --with google-auth python -I connect_site.py DOMAIN
+  uv run --quiet connect_site.py DOMAIN
       [--ga4 PROPERTY_ID] [--folder PATH] [--known EMAIL,EMAIL] [--write] [--json]
 
 Without --write nothing is changed. With --write it:

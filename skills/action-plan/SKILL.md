@@ -28,7 +28,7 @@ Statuses: `open`, `in-progress`, `waiting-client` (the client or owner has to ac
 
 ## Commands
 
-Run every command as `uv run --quiet python -I "${CLAUDE_SKILL_DIR}/scripts/tracker.py" <command>`. `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
+Run every command as `uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/tracker.py" <command>`. `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
 
 ```bash
 tracker.py import <folder>/audits/<date>-audit/ACTION-PLAN.md      # after every full analysis

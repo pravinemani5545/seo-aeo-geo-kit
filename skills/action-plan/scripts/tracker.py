@@ -1,6 +1,10 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """Track an audit's action plan: which rows are open, done or waiting, and what was done when.
 
-Usage (run with: uv run --quiet python -I tracker.py ...):
+Usage (run with: uv run --quiet tracker.py ...):
   tracker.py import <folder>/audits/<date>-audit/ACTION-PLAN.md [--folder F] [--audit DATE]
   tracker.py list    [--folder F] [--status open,in-progress] [--owner TEXT] [--priority high] [--all] [--json]
   tracker.py next    [--folder F] [--owner TEXT] [--n 5] [--json]

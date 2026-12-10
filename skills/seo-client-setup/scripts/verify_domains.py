@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests"]
+# ///
 """Confirm that competitor domains are real and belong to the business you think they do.
 
 Usage:
-  uv run --quiet --with requests python -I verify_domains.py "NetPLUS College=netpluscollege.com" thinkcloudly.com ... [--json]
+  uv run --quiet verify_domains.py "NetPLUS College=netpluscollege.com" thinkcloudly.com ... [--json]
 
 Each argument is DOMAIN or NAME=DOMAIN. The homepage title is fetched; with a NAME, the
 domain counts as confirmed when the name's words appear in the title or the domain.

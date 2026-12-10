@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests", "google-auth"]
+# ///
 """Pull the Search Console evidence the baseline inputs are drafted from.
 
 Usage:
-  uv run --quiet --with requests --with google-auth python -I query_evidence.py DOMAIN
+  uv run --quiet query_evidence.py DOMAIN
         [--names "Brand,Other name"] [--folder CLIENT_FOLDER] [--days 90] [--limit 30] [--json]
 
 Reads every query the site appeared for in the period and sorts it into:

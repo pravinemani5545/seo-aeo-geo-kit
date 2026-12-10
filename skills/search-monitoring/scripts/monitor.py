@@ -1,6 +1,10 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests", "google-auth"]
+# ///
 """Monitor clients between audits: a free weekly check, the monthly AI panel, and what's due.
 
-Usage (run with: uv run --quiet --with requests --with google-auth python -I monitor.py ...):
+Usage (run with: uv run --quiet monitor.py ...):
   monitor.py enable  <folder> [--panel-max 1.50] [--engines LIST] [--no-panel] [--alert-drop 25] [--min-clicks 50]
   monitor.py disable <folder>
   monitor.py list
@@ -267,7 +271,7 @@ def panel(folder: Path, cfg: dict, force: bool) -> tuple[list[str], list[str]]:
     if not force and age is not None and age < cfg["panel_every_days"]:
         return lines + [f"Last run {last} ({age} days ago); next due in {cfg['panel_every_days'] - age} days."], alerts
     script = SKILLS / "ai-visibility" / "scripts"
-    uv = ["uv", "run", "--quiet", "--no-project", "--python", "3.12", "python"]
+    uv = ["uv", "run", "--quiet"]
     engines = ["--engines", cfg["panel_engines"]] if cfg.get("panel_engines") else []
     dry = subprocess.run(uv + [str(script / "panel.py"), ".", "--dry-run"] + engines, cwd=folder, capture_output=True, text=True, timeout=300)
     m = re.search(r"estimate \$([\d.]+)", dry.stdout)
@@ -457,8 +461,7 @@ def cmd_schedule(args) -> None:
     # The schedule runs a small launcher kept with the kit's config, not this file: the launcher
     # finds the kit's current monitor.py on every run, so a plugin update or a reinstall (both
     # can move this file) never leaves the schedule pointing at a folder that no longer exists.
-    argv = [uv, "run", "--quiet", "--with", "requests", "--with", "google-auth", "python", "-I",
-            str(JOB), str(Path(__file__).resolve()), "run", "--all"]
+    argv = [uv, "run", "--quiet", str(JOB), str(Path(__file__).resolve()), "run", "--all"]
     writes = args.action == "install" and not args.dry_run
     if writes:
         JOB.parent.mkdir(parents=True, exist_ok=True)

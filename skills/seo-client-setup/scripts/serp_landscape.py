@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests"]
+# ///
 """Read Google's results for a client's buyer searches: who shows up, AI Overviews, People Also Ask.
 
 Usage:
-  uv run --quiet --with requests python -I serp_landscape.py "keyword one" "keyword two" ...
+  uv run --quiet serp_landscape.py "keyword one" "keyword two" ...
       --location "Toronto,Ontario,Canada" [--language en] [--yes] [--out FILE] [--json]
 
 Uses DataForSEO SERP (live, advanced) at about $0.002 per keyword, plus $0.002 when Google

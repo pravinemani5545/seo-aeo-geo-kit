@@ -111,7 +111,7 @@ def panel_summary(folder: Path, day: str, compare: str | None = None) -> dict:
     key = (str(folder), day, compare)
     if key not in _PANEL_CACHE:
         script = SKILLS / "ai-visibility" / "scripts" / "report.py"
-        cmd = ["uv", "run", "--quiet", "--no-project", "--python", "3.12", "python", str(script), str(folder), day, "--print-json"]
+        cmd = ["uv", "run", "--quiet", str(script), str(folder), day, "--print-json"]
         if compare:
             cmd += ["--compare", compare]
         done = subprocess.run(cmd, capture_output=True, text=True, timeout=300)

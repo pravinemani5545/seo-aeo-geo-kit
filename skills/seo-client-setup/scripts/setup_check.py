@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests", "google-auth"]
+# ///
 """Check the shared SEO tool setup live and print what works and what's missing.
 
 Usage:
-  uv run --quiet --with requests --with google-auth python -I setup_check.py [--json] [--deep] [--init]
+  uv run --quiet setup_check.py [--json] [--deep] [--init]
 
 --deep also spends one Moz API row to prove the Moz key works.
 --init creates the agency file and your private setup notes from the examples when they

@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """Create a client folder from the template and fill in the agency's details.
 
 Usage:
-  uv run --quiet python -I new_client.py <slug> [--root PATH]
+  uv run --quiet new_client.py <slug> [--root PATH]
 
 <slug> is lowercase with hyphens (acme-dental). The folder goes under --root, or the
 first entry of client_roots in agency.json. The template's {{ACCESS_EMAIL}},

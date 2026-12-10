@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests", "google-auth"]
+# ///
 """Entry point for the scheduled monitoring job.
 
 `monitor.py schedule install` copies this file to ~/.config/seo-aeo-geo-kit/monitor-job.py and

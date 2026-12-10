@@ -16,7 +16,7 @@ Read both reference files before your first report for a client:
 - `references/report-standards.md`: what each report contains, the principles (page one tells the story, few KPIs tied to the business, every number compared, every big move explained, one ask) and the sources.
 - `references/metrics.md`: every metric's exact definition, the brand split, the target status rule, how panel runs map to periods.
 
-Run `targets.py` and `report_data.py` as `uv run --quiet --with requests --with google-auth python -I "${CLAUDE_SKILL_DIR}/scripts/<script>" <arguments>`. `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
+Run `targets.py` and `report_data.py` as `uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/<script>" <arguments>`. `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
 
 ## Targets (week 0, and each quarter)
 
@@ -43,7 +43,7 @@ Run in the first week of the next month, after Search Console's final data has s
    - The AI paragraph, covering assistants and Google's AI features: what the numbers mean for the business. Lead with Search Console's AI-feature clicks and impressions, because they count every real search; use the panel for who is named instead and what to do next. Report a panel change only when its verdict is "likely real"; otherwise say there is no clear change yet. AI visits "coincide with" the work (assistant usage is growing everywhere); the panel's rates are the measure of the work.
    - Next month's 3 to 5 priorities and the one ask (the same one as in the summary).
    - Every number you write must be in the tables or `data.json`. Check them.
-4. **Render:** `uv run --quiet --with markdown python -I "${CLAUDE_SKILL_DIR}/scripts/render.py" <folder>/reports/YYYY-MM` writes `report.html`, `report.pdf` and `email.md`. It refuses while `WRITE` markers remain (`--draft` to preview). Paper size comes from `report_paper` in agency.json (Letter or A4), or `--paper`. The logo and accent color come from `logo_path` and `brand_color` there.
+4. **Render:** `uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/render.py" <folder>/reports/YYYY-MM` writes `report.html`, `report.pdf` and `email.md`. It refuses while `WRITE` markers remain (`--draft` to preview). Paper size comes from `report_paper` in agency.json (Letter or A4), or `--paper`. The logo and accent color come from `logo_path` and `brand_color` there.
 5. **Look at it.** Open the PDF (or render page 1 to a small image) and check the charts and tables before handing it over.
 6. **Hand off:** the PDF path, the three-line summary and the cover email draft. Never send the email yourself; it's a draft until the user sends it. Once the user confirms it went out, log it with the action-plan skill's tracker: `tracker.py log - "Sent the YYYY-MM report" --type report --folder <folder>`.
 

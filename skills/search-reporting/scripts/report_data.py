@@ -1,6 +1,10 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests", "google-auth"]
+# ///
 """Pull a client report's numbers and write its skeleton.
 
-Usage (run with: uv run --quiet --with requests --with google-auth python -I report_data.py ...):
+Usage (run with: uv run --quiet report_data.py ...):
   report_data.py <folder> --month YYYY-MM     [--domain D] [--links] [--manual name=value ...]
   report_data.py <folder> --quarter YYYY-Qn   [--domain D] [--links] [--manual name=value ...]
 

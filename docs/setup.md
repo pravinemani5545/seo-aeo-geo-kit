@@ -138,7 +138,7 @@ claude mcp add -s user dataforseo \
 Say "check my SEO setup". Or run it yourself (this path is for routes A and C; a plugin keeps its scripts in its own folder, so ask Claude there):
 
 ```bash
-uv run --quiet --with requests --with google-auth python -I ~/.claude/skills/seo-client-setup/scripts/setup_check.py
+uv run --quiet ~/.claude/skills/seo-client-setup/scripts/setup_check.py
 ```
 
 It reads everything live and changes nothing: the agency file, which keys are set (never their values), the DataForSEO balance, the service account and what it can read, the Bing key's sites, the installed skills and claude-seo's runtime wherever they are installed, then a table of every site it can see and the next steps. With `--init` it first creates the agency file and your setup notes from their examples if they don't exist; it never overwrites one.

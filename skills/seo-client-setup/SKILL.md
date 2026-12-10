@@ -28,11 +28,11 @@ Agency details live in `~/.config/seo-aeo-geo-kit/agency.json` (no secrets): `ac
 
 ## Running the scripts
 
-All scripts live in this skill's `scripts/` folder. Run them with uv from any folder:
+All scripts live in this skill's `scripts/` folder. Each one declares the Python version and packages it needs, and uv fetches them on first use, so one short command runs any of them from any folder, including inside a client's own Python project:
 
 ```bash
 S="${CLAUDE_SKILL_DIR}/scripts"
-uv run --quiet --with requests --with google-auth python -I "$S/<script>.py" <args>
+uv run --quiet "$S/<script>.py" <args>
 ```
 
 `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from. The kit's other skills sit next to this one, so their scripts are at `$S/../../<skill>/scripts/`.
@@ -50,7 +50,7 @@ Work out where the site's files belong before writing anything:
 ## 1. Check the shared setup
 
 ```bash
-uv run --quiet --with requests --with google-auth python -I "$S/setup_check.py"            # add --init on a new install
+uv run --quiet "$S/setup_check.py"            # add --init on a new install
 ```
 
 `--init` creates `~/.config/seo-aeo-geo-kit/agency.json` and `setup-facts.md` from their examples when they don't exist (it never overwrites). The key names to set are in `assets/env.example`.
@@ -75,7 +75,7 @@ Use this when a client says they've granted access, or the user asks whether a s
 
 1. Run a dry run first:
    ```bash
-   uv run --quiet --with requests --with google-auth python -I $S/connect_site.py example.com [--ga4 123456789] [--known owner@client.com]
+   uv run --quiet "$S/connect_site.py" example.com [--ga4 123456789] [--known owner@client.com]
    ```
    - **Search Console:** finds the property (Domain property first) and proves read access with 28 days of totals and top queries. It also reads Google's own count of clicks and impressions in its AI features (AI Overviews and AI Mode together). If those are zero on a site with search impressions, the next steps ask the owner to check that the property is included in Search generative AI features.
    - **GA4:** tests the property ID given, or the one already in the site list. Without either, it looks the property up through the Analytics Admin API, which only works once that API is on (see setup-facts). Otherwise, ask the user once for the property ID: it's the plain number under Admin, then Property details, not the `G-` tag.
@@ -97,7 +97,7 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
 1. **Context first.** Read `.agents/product-marketing.md`. If it's missing, create it: client-onboarding for clients, product-marketing for own sites. Take the market (city or country), the offer and the brand name from it.
 2. **Real searches.** Pull 90 days of Search Console queries (Search Console must be connected):
    ```bash
-   uv run --quiet --with requests --with google-auth python -I "$S/query_evidence.py" example.com --names "Brand,Other name"
+   uv run --quiet "$S/query_evidence.py" example.com --names "Brand,Other name"
    ```
    It sorts every query the site appeared for into four lists, most impressions first:
    - **Questions people type** (typed as a question, or seven words or longer). Search Console gives no queries for Google's AI features, so these are the nearest evidence of what people ask an AI assistant: the raw material for `prompts.csv`.
@@ -106,7 +106,7 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
    Note the buying words this market uses beyond the built-in list (course, training, clinic, software) and look for them in the "other" list.
 3. **The results page.** Pick 5 to 8 non-brand buying searches from step 2, adding the market where it fits ("bookkeeping training toronto"). Run them through Google results:
    ```bash
-   uv run --quiet --with requests python -I $S/serp_landscape.py "search one" "search two" --location "Toronto,Ontario,Canada" --out <folder>/audits/<date>-setup/serp.json
+   uv run --quiet "$S/serp_landscape.py" "search one" "search two" --location "Toronto,Ontario,Canada" --out <folder>/audits/<date>-setup/serp.json
    ```
    It costs about $0.002 a search and checks the shared DataForSEO budget first. If it exits with "needs approval", tell the user the estimate and rerun with `--yes` only after they agree. The output shows:
    - map-pack businesses
@@ -115,7 +115,7 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
    - People Also Ask questions
 4. **Competitors.** Collect candidates from the map pack, the organic titles, the AI Overview sources and the context file. Google hides most result domains, so guess each business's domain and confirm it:
    ```bash
-   uv run --quiet --with requests python -I $S/verify_domains.py "Business Name=domain.com" ...
+   uv run --quiet "$S/verify_domains.py" "Business Name=domain.com" ...
    ```
    Write `competitors.txt`: confirmed domains one per line under `#` group headings, and unconfirmed names as comments. Leave out directories, job boards, Reddit and Quora; they're channels, not competitors.
 5. **Buyer questions.** Write `prompts.csv` with the header `question,intent,priority,group`, the format the ai-visibility panel reads. Write 20 questions unless the user asks for 40.
@@ -137,7 +137,7 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
    - **For clients:** add a Log line to their CLAUDE.md, for example `2026-11-26: buyer questions and competitors drafted (seo-client-setup)`.
 8. **AI panel files.** The ai-visibility panel also needs `brand.json`: country, language, our names, our domains and competitor names. Build it, and bring an older `prompts.csv` (intents buyer, brand, comparison, research, no group) into the panel format:
    ```bash
-   uv run --quiet --with requests python -I $S/ai_panel_prep.py <folder> --names "Brand,Other Name" --domains example.com --country CA --language en
+   uv run --quiet "$S/ai_panel_prep.py" <folder> --names "Brand,Other Name" --domains example.com --country CA --language en
    ```
    - `--country` is the two-letter ISO code the answers are asked from and `--language` the language of the questions (default `US` and `en`). Any market DataForSEO supports works: the script looks the country up through DataForSEO's free list endpoints and names any engine that doesn't cover it, so that engine can be left out with `--engines` when the panel runs.
    - The market is fixed once set. Changing it later would break comparisons with earlier runs, so the script keeps the existing one and says so.

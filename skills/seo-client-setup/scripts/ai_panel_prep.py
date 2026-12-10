@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["requests"]
+# ///
 """Get a folder ready for the ai-visibility panel: prompts.csv in its format, and brand.json.
 
 Usage:
-  uv run --quiet --with requests python -I ai_panel_prep.py <folder> --names "Acme,Acme Training" \
+  uv run --quiet ai_panel_prep.py <folder> --names "Acme,Acme Training" \
       --domains acme.example --country CA [--language en] [--location-code N] [--group core] [--write] [--json]
 
 Without --write nothing changes: it prints what it would do.

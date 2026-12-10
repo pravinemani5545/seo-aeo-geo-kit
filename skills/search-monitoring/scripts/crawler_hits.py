@@ -1,7 +1,11 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """Count AI crawler and AI assistant requests in a site's server logs.
 
 Usage (standard library only):
-  uv run --quiet python -I crawler_hits.py <log file> [<log file> ...] --folder <client folder>
+  uv run --quiet crawler_hits.py <log file> [<log file> ...] --folder <client folder>
                                            [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--json]
 
 Reads access logs in the combined or common format (nginx, Apache, most hosts) and JSON-lines logs

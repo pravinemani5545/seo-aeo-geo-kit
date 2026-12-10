@@ -99,12 +99,14 @@ The definitions are in [`skills/search-reporting/references/metrics.md`](../skil
 
 You rarely need these: asking Claude runs them. They are here for scripting and for checking what a request does. Every script has `--help`, nothing here changes a site or an account, and the Cost column is what a run spends at DataForSEO.
 
+Every script runs as `uv run --quiet <script> <arguments>`. Each declares the Python version and packages it needs, and uv fetches them on first use. The command works from any folder, including inside a client's own Python project, and leaves nothing behind there.
+
 Paths are relative to the folder that holds the skills: `~/.claude/skills/` after the installer or the skills CLI, or the plugin's own `skills/` folder (`setup_check.py` prints it as "Kit skills folder").
 
 <details>
 <summary><b>seo-client-setup</b>: setup check, connecting a site, baseline inputs</summary>
 
-Run with `uv run --quiet --with requests --with google-auth python -I <script>`.
+Run with `uv run --quiet <script>`.
 
 | Command | Does | Cost |
 |---|---|---|
@@ -121,7 +123,7 @@ Run with `uv run --quiet --with requests --with google-auth python -I <script>`.
 <details>
 <summary><b>ai-visibility</b>: the AI panel</summary>
 
-Run with `uv run --no-project --python 3.12 python <script>`.
+Run with `uv run --quiet <script>`.
 
 | Command | Does | Cost |
 |---|---|---|
@@ -134,7 +136,7 @@ Run with `uv run --no-project --python 3.12 python <script>`.
 <details>
 <summary><b>action-plan</b>: the tracker</summary>
 
-Run with `uv run --quiet python -I action-plan/scripts/tracker.py <command>`. `--folder` defaults to the current directory.
+Run with `uv run --quiet action-plan/scripts/tracker.py <command>`. `--folder` defaults to the current directory.
 
 | Command | Does |
 |---|---|
@@ -150,7 +152,7 @@ Run with `uv run --quiet python -I action-plan/scripts/tracker.py <command>`. `-
 <details>
 <summary><b>search-monitoring</b>: weekly checks, the scheduled panel, server logs</summary>
 
-Run with `uv run --quiet --with requests --with google-auth python -I search-monitoring/scripts/monitor.py <command>`.
+Run with `uv run --quiet search-monitoring/scripts/monitor.py <command>`.
 
 | Command | Does | Cost |
 |---|---|---|
@@ -162,14 +164,14 @@ Run with `uv run --quiet --with requests --with google-auth python -I search-mon
 | `disable FOLDER`, `list` | Removes a client; shows who is enabled | Free |
 | `schedule install [--weekday 1] [--hour 7]`, `schedule status`, `schedule remove` | The weekly job: a LaunchAgent on macOS, a printed crontab line on Linux. `--dry-run` shows it without installing | Free |
 
-`uv run --quiet python -I search-monitoring/scripts/crawler_hits.py LOG [LOG ...] --folder FOLDER [--since D] [--until D] [--json]` counts AI crawler requests in access logs (combined format or JSON lines; `.gz` works; `-` reads stdin). Free.
+`uv run --quiet search-monitoring/scripts/crawler_hits.py LOG [LOG ...] --folder FOLDER [--since D] [--until D] [--json]` counts AI crawler requests in access logs (combined format or JSON lines; `.gz` works; `-` reads stdin). Free.
 
 </details>
 
 <details>
 <summary><b>search-reporting</b>: targets and reports</summary>
 
-Run with `uv run --quiet --with requests --with google-auth python -I search-reporting/scripts/<script>`.
+Run with `uv run --quiet search-reporting/scripts/<script>`.
 
 | Command | Does | Cost |
 |---|---|---|
@@ -177,7 +179,7 @@ Run with `uv run --quiet --with requests --with google-auth python -I search-rep
 | `targets.py set FOLDER METRIC [--target N] [--stretch N] [--due DATE] [--owner TEXT] [--notes TEXT] [--baseline N]` | Sets a target. A metric added later gets a measured baseline | Free |
 | `targets.py status FOLDER [--month YYYY-MM]` | Each target's status | Free |
 | `report_data.py FOLDER --month YYYY-MM` or `--quarter YYYY-Qn` `[--manual name=value] [--links] [--domain D]` | Pulls the numbers; writes `data.json` and `skeleton.md` | Free; `--links` about $0.02 |
-| `render.py FOLDER/reports/PERIOD [--draft] [--paper Letter\|A4] [--no-pdf]` (run with `--with markdown`) | Renders `report.md` to HTML and PDF, and drafts the cover email | Free |
+| `render.py FOLDER/reports/PERIOD [--draft] [--paper Letter\|A4] [--no-pdf]` | Renders `report.md` to HTML and PDF, and drafts the cover email | Free |
 
 </details>
 

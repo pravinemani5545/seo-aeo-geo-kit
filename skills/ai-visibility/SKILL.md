@@ -40,9 +40,9 @@ The Google rows also record the map pack (the box of local businesses) when one 
 ```bash
 cd <folder>
 P="${CLAUDE_SKILL_DIR}/scripts"
-uv run --no-project --python 3.12 python "$P/panel.py" . --dry-run        # counts calls, estimates cost, spends nothing
-uv run --no-project --python 3.12 python "$P/panel.py" .                  # resumes if interrupted; failed answers are retried on the next run
-uv run --no-project --python 3.12 python "$P/report.py" . <date> --json --review --compare <earlier date>
+uv run --quiet "$P/panel.py" . --dry-run        # counts calls, estimates cost, spends nothing
+uv run --quiet "$P/panel.py" .                  # resumes if interrupted; failed answers are retried on the next run
+uv run --quiet "$P/report.py" . <date> --json --review --compare <earlier date>
 ```
 
 `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.

@@ -1,6 +1,10 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """Score a panel run and write audits/<day>/panel-summary.md.
 
-  uv run --no-project --python 3.12 python report.py <folder> [YYYY-MM-DD] [--compare YYYY-MM-DD] [--json] [--review] [--print-json]
+  uv run --quiet report.py <folder> [YYYY-MM-DD] [--compare YYYY-MM-DD] [--json] [--review] [--print-json]
 
 --compare  like for like against an earlier run: only the question and engine pairs asked both times
 --json     also write panel-summary.json (what the client reports and monitoring read)

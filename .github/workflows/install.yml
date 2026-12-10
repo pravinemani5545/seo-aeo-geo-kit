@@ -28,8 +28,8 @@ jobs:
         run: |
           test "$(ls ~/.claude/skills | wc -l)" -ge 86
           ~/.claude/skills/seo/scripts/claude-seo doctor --json || true
-          uv run --quiet --with requests --with google-auth python -I ~/.claude/skills/seo-client-setup/scripts/setup_check.py --json > check.json || true
-          uv run --quiet python -I - <<'PY'
+          uv run --quiet ~/.claude/skills/seo-client-setup/scripts/setup_check.py --json > check.json || true
+          uv run --quiet - <<'PY'
           import json
           check = json.load(open("check.json"))
           assert check["skills"]["ok"], check["skills"]["missing"]

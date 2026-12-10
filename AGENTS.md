@@ -25,7 +25,7 @@ Install with `./install.sh --link --skip-third-party`: the six kit skills become
    - Nothing the user edits may live inside a skill folder.
 3. **The Agent Skills spec:** frontmatter keys `name`, `description`, `license`, `compatibility`, `metadata` only; the name equals the folder; the description is one line of 1,024 characters or fewer, in the third person, saying what the skill does, when to use it, and "Not for X (use Y)". No `: ` and no angle brackets in a description. `SKILL.md` stays under 500 lines; detail goes in `references/`.
 4. **Numbers are measured or they are not printed.** Every rate carries an interval and every change a verdict. No composite scores, no forecasts, no promised lift. A fact stated in a skill or a doc needs a primary source that someone opened: add it to `skills/ai-visibility/references/evidence.md` or `docs/references.md`.
-5. **Scripts:** run with `uv` (never pip), standard library plus `requests`, `google-auth` and `markdown`. Each has a docstring with its usage, `--help`, no interactive prompts, and prints through `common.emit()`, which redacts keys. A script that spends money prints an estimate first, respects a cap and logs the spend.
+5. **Scripts:** run with `uv` (never pip), standard library plus `requests`, `google-auth` and `markdown`. Every script that is run directly starts with an inline metadata block (PEP 723) giving `requires-python` and its dependencies, so `uv run --quiet <script>` works from any folder, including inside a client's Python project, without touching it. A test checks the block against the imports. Each has a docstring with its usage, `--help`, no interactive prompts, and prints through `common.emit()`, which redacts keys. A script that spends money prints an estimate first, respects a cap and logs the spend.
 6. **Nothing changes a client's site or accounts without a person.** Scripts read. Fixes go through the action-plan skill with a diff or a draft.
 7. **Writing:** plain words for a business owner, short sentences, no em dashes.
 8. **Skill names:** never start a new skill's name with `seo-`. claude-seo's uninstaller deletes every `seo-*` skill.
@@ -43,7 +43,7 @@ Then search the staged files for anything personal.
 ## Releasing
 
 1. Set the new version in `.claude-plugin/plugin.json` and in every skill's `metadata.version` (a test checks they match), and add a `CHANGELOG.md` entry for it.
-2. Rebuild the sample report if reports changed: `uv run --quiet --with requests --with markdown python tests/make_sample.py`.
+2. Rebuild the sample report if reports changed: `uv run --quiet tests/make_sample.py`.
 3. Run the three commands above.
 4. Install by every route from an empty home folder, the way a new user would:
    ```bash
