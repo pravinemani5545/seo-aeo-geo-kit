@@ -27,6 +27,10 @@ On this page: [Reading the numbers](#reading-the-numbers) · [Files reference](#
 
 **No single "AI score".** The kit prints measured rates with their intervals, and checks that passed or failed. Nothing published shows that a composite score predicts being cited; the [references](references.md#5-what-the-kit-refuses-and-the-evidence) list what the kit refuses and why.
 
+**Local search.** For a business that serves a place, reports add a "Local search" section: the Business Profile's own numbers (calls, direction requests, website clicks, reviews), which you read off the profile's Performance screen and enter by hand, and how often the business is in Google's map pack on the tracked questions. The map pack depends on where the searcher stands; the panel asks from one location, so read it as a sample.
+
+**Revenue.** If GA4 records purchases, reports pull purchase revenue and purchases for visits from Google search and from AI assistants, in the GA4 property's own currency, and a store's scorecard leads with revenue. A site that doesn't sell online never sees a zero revenue row.
+
 **Rankings.** Search Console gives an average position per query. "Queries in the top 10" counts the queries the site appeared for whose average position rounds to 10 or better. Tracked keywords are matched to Search Console queries word for word.
 
 **Brand and non-brand.** Non-brand clicks, from searches that don't name the client, are the clearest sign that the work is reaching new buyers.
@@ -184,6 +188,7 @@ Run with `uv run --quiet --with requests --with google-auth python -I search-rep
 | The KPIs in the scorecard | `targets.py init <folder> --metrics manual:leads,nonbrand_clicks,queries_top10,ai_named_rate`, or add one with `targets.py set`. Keys are in `metrics.md` |
 | Numbers from a CRM or another analytics tool | `report_data.py ... --manual leads=14 --manual sessions=2300`, then make `manual:leads` a target |
 | Bing's AI citations, ChatGPT's Business Hub numbers | Read them off the dashboard each month: `--manual bing_ai_citations=210 --manual chatgpt_mentions=95`. Neither has an API yet |
+| A local business's Business Profile numbers | `--manual gbp_calls=46 --manual gbp_directions=88 --manual gbp_website_clicks=131 --manual gbp_reviews=214 --manual gbp_rating=4.8`. They fill the report's "Local search" section. All names are in `metrics.md` |
 | Report logo, color and paper size | `logo_path`, `brand_color`, `report_paper` in `agency.json` |
 | The AI engines asked | `panel.py --engines chatgpt,aimode,perplexity,aio`, or per monitored client: `monitor.py enable <folder> --engines ...` |
 | A cheaper or different model | `"gemini_model"`, `"perplexity_model"`, `"claude_model"` in the client's `brand.json` |

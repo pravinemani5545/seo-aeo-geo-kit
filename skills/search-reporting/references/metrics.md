@@ -8,7 +8,10 @@ Every number in a report or a target comes from this list, computed the same way
 |---|---|---|---|
 | `organic_key_events` | GA4 key events in sessions whose default channel group is Organic Search | GA4 Data API | Higher |
 | `organic_sessions` | GA4 sessions, default channel group Organic Search | GA4 Data API | Higher |
+| `organic_revenue` | GA4 purchase revenue in sessions whose channel is Organic Search, in the property's own currency. Zero for a site that sends no ecommerce events; a store's scorecard leads with it | GA4 Data API | Higher |
+| `organic_purchases` | GA4 ecommerce purchases in those sessions | GA4 Data API | Higher |
 | `ai_referral_sessions` | GA4 sessions in the AI Assistant channel, plus Referral sessions from known AI hosts (Perplexity and others the channel misses) | GA4 Data API | Higher |
+| `ai_referral_revenue` | GA4 purchase revenue in those AI assistant sessions | GA4 Data API | Higher |
 | `manual:<name>` | A number entered by hand: leads from the CRM, revenue, calls, or visits from an analytics tool other than GA4. Enter it with `report_data.py --manual name=value`; it is stored per period in `metrics-manual.csv` | The client or the operator | As stated in `notes` |
 
 ## SEO: Google and Bing
@@ -47,6 +50,32 @@ Reports also show both as a share of the site's Google total, and the pages the 
 | `aio_named_rate` | Of the AI Overviews shown, the share that name the brand | Higher |
 | `aio_cited_rate` | Of the AI Overviews shown, the share that cite a brand page | Higher |
 
+## Local search
+
+For a business that serves a place. Two sources.
+
+**The map pack on the tracked questions** (from the AI panel's Google rows, at no extra cost): the box of local businesses Google shows above the ordinary results.
+
+| Key | Definition | Better |
+|---|---|---|
+| `local_pack_shown_rate` | Share of tracked questions where Google shows a map pack. Context, not a goal | n/a |
+| `local_pack_listed_rate` | Of the map packs shown, the share that list the business. A listing counts as ours when its site is one of `own_domains` or its name is one of `any_names` | Higher |
+
+Read these with care: Google's map pack depends on where the searcher is, and the panel asks from one place (the country, or the location in `brand.json`). For a street-level view, claude-seo's `seo-maps` runs a grid of locations.
+
+**The Business Profile's own numbers.** Google shows them on the profile's Performance screen and offers no open API for them (its Business Profile APIs need an access request that Google approves case by case). Read them off the screen each month and enter them by hand:
+
+| Name to enter | What it is |
+|---|---|
+| `gbp_calls` | Calls started from the profile |
+| `gbp_directions` | Direction requests |
+| `gbp_website_clicks` | Clicks from the profile to the website |
+| `gbp_views` | People who viewed the profile |
+| `gbp_bookings`, `gbp_messages` | Bookings and messages, where the profile has them |
+| `gbp_reviews`, `gbp_rating` | Total Google reviews and the star rating, as shown on the profile on the day |
+
+`report_data.py <folder> --month YYYY-MM --manual gbp_calls=46 --manual gbp_directions=88 --manual gbp_reviews=214 --manual gbp_rating=4.8`. They appear in the report's "Local search" section, which only exists when a client has these numbers or a map pack. To put one in the scorecard, make it a target: `targets.py set <folder> manual:gbp_calls --target 60`.
+
 ## GEO: AI assistants
 
 From the AI panel: ChatGPT, Google AI Mode, Perplexity, Gemini, and Claude when it is switched on. Non-branded questions only.
@@ -69,7 +98,7 @@ From the AI panel: ChatGPT, Google AI Mode, Perplexity, Gemini, and Claude when 
 
 Reports lead with business outcomes (key events, sessions, leads), then the search traffic that feeds them, then visibility. A client reads the first rows; those should be the ones tied to money. If GA4 has no key events set up, the report says so plainly rather than leading with traffic: tracking is then the first action. For a client whose analytics isn't GA4, enter visits and conversions as `manual:` metrics and make them the first targets.
 
-Pick 5 to 7 for the scorecard. The rest stay available in the report's sections. Without a `targets.csv`, the scorecard shows these defaults when they have a reading: key events and visits from Google search, non-brand clicks, all clicks, clicks from Google's AI features, visits from AI assistants, and AI answers naming the brand.
+Pick 5 to 7 for the scorecard. The rest stay available in the report's sections. Without a `targets.csv`, the scorecard shows these defaults when they have a reading: key events and visits from Google search, non-brand clicks, all clicks, clicks from Google's AI features, visits from AI assistants, and AI answers naming the brand. A site with purchase revenue in GA4 gets revenue from Google search as its first row. Numbers entered by hand join the scorecard too, except the Business Profile ones, which have their own section.
 
 Prefer a first-party number to a panel rate as a KPI when both exist. Search Console's AI-feature clicks count every real search; a 20-question panel is a sample with a wide interval. The panel's job is the part no dashboard gives: who is named instead, which sources the engines use, and whether an answer really recommends the brand.
 

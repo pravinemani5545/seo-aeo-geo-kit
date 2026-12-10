@@ -31,6 +31,8 @@ One folder per brand: the client's folder, or `.agents/` in an own site's repo.
 | `audits/<date>/panel-summary.json` | The same numbers for reports and monitoring (`--json`) |
 | `audits/<date>/panel-review.csv` | Your verdict on each answer that names the brand (`--review`) |
 
+The Google rows also record the map pack (the box of local businesses) when one shows: whether the brand is listed in it, by its site or its name, and who is listed instead. For a local business that is the nearest thing to a tracked local ranking; it is read from one location, so treat it as a sample.
+
 `prompts.csv` and `brand.json` come from seo-client-setup (part 3 and `ai_panel_prep.py`), which works for any country and language DataForSEO supports.
 
 ## Run
