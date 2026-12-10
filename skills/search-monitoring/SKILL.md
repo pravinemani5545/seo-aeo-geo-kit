@@ -15,7 +15,7 @@ The step that used to rely on memory. A weekly check catches breakage early (a r
 Run `monitor.py` as `uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/monitor.py" <command>`. `${CLAUDE_SKILL_DIR}` is this skill's folder. If it appears here as that literal text rather than a path, use the base directory the skill was loaded from.
 
 ```bash
-monitor.py due                                   # every client: what's due or overdue
+monitor.py due                                   # every client: what's due or overdue (--folder <folder> for one client)
 monitor.py run --folder <folder> --weekly        # the free weekly check, now
 monitor.py run --folder <folder> --panel         # the AI panel now, within the cap
 monitor.py enable <folder> --panel-max 1.50      # add a client to the scheduled runs (--no-panel: weekly check only)
@@ -87,6 +87,7 @@ Bot names come from each operator's documentation: [OpenAI](https://developers.o
 - Targets not set
 - Full analysis never run, or a re-audit due (over 90 days)
 - Search Console by hand, when the work log has no such entry in the last 35 days (see below)
+- Research, 30 days after the last run, and only for a folder that has used the search-research skill
 - Overdue plan rows, and client asks waiting more than 14 days
 - Open alerts
 
@@ -115,7 +116,7 @@ The summary must start with "Search Console by hand". If the user can't log in t
 ## Handling an alert
 
 1. Read the weekly report and the alert. Confirm it live before acting (open the page, request robots.txt, rerun the inspection).
-2. If it's real, add a row to the plan through action-plan (`tracker.py log` and the fix loop), or tell the owner if it's theirs to fix (Cloudflare, hosting, Search Console).
+2. If it's real, add a row to the plan through action-plan (`tracker.py add "<what to fix>" --priority high --evidence monitoring/<date>-weekly.md`, then the fix loop), or tell the owner if it's theirs to fix (Cloudflare, hosting, Search Console).
 3. Delete the alert from `alerts.md` once handled, and say what was done.
 
 ## Rules

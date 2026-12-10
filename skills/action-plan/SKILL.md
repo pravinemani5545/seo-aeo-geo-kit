@@ -37,6 +37,7 @@ tracker.py list --folder <folder> --status waiting-client           # filters: -
 tracker.py set 5 done --folder <folder> --note "what changed" --proof "<commit, PR or URL>"
 tracker.py log 5 "Rewrote the pricing FAQ" --type content --urls <url> --proof <commit> --folder <folder>
 tracker.py log - "Requested indexing for 3 pages" --type indexing --folder <folder>   # work not tied to a row
+tracker.py add "Fix the broken booking form" --priority high --owner "Claude" --folder <folder>   # a row between audits: an alert, a client request
 tracker.py summary --folder <folder> --month YYYY-MM                # what the report reads
 ```
 
@@ -65,6 +66,7 @@ An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id
 | A tracked keyword slipping (from monitoring or the report's Rankings table) | `seo-page`, `seo-sxo` | Check what Google ranks for it now before rewriting: the intent may have shifted |
 | Wrong facts about the brand in AI answers (from the panel review) | `ai-seo`, then the page or listing at fault | Fix the source the answer cites first (an old page, a directory listing), then say it plainly on our own page, then re-run the panel |
 | A change that moves many URLs at once: a redesign, a new platform, a new URL structure, a new domain | `site-migration` | Before any of it ships: the baseline, the redirect map and the staging check come first |
+| "What should we build next": a row that came from research | The skill named in the row's notes | `search-research` adds these rows (their ids start with A) with the evidence and the skill that builds it. They are worked like any other row |
 | Agent readiness: Markdown delivery, WebMCP, llms.txt | `seo-agentic` | Optional extras. Google says they aren't needed for its AI features: never present them as a ranking fix |
 
 3. **Approve.** Code shows the diff; content shows the draft; outreach stays a draft. Account changes (users, API settings, Cloudflare, Business Profile, Ads) go to their owner: set the row `waiting-client` with a note saying exactly what to click.

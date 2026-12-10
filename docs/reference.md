@@ -79,6 +79,7 @@ The definitions are in [`skills/search-reporting/references/metrics.md`](../skil
   audits/<date>/                 an AI panel run: panel-raw.jsonl, panel.csv, panel-summary.md and .json, panel-review.csv
   audits/<date>-audit/           a full analysis: 00-setup-gate.md, known.md, findings/, FULL-AUDIT-REPORT.md, ACTION-PLAN.md
   monitoring/                    <date>-weekly.md, <date>-panel.md, alerts.md, state.json, ai-crawlers.json
+  research/<date>/               only if you use research: opportunities.md and .csv; research/state.json remembers findings between runs
   migration/                     only for a site move: baseline.csv, redirects.csv, check-<date>.md and .csv, watch-<date>.md
   reports/<YYYY-MM>/  <YYYY-Qn>/ data.json, skeleton.md, report.md, report.html, report.pdf, email.md
 ```
@@ -133,8 +134,8 @@ Run with `uv run --quiet <script>`.
 | Command | Does | Cost |
 |---|---|---|
 | `ai-visibility/scripts/panel.py FOLDER --dry-run` | Counts the calls and estimates the cost | Free |
-| `ai-visibility/scripts/panel.py FOLDER [--engines LIST] [--runs N] [--group NAME] [--limit N]` | Asks the questions. Engines: `chatgpt`, `aimode`, `perplexity`, `gemini`, `aio` (default: those five), `claude`. Resumes if interrupted; failed answers are retried on the next run | See the cost table |
-| `ai-visibility/scripts/report.py FOLDER [DATE] [--compare DATE] [--json] [--review] [--print-json]` | Scores a run. `--compare` tests the change against an earlier run, `--json` also writes the numbers as a file, `--review` writes the review file, `--print-json` prints the numbers and writes nothing | Free |
+| `ai-visibility/scripts/panel.py FOLDER [--engines LIST] [--runs N] [--group NAME] [--limit N] [--max-usd 3]` | Asks the questions. Engines: `chatgpt`, `aimode`, `perplexity`, `gemini`, `aio` (default: those five), `claude`. Resumes if interrupted; failed answers are retried on the next run. Stops before spending when the estimate is over `--max-usd` | See the cost table |
+| `ai-visibility/scripts/report.py FOLDER [DATE] [--compare DATE] [--json] [--review] [--print-json] [--answers TEXT]` | Scores a run. `--answers` prints in full every stored answer whose question contains the text, for checking facts. `--compare` tests the change against an earlier run, `--json` also writes the numbers as a file, `--review` writes the review file, `--print-json` prints the numbers and writes nothing | Free |
 
 </details>
 
@@ -150,6 +151,7 @@ Run with `uv run --quiet action-plan/scripts/tracker.py <command>`. `--folder` d
 | `list [--status a,b] [--owner TEXT] [--priority high] [--all]` | Rows, filtered |
 | `set ID STATUS [--note TEXT] [--proof TEXT]` | Changes a row's status and logs it. `ID` is the row number (`5`, `L2`), or `<audit>:<id>` for an older plan |
 | `log ID "summary" --type TYPE [--urls U,U] [--proof TEXT] [--date D]` | Adds to the work log. `ID` can be `-` for work not tied to a row |
+| `add "ACTION" [--priority medium] [--owner TEXT] [--due DATE] [--evidence TEXT] [--note TEXT]` | Adds a row between audits (an alert, a research pick, a client request). Its id is `A1`, `A2`, ... in the current plan |
 | `summary [--month YYYY-MM] [--json]` | Progress, work done, what waits on the client, what is overdue |
 
 </details>
@@ -161,7 +163,7 @@ Run with `uv run --quiet search-monitoring/scripts/monitor.py <command>`.
 
 | Command | Does | Cost |
 |---|---|---|
-| `due [--json]` | What every client needs next | Free |
+| `due [--folder FOLDER] [--json]` | What every client needs next, or one client with `--folder` | Free |
 | `run --folder FOLDER --weekly` | The weekly check now: Google clicks, Google's AI features, tracked keywords, index status, sitemaps, GA4 visits and key events, Bing clicks, index and snippet tags, robots.txt, crawler access | Free |
 | `run --folder FOLDER --panel` | The AI panel now, within the cap. Writes `monitoring/<date>-panel.md` | The panel |
 | `run --folder FOLDER` | Both for an enabled client (the panel only when it is due). For a folder that was never enabled, the weekly check only | Free unless a panel is due |
@@ -186,6 +188,19 @@ Run with `uv run --quiet search-reporting/scripts/<script>`.
 | `targets.py status FOLDER [--month YYYY-MM]` | Each target's status | Free |
 | `report_data.py FOLDER --month YYYY-MM` or `--quarter YYYY-Qn` `[--manual name=value] [--links] [--domain D]` | Pulls the numbers; writes `data.json` and `skeleton.md` | Free; `--links` about $0.02 |
 | `render.py FOLDER/reports/PERIOD [--draft] [--paper Letter\|A4] [--no-pdf]` | Renders `report.md` to HTML and PDF, and drafts the cover email | Free |
+
+</details>
+
+<details>
+<summary><b>search-research</b>: what to build next (optional)</summary>
+
+Run with `uv run --quiet search-research/scripts/research.py <command>`. Free and read-only.
+
+| Command | Does |
+|---|---|
+| `run FOLDER [--only keywords\|prompts\|sources] [--min-impressions 30] [--min-answers 2] [--domain D] [--json]` | Reads Search Console (28 days against the 28 before, and 90 days of searches) and the latest AI panel run in the folder. Writes `research/<date>/opportunities.md` and `.csv`, and remembers each finding in `research/state.json` |
+| `pick FOLDER [--n 3] [--json]` | This week's short list from the latest run: the strongest finding not yet in the plan from each part of the list |
+| `add FOLDER ID [ID ...] [--owner NAME] [--priority medium]` | Turns chosen findings into tracker rows, with their evidence |
 
 </details>
 

@@ -56,7 +56,7 @@ On this page: [The workflow, step by step](#the-workflow-step-by-step) · [A wor
 | 6. Hand off | Imports the plan into the tracker, proposes targets, offers monitoring | `tracker.csv` |
 
 - **You approve:** nothing yet. The whole run is read-only: nothing on the site, in the code or in any account changes.
-- **Cost:** about $4 to $5 for a first audit. It asks before going over $3 in one go.
+- **Cost:** about $1.50 to $2.50 for a first audit ($1.35 on the last measured run). It asks before going over $3 in one go.
 
 ### 6. Targets
 
@@ -119,6 +119,28 @@ On this page: [The workflow, step by step](#the-workflow-step-by-step) · [A wor
 - **Say:** "re-audit client.com" (each quarter, before the quarterly review)
 - **What happens:** the full analysis again. It starts from the tracker, so it reports what was fixed, what is still open and what is new, and the new plan replaces the old one's open rows.
 
+## Research: what to build next (optional)
+
+The audit's plan runs out. After that the question every week is what to build next, and `search-research` answers it from what the kit has already measured. It is optional: a plan written by hand works the same way.
+
+- **Say:** "what should we build this week?", "do the keyword research for client.com", "what do the AI engines cite for us?", "refresh the research"
+- **What happens:** three kinds of research feed one ranked list.
+
+| Research | Reads | Finds |
+|---|---|---|
+| Keywords | Search Console, the last 28 days against the 28 before | Searches within reach of page one, searches with no strong page, few clicks for the position, pages losing clicks, two pages competing |
+| Prompts | Question-style searches and the latest AI panel run | Questions worth tracking, the searches ChatGPT ran by itself, tracked questions where the brand is never named, AI Overviews that leave out a page that ranks |
+| Sources | Every source cited in the stored AI answers | The exact pages the engines read: a competitor's page, a list, a thread, a video, a review site |
+
+- **Each finding says what to build:** a new page, a post, a free tool, a comparison, a rewrite of a ranking page's opening, a pitch for a place on a list, an answer in a thread. And which skill builds it.
+- **Every week:** "what should we build this week?" gives three candidates: one to build, one to fix, one off the site. The ones you choose become tracker rows, and the action plan does the rest with your approval.
+- **Every month,** after the AI panel: "refresh the research". The new list says what is new, what is still there and what has gone. "What's due?" raises it once a folder has used it.
+- **You approve:** which findings become work, and any question or keyword added to the tracked lists.
+- **Writes:** `research/<date>/opportunities.md` and `.csv`; chosen findings as rows in `tracker.csv`.
+- **Cost:** free. Looking at a live results page before building costs about $0.002 to $0.004 a search, and wider keyword research with volume data is paid per lookup; both are asked for first.
+
+How each kind of research is done, and how to choose among findings, is in [the method](../skills/search-research/references/method.md).
+
 ## When the site itself changes
 
 A redesign, a new platform, a new URL structure or a new domain is not one of the ten steps: it happens when the client decides, and it is the riskiest thing that can happen to their search traffic. Say "we're relaunching the site" (or "check the redirects", or "traffic fell after the relaunch") and `site-migration` takes it from there:
@@ -145,7 +167,7 @@ For "Acme Dental", a made-up client. What you type is in quotes.
 | Day 0 | Send the email | |
 | Day 3 | "acme sent access" | Search Console, GA4 and Bing proved and recorded |
 | Day 3 | "draft buyer questions, keywords and competitors for acme" | 20 questions, 15 keywords, 8 competitors. You review them with the client |
-| Day 4 | "run the full analysis for acme" | Audit report, action plan of about 25 rows, first AI panel. About $5 |
+| Day 4 | "run the full analysis for acme" | Audit report, action plan of about 25 rows, first AI panel. About $2 |
 | Day 4 | "set targets for acme" | Baselines and proposed targets; you agree them with the client |
 | Day 4 | "monitor acme" then "schedule the checks" | Weekly check every Monday, panel monthly |
 | Days 5 to 30 | "work on the action plan" a few times a week | Critical and High rows done, each approved, verified, logged |
@@ -175,4 +197,5 @@ Every step is a plain request. The skill that handles it loads on its own.
 | "what's due?" / "anything wrong with client.com?" / "monitor client.com" / "schedule the checks" | `search-monitoring` |
 | "are AI bots crawling the site? here are the logs" | `search-monitoring` |
 | "the November report for client.com" / "the Q4 QBR" | `search-reporting` |
+| "what should we build this week?" / "do the keyword research" / "what do the AI engines cite for us?" / "refresh the research" | `search-research` |
 | "we're redesigning the site" / "we're moving to a new platform" / "we're changing domain" / "check the redirects" / "traffic fell after the relaunch" | `site-migration` |

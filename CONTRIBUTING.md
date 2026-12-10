@@ -24,7 +24,7 @@ Problems inside the third-party packs (the `seo-*` and `blog-*` skills, and the 
    bash tests/smoke.sh
    claude plugin validate --strict .
    ```
-   and, if you changed a skill's `description`, `claude plugin eval . --ablation none`.
+   and, if you changed a skill's `description`, `claude plugin eval . --ablation none --tag routing`.
 4. Say in the pull request what you tested and how. If a script talks to a paid API, say what the test cost.
 
 ## What is wanted

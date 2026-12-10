@@ -48,14 +48,14 @@ Prices checked on 2026-12-09.
 | Baseline inputs (5 to 8 Google results pages, domain checks) | About $0.02 |
 | AI panel, 20 questions on the five default engines | About $0.95 |
 | The same with Claude added | About $1.20 |
-| A full first audit, end to end | About $4 to $5 |
+| A full first audit, end to end | About $1.50 to $2.50. Measured at $1.35 in December 2026: $0.03 of results-page checks, $0.90 for a 20-question panel, $0.42 for the authority pass. A local rank grid or backlink data adds to it |
 | Weekly check, monthly report, quarterly review | Free |
 | `--links` on a report (referring domains) | About $0.02 |
-| A typical month on the default cadence (a panel each month, a re-audit each quarter) | About $2.50 |
+| A typical month on the default cadence (a panel each month, a re-audit each quarter) | About $1.50 |
 
 AI panel cost per answer: ChatGPT $0.0024, Google AI Mode $0.004, Perplexity $0.006, Gemini $0.031, Google results with the AI Overview $0.004, Claude $0.0125. Gemini is about two thirds of a default run; `"gemini_model"` in `brand.json` picks a cheaper model, and `--engines` leaves one out.
 
-Spending guards: every paid step prints its estimate first. The full analysis asks before going over $3. Scheduled panels are capped per client ($1.50 by default) and are skipped if they would leave under $5 in your DataForSEO balance. Spend is logged in claude-seo's DataForSEO log (`~/.config/claude-seo/dataforseo-ledger.json`).
+Spending guards: every paid step prints its estimate first. The full analysis asks before going over $3. A panel run by hand stops before spending when its estimate is over $3, until you raise `--max-usd`. Scheduled panels are capped per client ($1.50 by default) and are skipped if they would leave under $5 in your DataForSEO balance. Spend is logged in claude-seo's DataForSEO log (`~/.config/claude-seo/dataforseo-ledger.json`).
 
 **Skipped on purpose:** Ahrefs, Semrush, SE Ranking, Profound, Keywords Everywhere and paid Firecrawl. DataForSEO plus the free Google, Bing and Moz data covers what the workflow needs. claude-seo's `seo-ahrefs`, `seo-seranking` and `seo-profound` skills still work if a client already pays for one of those tools.
 
@@ -72,6 +72,7 @@ Edit `~/.config/seo-aeo-geo-kit/agency.json`. The installer creates it; after a 
 | Field | What it's for |
 |---|---|
 | `agency_name` | Signs the access-request email and the reports. Optional |
+| `sender_name` | Your own name, above the agency's in the access-request email. Optional |
 | `access_email` | The Google login clients add to Search Console, GA4, Tag Manager, Cloudflare and Business Profile |
 | `bing_login` | The Bing Webmaster login that owns your API key, if it isn't `access_email` |
 | `our_accounts` | Every login that's yours. Anyone else found with access to a client's Bing is flagged for review |

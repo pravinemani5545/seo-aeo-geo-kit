@@ -5,7 +5,7 @@
 """AI visibility panel: ask buyer questions to AI engines and record who is named and cited.
 
   uv run --quiet panel.py <folder> [--engines chatgpt,aimode,perplexity,gemini,aio]
-                                                     [--runs 1] [--group NAME] [--limit N] [--dry-run]
+                                                     [--runs 1] [--group NAME] [--limit N] [--dry-run] [--max-usd 3]
 
 Engines
   chatgpt     ChatGPT with search (DataForSEO's ChatGPT reader, through its queue)
@@ -351,6 +351,8 @@ def main():
     ap.add_argument('--group', help='only this group of questions')
     ap.add_argument('--limit', type=int, help='only the first N questions')
     ap.add_argument('--dry-run', action='store_true', help='count the calls and estimate the cost; spends nothing')
+    ap.add_argument('--max-usd', type=float, default=3.0,
+                    help='stop before spending when the estimate is above this (default 3.00); raise it once the user has agreed')
     a = ap.parse_args()
     engines = [e.strip() for e in a.engines.split(',') if e.strip()]
     unknown = [e for e in engines if e not in ENGINES]
@@ -364,9 +366,13 @@ def main():
         rows = rows[:a.limit]
     jobs = [(r, e, n) for r in rows for e in engines for n in range(a.runs)]
     print(f'{len(rows)} questions, {len(jobs)} calls')
-    print(estimate(a.folder, jobs)[1])
+    total, text = estimate(a.folder, jobs)
+    print(text)
     if a.dry_run:
         return
+    if total > a.max_usd:
+        sys.exit(f'Stopped before spending: the estimate ${total:.2f} is above the cap of ${a.max_usd:.2f}. '
+                 f'When the user has agreed to the cost, rerun with --max-usd {total + 0.5:.0f}.')
 
     A = creds()
     day = dt.date.today().isoformat()

@@ -67,7 +67,7 @@ On the site:
   - Name servers (`dig +short NS <domain>`): Cloudflare's end in `ns.cloudflare.com`, GoDaddy's in `domaincontrol.com`.
   - Who answers (`curl -sI https://<domain>/`): `server: cloudflare` plus a `cf-ray` header means a Cloudflare proxy. Webflow and Shopify run on Cloudflare internally, so read it together with the name servers. Cloudflare name servers with another server name (`server: Vercel`, for example) mean Cloudflare only runs DNS, and its bot settings don't apply.
   - The live `/robots.txt`: lines between `# BEGIN Cloudflare Managed content` and `# END Cloudflare Managed Content` come from Cloudflare; the rest comes from the site or platform.
-  - The homepage requested as GPTBot, OAI-SearchBot, ClaudeBot, Claude-SearchBot, PerplexityBot and Googlebot (`curl -s -o /dev/null -D - -A '<agent>' https://<domain>/`): note the status and `server` header for each. A 403 from `server: cloudflare` is Cloudflare; any other server means the host or the site's code answered. Real crawlers come from their companies' own IP addresses, so this is a strong hint, not proof.
+  - The homepage requested as GPTBot, OAI-SearchBot, ClaudeBot, Claude-SearchBot, PerplexityBot and Googlebot (`curl -s -o /dev/null -D - -L -A '<agent>' https://<domain>/`): `-L` follows redirects, so a bare domain that sends everyone to `www` doesn't read as a block. Note the last status and `server` header for each. A 403 from `server: cloudflare` is Cloudflare; any other server means the host or the site's code answered. Real crawlers come from their companies' own IP addresses, so this is a strong hint, not proof.
   Record who controls each layer under Website and stack. Ask for Cloudflare access only when Cloudflare proxies the site; otherwise the crawler settings live with the host or platform.
 
 Off the site (web search, then open the pages you take facts from):
@@ -76,7 +76,7 @@ Off the site (web search, then open the pages you take facts from):
 - Competitors: who shows up for the category's main searches and in "best X" roundups, plus any comparison pages on the client's own site
 - Reddit and forums: how buyers describe the problem in their own words
 
-If subagents are available and the site is large, run on-site and off-site research as two parallel agents; otherwise do it inline. Keep working notes (quotes with URLs, stack signals, page list) in `audits/<YYYY-MM-DD>-context/notes.md` in the client folder so every fact can be checked later.
+If subagents are available and the site is large (more than about 200 URLs in its sitemap), run on-site and off-site research as two parallel agents; otherwise do it inline. Listings, review sites and forums often refuse automated requests: note what could not be opened instead of guessing what it says. Keep working notes (quotes with URLs, stack signals, page list) in `audits/<YYYY-MM-DD>-context/notes.md` in the client folder so every fact can be checked later.
 
 ## Step 4: Write the two files
 
@@ -88,9 +88,9 @@ These rules matter because both files feed every later piece of work, much of it
 - **No secrets.** Tokens and passwords belong in the client's `.env` only; these two files may be shared.
 - Dates in ISO form (YYYY-MM-DD).
 
-**`CLAUDE.md`**: follow the section order of `_template/CLAUDE.md` (Business, Website and stack, Rules, People, Access, Working files, Open questions, Log). Keep it under about 80 lines; positioning detail belongs in product-marketing.md, so point there instead of repeating it. Put the service account email in Access. Add a Log line: `<date>: context drafted from website research and intake (client-onboarding).`
+**`CLAUDE.md`**: fill in the file `new_client.py` created, keeping its section order (Business, Website and stack, Rules, House rules, People, Access, Working files, Open questions, Log). Leave the House rules section exactly as it is. Keep what you add short, about 40 lines; positioning detail belongs in product-marketing.md, so point there instead of repeating it. Put the service account email in Access. Add a Log line: `<date>: context drafted from website research and intake (client-onboarding).`
 
-**`.agents/product-marketing.md`**: use the structure from Step 3 of the product-marketing skill exactly, including Document version, Last updated and the Changelog. Also:
+**`.agents/product-marketing.md`**: use the structure from Step 3 of the product-marketing skill exactly (its headings, fields, Document version, Last updated and the Changelog). The structure is that skill's; the wording is yours, in plain sentences with no em dashes. Also:
 - Include Personas only if they sell to businesses, and Paid Ads only if they run ads (ad pixels on the site, or the user says so).
 - Build Brand Voice from the client's own copy, using real lines from their site as the examples.
 - Add two sections the template doesn't have, just before Learnings: `## Open questions` and `## Sources` (each page, listing or document used, with the date read).
@@ -100,12 +100,23 @@ These rules matter because both files feed every later piece of work, much of it
 
 Keep what's there, fill the empty fields, and change existing content only when a newer source contradicts it (say which source). If an existing `CLAUDE.md` follows an older version of the template, move its content into the current sections. For product-marketing.md, follow Step 4 of the product-marketing skill: bump the version and add a changelog line at the top naming the sections changed and why. Add a Log line to `CLAUDE.md`.
 
-## Step 6: Hand off
+## Step 6: Finish the access email
+
+`access-request-email.md` is a template until you finish it. Now that the stack is known:
+
+- Put the main contact's first name in the greeting, or "Hi there" if nobody has been named.
+- Item 4, the website: keep the one line that fits. Webflow: a site invite. WordPress: an Editor account. Shopify: collaborator access. A coded site (Next.js, Astro and the like): read access to its repository, or the name of whoever deploys changes.
+- Delete the Cloudflare item unless Cloudflare proxies the site, and the Business Profile item unless they serve customers at a place or in an area. Renumber.
+- The signature comes from `sender_name` and `agency_name` in agency.json. If either came out empty, say so in the hand-off so the user fills it in once.
+
+The email is a draft for the user to send; never send it yourself.
+
+## Step 7: Hand off
 
 Reply briefly:
 - Where the two files are
 - What came from the site, from the user and from third parties (a line each)
 - The open questions, most important first; these are for the client
-- Next steps: send `access-request-email.md`. Once the client grants access, run the seo-client-setup skill: its connect step proves and records Search Console, GA4 and Bing access, and its baseline-inputs step drafts `prompts.csv`, `competitors.txt` and `brand.json` from real search data. Then the full analysis (seo-client-setup, `references/full-analysis.md`), which re-checks the setup before auditing.
+- Next steps: send `access-request-email.md`. Once the client grants access, run the seo-client-setup skill: its connect step proves and records Search Console, GA4 and Bing access, and its baseline-inputs step drafts `prompts.csv`, `keywords.csv`, `competitors.txt` and `brand.json` from real search data. Then the full analysis (seo-client-setup, `references/full-analysis.md`), which re-checks the setup before auditing.
 
 Ask what needs correcting. Later positioning changes can go through the product-marketing skill, which edits the same file.

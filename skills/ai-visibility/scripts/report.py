@@ -161,7 +161,7 @@ def share_of_voice(rows):
     comp = collections.Counter(c for r in rows for c in set(r['competitors']))
     ours, theirs = sum(1 for r in rows if r['mentioned']), sum(comp.values())
     out = {'definition': 'non-branded answers naming us / (those + answers naming each tracked competitor)',
-           'ours': ours, 'competitors': dict(comp.most_common()), 'value': None, 'low': None, 'high': None}
+           'ours': ours, 'competitors': dict(top(comp)), 'value': None, 'low': None, 'high': None}
     if ours + theirs:
         out['value'] = round(ours / (ours + theirs), 4)
         ci = bootstrap(by_question(rows, lambda r: [1 if r['mentioned'] else 0, len(set(r['competitors']))]),
@@ -309,18 +309,23 @@ def google_summary(google, cfg):
         pack_others.update(e['title'] for e in entries if e not in ours and e.get('title'))
     with_pack = [r for r in google if id(r) in in_pack]
     local = {'shown': rate(google, lambda r: id(r) in in_pack), 'ours': rate(with_pack, lambda r: in_pack[id(r)]),
-             'listed_instead': dict(pack_others.most_common(8))} if with_pack else None
+             'listed_instead': dict(top(pack_others, 8))} if with_pack else None
     return {'questions': len({r['question'] for r in google}), 'rows': len(google), 'local_pack': local,
             'shown': rate(google, lambda r: (r.get('serp') or {}).get('aio')),
             'named': rate(shown, lambda r: r['mentioned']), 'cited': rate(shown, lambda r: r['cited']),
             'own_top3': sum(1 for x in ranks if x and x <= 3), 'own_top10': sum(1 for x in ranks if x and x <= 10),
             'featured_snippets': sum(1 for s in snippets if s),
             'own_featured_snippets': sum(1 for s in snippets if s and is_own(s, own)),
-            'cited_instead': dict(instead.most_common(12)), 'people_also_ask': [q for q, _ in paa.most_common(12)],
+            'cited_instead': dict(top(instead, 12)), 'people_also_ask': [q for q, _ in top(paa, 12)],
             'not_shown_for': sorted({r['question'] for r in google} - {r['question'] for r in shown})}
 
 
 # ---------------------------------------------------------------- review
+
+def top(counter, n=None):
+    """Most frequent first; ties in alphabetical order, so two runs on the same data read the same."""
+    return sorted(counter.items(), key=lambda kv: (-kv[1], str(kv[0])))[:n]
+
 
 def review_key(r):
     return (r['question'], r['engine'], str(r.get('run', 0)))
@@ -343,7 +348,7 @@ def write_review(path, named_rows, cfg):
         prev = old.get(review_key(r), {})
         rows.append({'question': r['question'], 'engine': r['engine'], 'run': r.get('run', 0),
                      'verdict': prev.get('verdict', ''), 'facts': prev.get('facts', ''), 'note': prev.get('note', ''),
-                     'excerpt': body[max(0, at - 220):at + 320].strip()})
+                     'excerpt': body[max(0, at - 300):at + 900].strip()})
     with open(path, 'w', newline='', encoding='utf-8') as f:
         w = csv.DictWriter(f, fieldnames=REVIEW_FIELDS, lineterminator='\n')
         w.writeheader()
@@ -360,8 +365,8 @@ def apply_review(rows, review):
         r['review_note'] = (row.get('note') or '').strip()
 
 
-def review_summary(vis, google):
-    named = [r for r in vis + google if r['mentioned']]
+def review_summary(vis, google, branded=()):
+    named = [r for r in vis + list(branded) + google if r['mentioned']]
     if not any(r.get('verdict') for r in named):
         return None
     assistants = [r for r in vis if r['mentioned']]
@@ -426,7 +431,9 @@ def build(folder, day, cmp_day, cfg, do_review):
     rows = score(load(folder, day), cfg)
     vis, branded, google, failed = split(rows)
     review_file = os.path.join(folder, 'audits', day, 'panel-review.csv')
-    review_written = write_review(review_file, [r for r in vis + google if r['mentioned']], cfg) if do_review else None
+    # Branded answers ("is <brand> legit") are where wrong facts about the business turn up, so they are
+    # reviewed too. They still never count toward the visibility rates.
+    review_written = write_review(review_file, [r for r in vis + branded + google if r['mentioned']], cfg) if do_review else None
     apply_review(rows, read_review(review_file))
 
     named, cited = rate(vis, lambda r: r['mentioned']), rate(vis, lambda r: r['cited'])
@@ -437,6 +444,9 @@ def build(folder, day, cmp_day, cfg, do_review):
            f'{len(assistants)} assistant answers, {len([r for r in failed if r["engine"] != "aio"])} empty or failed, '
            f'{len(vis)} non-branded answers scored.'
            + (f' Google results checked for {len({r["question"] for r in google})} questions.' if google else ''), '']
+
+    out += [f"Market: {cfg.get('country') or 'not set'}, language {cfg.get('language_code') or 'en'}. Each question was asked with no "
+            "account and no history, from that one country. Real users' answers differ, so read every rate with its interval.", '']
 
     # Headline
     out += ['## Headline', '']
@@ -450,10 +460,10 @@ def build(folder, day, cmp_day, cfg, do_review):
                        f'{len(positions)} answers; median position {statistics.median(positions):g}.')
     else:
         out.append('- No scored answers yet.')
-    reviewed = review_summary(vis, google)
+    reviewed = review_summary(vis, google, branded)
     if reviewed:
         verdicts = ', '.join(f'{v} {n}' for v, n in sorted(reviewed['verdicts'].items()))
-        line = f"- Reviewed {reviewed['reviewed']} of {reviewed['named']} answers that name us: {verdicts}."
+        line = f"- Reviewed {reviewed['reviewed']} of the {reviewed['named']} scored assistant answers that name us: {verdicts}."
         if reviewed['recommended']:
             line += f" Recommended in {with_interval(reviewed['recommended'])}."
         out.append(line)
@@ -533,12 +543,12 @@ def build(folder, day, cmp_day, cfg, do_review):
     for g in sorted({r['group'] for r in vis}):
         best = [r for r in vis if r['group'] == g and r['intent'] == 'best-of']
         c = collections.Counter(x for r in best for x in r['competitors'])
-        out.append(f'- {g} ({len(best)} answers): ' + ', '.join(f'{k} {v}' for k, v in c.most_common(8)))
+        out.append(f'- {g} ({len(best)} answers): ' + ', '.join(f'{k} {v}' for k, v in top(c, 8)))
 
     out += ['', '## Sources engines use (answers that cite the site)', '']
     for g in sorted({r['group'] for r in vis}):
         c = collections.Counter(h for r in vis if r['group'] == g for h in set(r['hosts']))
-        out.append(f'- {g}: ' + ', '.join(f'{k} {v}' for k, v in c.most_common(22)))
+        out.append(f'- {g}: ' + ', '.join(f'{k} {v}' for k, v in top(c, 22)))
 
     sources = sources_summary(vis, google, cfg)
     if sources['by_type']:
@@ -548,14 +558,15 @@ def build(folder, day, cmp_day, cfg, do_review):
     if sources['threads']:
         out += ['', '## Threads and videos the engines cite', '',
                 'Community pages behind the answers. Join them with a named, disclosed account, or not at all.', '']
-        out += [f"- {t['url']}: {t['answers']} answer(s), {', '.join(t['engines'])}. Question: {t['question']}"
+        out += [f"- {t['url']}: " + (f"{t['answers']} answer(s), " if t['answers'] else "shown ") + f"{'in ' if not t['answers'] else ''}"
+                f"{', '.join(t['engines'])}. Question: {t['question']}"
                 for t in sources['threads']]
 
     fanout = collections.Counter(q for r in vis for q in r.get('fanout') or [])
     if fanout:
         out += ['', '## What ChatGPT searched for', '',
                 'The searches ChatGPT ran before answering. Pages that match them are the ones it reads.', '']
-        out += [f'- {q}' + (f' ({n} times)' if n > 1 else '') for q, n in fanout.most_common(20)]
+        out += [f'- {q}' + (f' ({n} times)' if n > 1 else '') for q, n in top(fanout, 20)]
 
     out += ['', '## Branded questions (never counted above)', '']
     for r in branded:
@@ -592,11 +603,12 @@ def build(folder, day, cmp_day, cfg, do_review):
         out += ['', '## Answers with wrong facts about us', '']
         out += [f"- {w['engine']} | {w['question']} | {w['note']}" for w in reviewed['wrong_facts']]
     if review_written:
-        out += ['', f'Review file: panel-review.csv, {review_written[1]} of {review_written[0]} answers have a verdict.']
+        out += ['', f'Review file: panel-review.csv has {review_written[0]} answers that name us (scored assistant answers, answers '
+                    f'to the branded questions and Google\'s AI Overviews); {review_written[1]} have a verdict.']
 
     if failed:
         reasons = collections.Counter((r['engine'], (r.get('error') or 'empty answer')[:80]) for r in failed)
-        out += ['', '## Failed answers', ''] + [f'- {e}: {reason} ({n})' for (e, reason), n in reasons.most_common()]
+        out += ['', '## Failed answers', ''] + [f'- {e}: {reason} ({n})' for (e, reason), n in top(reasons)]
 
     summary = {
         'day': day, 'total_rows': len(rows), 'failed': len(failed), 'answers': len(vis),
@@ -607,7 +619,7 @@ def build(folder, day, cmp_day, cfg, do_review):
         'position': {'answers': len(positions), 'first': sum(1 for p in positions if p == 1),
                      'median': statistics.median(positions) if positions else None},
         'top_sources': dict(collections.Counter(h for r in vis for h in set(r['hosts'])).most_common(20)),
-        'sources': sources, 'fanout': [q for q, _ in fanout.most_common(20)], 'google': aeo,
+        'sources': sources, 'fanout': [q for q, _ in top(fanout, 20)], 'google': aeo,
         'review': reviewed, 'consistency': consistency, 'precision': exact,
         'cost': round(sum(r.get('cost') or 0 for r in rows), 4),
     }
@@ -625,6 +637,7 @@ def main():
     ap.add_argument('--print-json', action='store_true',
                     help='print the summary as JSON and write no files (how reports read a run without changing it)')
     ap.add_argument('--review', action='store_true', help='write or update panel-review.csv')
+    ap.add_argument('--answers', metavar='TEXT', help='print every stored answer whose question contains TEXT, in full, and write nothing')
     a = ap.parse_args()
     days = panel_days(a.folder)
     if not days:
@@ -634,6 +647,11 @@ def main():
         if d and d not in days:
             sys.exit(f'No panel run for {d}. Runs: {", ".join(days)}')
     cfg = json.load(open(os.path.join(a.folder, 'brand.json'), encoding='utf-8'))
+    if a.answers:
+        for r in load(a.folder, day):
+            if a.answers.lower() in r['question'].lower() and (r.get('text') or '').strip():
+                print(f"## {r['engine']} | {r['question']}\n\n{r['text'].strip()}\n\nSources: {', '.join(r.get('sources') or []) or 'none'}\n")
+        return
     text, summary = build(a.folder, day, a.compare, cfg, a.review and not a.print_json)
     if a.print_json:
         print(json.dumps(summary))

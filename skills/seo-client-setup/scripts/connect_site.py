@@ -31,6 +31,7 @@ from common import (  # noqa: E402
     ACCESS_EMAIL, BING_LOGIN, GA_SCOPE, GSC_SCOPE, OUR_ACCOUNTS, client_folder_matches, emit, google_session, host_of,
     load_config, normalize_domain, read_env, save_config, service_account_email, today,
 )
+import search_data as sd  # noqa: E402
 
 # How the steps below name our access login when agency.json doesn't set one.
 ACCESS = ACCESS_EMAIL or "your access email (set access_email in agency.json)"
@@ -95,7 +96,15 @@ def ga4_test(session, prop: str) -> dict:
         return {"ok": False, "property": prop, "detail": msg[:200] or f"HTTP {r.status_code}"}
     rows = r.json().get("rows") or []
     channels = {x["dimensionValues"][0]["value"]: int(x["metricValues"][0]["value"]) for x in rows}
-    return {"ok": True, "property": prop, "sessions_28d": sum(channels.values()), "sessions_by_channel": channels}
+    out = {"ok": True, "property": prop, "sessions_28d": sum(channels.values()), "sessions_by_channel": channels}
+    try:    # a property set up three weeks ago has "28 days" that are really seven: say so
+        end = dt.date.today() - dt.timedelta(days=1)
+        cov = sd.ga4_coverage(session, prop, end - dt.timedelta(days=27), end)
+        if cov["first"] and not cov["recording_before"] and cov["days"] < cov["period_days"] - 2:
+            out["partial"] = {"first_day": cov["first"], "days": cov["days"], "of": cov["period_days"]}
+    except (requests.RequestException, KeyError, ValueError):
+        pass
+    return out
 
 
 def ga4_discover(session, domain: str) -> dict:
@@ -211,7 +220,12 @@ def report_md(r: dict) -> str:
                     + (f"; of those, {g['google_ai']['clicks']:,} clicks and {g['google_ai']['impressions']:,} impressions in Google's AI features"
                        if g.get("google_ai") else "") if g.get("ok") else g.get("detail", "")) + " |")
     lines.append(f"| GA4 | {'Connected' if a.get('ok') else 'Missing'} | "
-                 + (f"{a['property']}: {a.get('sessions_28d', 0):,} sessions in 28 days" if a.get("ok") else a.get("detail", "")) + " |")
+                 + (f"{a['property']}: {a.get('sessions_28d', 0):,} sessions in 28 days"
+                    + (" (" + ", ".join(f"{k} {v:,}" for k, v in list(a.get("sessions_by_channel", {}).items())[:5]) + ")"
+                       if a.get("sessions_by_channel") else "")
+                    + (f". GA4 only has data from {a['partial']['first_day']}: {a['partial']['days']} of {a['partial']['of']} days, "
+                       "so these are partial" if a.get("partial") else "")
+                    if a.get("ok") else a.get("detail", "")) + " |")
     lines.append(f"| Bing | {'Connected' if b.get('ok') else 'Missing'} | "
                  + (", ".join(s["site"] for s in b.get("sites", [])) if b.get("ok") else b.get("detail", "")) + " |")
     if b.get("users_to_review"):

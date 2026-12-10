@@ -4,25 +4,32 @@ Versions follow the tags on GitHub. The version in `.claude-plugin/plugin.json` 
 
 ## 1.1.0 (2026-12-09)
 
-Closes the gaps found by checking the kit against everything a search engagement needs, and says plainly what happens outside it.
+Closes the gaps found by checking the kit against everything a search engagement needs, says plainly what happens outside it, and was run end to end from an empty client folder before release.
 
 ### New
-- **A seventh skill, `site-migration`:** a baseline of every URL worth protecting, a redirect map checked for gaps, chains and loops, every redirect tested on staging and at launch (one permanent hop to an indexable page), and a watch on the weeks after.
+- **`search-research`, an optional eighth skill for the question that comes back every week: what to build next.** Keyword research from Search Console, prompt research (the questions people ask and the searches ChatGPT runs by itself) and source research (the exact pages the AI engines cite), as one ranked list. Each finding says what to build and with which skill; chosen ones become tracker rows. Free, and remembered from run to run.
+- **`site-migration`, a seventh skill:** a baseline of every URL worth protecting, a redirect map checked for gaps, chains and loops, every redirect tested on staging and at launch (one permanent hop to an indexable page), and a watch on the weeks after.
+- **The README shows the whole flow,** with a diagram: what you do once, the six steps for each client, and the loop that repeats every week, month and quarter.
 - **[Outside the repo](docs/outside-the-repo.md):** every job that moves SEO, AEO or GEO and can't be done from a repo (links, mentions, lists, reviews, listings, forum answers, videos, account settings): who does it, what the kit prepares and measures, which of the three it helps, and the evidence, each quote and figure checked at its source.
-- **[Capabilities](docs/capabilities.md):** every kind of search work mapped to the skill or person that does it, where skills overlap, and what is not built.
+- **[Capabilities](docs/capabilities.md):** every kind of search work mapped to the skill or person that does it, where skills overlap, and what is not built. **[Demo](docs/demo.md):** two recorded sessions on a made-up client.
 - **Site speed for real visitors** in monthly and quarterly reports: Core Web Vitals from Chrome's public data, usable as targets (`cwv_lcp_ms`, `cwv_inp_ms`, `cwv_cls`).
 - **Local search and store numbers in reports:** Business Profile numbers entered by hand, the map pack on the tracked questions, and revenue and purchases from GA4.
 - **The weekly check** also watches GA4 visits and key events (an alert when conversions stop), Bing clicks, and `noindex` and no-snippet tags on the homepage and top pages. The due list raises a monthly look at the Search Console screens that have no API.
 - **House rules in every client folder,** so the kit's positions (nothing unmeasured, no AI score, no paid links, no fake or gated reviews, no promotional footers) hold whichever skill is loaded.
-- Three more skills from marketingskills: `referrals` (review requests and replies), `analytics`, `cro`. The action plan routes to them.
+- `tracker.py add` puts a row in the plan between audits. `monitor.py due --folder` lists one client. `report.py --answers` prints stored answers in full.
+- Three more skills from marketingskills: `referrals` (review requests and replies), `analytics`, `cro`.
 
 ### Changed
+- **A first audit costs about $1.50 to $2.50, not the $4 to $5 the docs said.** The end-to-end run measured $1.35.
+- **The AI panel stops before spending** when its estimate is over `--max-usd` ($3 unless raised).
+- The panel's review file now includes answers to the branded questions, where wrong facts about a business turn up most, with longer excerpts. Every panel summary states its market and its limits.
 - The README is a short front page; the manual moved to `docs/` (install, setup, workflow, reference, troubleshooting), with no words lost.
 - Every script declares its Python version and packages inline, so one short command (`uv run --quiet <script>`) runs it from any folder. This fixes scripts failing, and leaving a `.venv` behind, when run inside a client's own Python project.
-- The access email asks for Business Profile access, the Search generative AI features setting and review sites. The full analysis checks images, snippet controls and hreflang, and lists what only a signed-in person can read.
+- The access email asks for Business Profile access, the Search generative AI features setting and review sites, and the onboarding skill now finishes it for the client's own stack. The full analysis checks images, snippet controls and hreflang, and lists what only a signed-in person can read.
 - CI runs on macOS as well as Linux, and a second job runs the whole installer weekly. Native Windows stops with instructions for WSL.
 
 ### Fixed
+- Found by running the kit from zero on a real site: the results-page check dropped every AI Overview source; the connect step printed no GA4 channels and didn't say when GA4 data covered only part of the period; the crawler check in onboarding read a redirect as a block; audit passes could end without writing their findings; the score rule could not be applied when a check was blocked; a firewall page was read as "not this business"; client-owned plan rows never showed as waiting on the client.
 - 37 findings from a second, uncapped code review, each with a regression test. Among them: a monitoring run on a folder that was never enabled could start a paid panel; a client folder with a similar name could be written to; a secret-looking value in a path was hidden where a real key was not.
 - claude-seo's runtime was reported broken when a script was started through uv, because a different Python came first on the path.
 

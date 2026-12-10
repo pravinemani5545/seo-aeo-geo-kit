@@ -165,7 +165,7 @@ This is the "backlinks and authority" work. It is the slowest part, it is the pa
 - **Who:** you find them and draft the pitch; the list's editor decides.
 - **Helps:** GEO, more than anything else on this page that has been studied. In 750 prompts, "best X" lists were 43.8% of the kinds of page ChatGPT cited, and a higher place on the list went with being recommended ([Ahrefs, 2025](https://ahrefs.com/blog/best-lists-research/)). AEO and SEO indirectly, since the same pages rank for "best" searches.
 - **Evidence:** studied.
-- **In the kit:** the AI panel's "Sources engines use" section lists the exact pages the engines cited for this client's buyer questions. That is the target list; work it top down.
+- **In the kit:** the AI panel's "Sources engines use" section lists the exact pages the engines cited for this client's buyer questions. That is the target list; work it top down. The optional `search-research` skill turns it into ranked findings (a list to join, a thread to answer, a competitor's page to beat) and remembers them from month to month.
 - **The shortcut the kit refuses:** writing your own "best X" page with the client first. In one before-and-after test, 82% of a new brand's new mentions came in answers citing its own pages, with no control group, and 43% of the answers citing those pages still left the brand out ([Ahrefs, 2026](https://ahrefs.com/blog/self-promotional-content-ai-seo-experiment/)). It can work for a while and it is a claim about yourself dressed as a review. A fair comparison page that says who each option suits, the client included, is fine and `competitors` writes those.
 
 ### Press and other earned mentions

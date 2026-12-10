@@ -86,6 +86,7 @@ About three hours of the client's or your time a week; Claude does the analysis 
 |---|---|---|---|
 | Monday (scheduled) | This week vs last: Google clicks, Google's AI features, tracked keywords that dropped, top pages' index status, sitemaps, GA4 visits and key events, Bing clicks, `noindex` and no-snippet tags, robots.txt, crawler access | `search-monitoring` | `monitoring/<date>-weekly.md`, alerts only when something changed |
 | Monday | Read the alerts and the due list. For pages changed last week, an optional before and after by hand | `search-monitoring`; `seo-drift` | Fixes added to the tracker |
+| Monday | Optional: "what should we build this week?" One thing to build, one to fix, one off the site, each with its evidence | `search-research` | The chosen ones become tracker rows |
 | Tuesday | One content task from the tracker: a new page, asset or rewrite | `action-plan`, `seo-content-brief`, `seo-content`, `seo-geo` | Page live, indexing requested, row marked done |
 | Wednesday | Two link actions | `link-building`, `directory-submissions` | Two submissions, logged |
 | Monthly (scheduled) | The tracked AI prompts, within the client's cap (about $0.95 for 20 questions on the five default engines) | `search-monitoring`, `ai-visibility` | Named and cited vs last run, with a verdict on each change |
@@ -105,6 +106,7 @@ Ranked by impact for a typical client. Unmarked skills come from [claude-seo](ht
 | 3 | `seo-google` | Search Console clicks, positions and movers; URL inspection; speed data | Weekly |
 | 4 | `ai-visibility` (kit) + `ai-seo` (mkt) | Who AI engines name and cite for buyer questions; what to change | Monthly |
 | 4b | `action-plan`, `search-monitoring`, `search-reporting` (kit) | Work the plan with a tracker; weekly checks and alerts; monthly reports and QBRs | Every week |
+| 4b | `search-research` (kit, optional) | What to build next, from the site's own searches and the pages the AI engines cite | Weekly pick, monthly refresh |
 | 4c | `site-migration` (kit) | A redesign, platform change or domain move without losing the traffic: baseline, redirect map, checks, the weeks after | Whenever the site itself changes |
 | 5 | `seo-content-brief` + `seo-content` | Briefs from real queries; E-E-A-T and quality review | Every page |
 | 6 | `seo-geo` | Quotable passages, AI crawler access, citability | Every page |

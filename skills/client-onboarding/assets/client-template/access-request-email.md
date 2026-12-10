@@ -2,8 +2,8 @@ Subject: Access needed to start your SEO and AI search work
 
 Hi <name>,
 
-To start, we need access to a few tools. Each takes about a minute, and none of them gives us
-access to your billing.
+To start, we need access to a few tools. Each takes about a minute. We ask for read access
+wherever reading is enough, and we never change anything without asking you first.
 
 1. Google Search Console: Settings > Users and permissions > Add user.
    Add both, with Full permission:
@@ -30,5 +30,5 @@ access to your billing.
 Reply once it's done and we'll send the baseline report within two weeks.
 
 Thanks,
-<your name>
+{{SENDER_NAME}}
 {{AGENCY_NAME}}

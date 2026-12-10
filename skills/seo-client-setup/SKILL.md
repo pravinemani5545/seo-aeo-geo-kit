@@ -101,7 +101,7 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
    ```
    It sorts every query the site appeared for into four lists, most impressions first:
    - **Questions people type** (typed as a question, or seven words or longer). Search Console's API gives no queries for Google's AI features, so these are the nearest evidence of what people ask an AI assistant: the raw material for `prompts.csv`. If someone can sign in to Search Console, ask them to read out the AI query groups in its Insights report as well; that screen has no API.
-   - **Buying searches** (best, vs, cost, reviews, near me): the raw material for `keywords.csv`.
+   - **Buying searches** (best, vs, cost, reviews, near me): the raw material for `keywords.csv`. The list is made by words, so it needs your judgment: "vs" between two concepts (tcp vs udp) is a study question, not a purchase. Leave those out.
    - **Other non-brand searches** and **brand searches**.
    Note the buying words this market uses beyond the built-in list (course, training, clinic, software) and look for them in the "other" list.
    **A new site, or one with almost no search history** (fewer than about twenty non-brand queries): the lists above will be thin, so add researched demand. Use `seo-dataforseo` for keyword ideas with volume, difficulty and intent for the offer and the market. It is paid per lookup: say the estimate and get the user's yes first. Put `researched, no Search Console history yet` in the notes column of every keyword that comes from it, and keep the People Also Ask questions from the next step as the main source for buyer questions.
@@ -121,7 +121,7 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
    Write `competitors.txt`: confirmed domains one per line under `#` group headings, and unconfirmed names as comments. Leave out directories, job boards, Reddit and Quora; they're channels, not competitors.
 5. **Buyer questions.** Write `prompts.csv` with the header `question,intent,priority,group`, the format the ai-visibility panel reads. Write 20 questions unless the user asks for 40.
    - **Phrasing:** each question is how a person would ask an AI assistant, in their words: "best bookkeeping course in Canada", "how much does bookkeeping training cost in Toronto".
-   - **Evidence:** each one traces to a real Search Console query, a People Also Ask question or the results page. Don't invent demand.
+   - **Evidence:** each one traces to a real Search Console query, a People Also Ask question or the results page. Don't invent demand. `prompts.csv` has no column for the trace, so keep it beside the other setup files, in `audits/<date>-setup/baseline-inputs-evidence.md`: one line a question, with the search or page it came from.
    - **Mix for 20:** about 8 `best-of` ("best X in <market>", "X course online"), 3 `cost`, 3 `branded` ("is <brand> legit", "<brand> reviews"), 2 `compare`, and 4 `how-to` questions that lead to the offer ("how to become…", "is X worth it"). Use `rules` for questions about regulations or eligibility. Branded questions are reported apart and never count toward visibility.
    - **Priority:** 1 for the closest to a purchase and for reputation risks, 2 for the rest of the core, 3 for nice-to-track.
    - **Group:** `core`, or a section name when one brand has several offers (for example `health`, `media`).
@@ -129,7 +129,7 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
    - **Once used, never reword a question.** Runs are compared question by question, so add new ones at the end instead.
 6. **Tracked keywords.** Write `keywords.csv` with the header `keyword,page,priority,notes`: 10 to 30 searches the client most wants to rank for.
    - **Source:** the non-brand buying searches from step 2 and step 3, written exactly as Search Console shows them (lowercase), because reports match them to Search Console queries word for word.
-   - **Page:** the page meant to rank for it. A keyword with no page is a content gap: say so in `notes`.
+   - **Page:** the page meant to rank for it, as a full URL the way Search Console shows it. A keyword with no page is a content gap: say so in `notes`. Reports follow the keyword, not the page: the position shown is the site's best result for that search, which for a local search can be the Business Profile's link.
    - **Priority:** 1 for the money searches (monitoring alerts when one drops 5 positions or leaves the top 10), 2 and 3 for the rest.
    - Reports show each keyword's position month on month; like the questions, keep the list stable and add to the end.
 7. **Where files go.**

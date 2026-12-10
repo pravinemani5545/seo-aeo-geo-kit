@@ -2,7 +2,7 @@
 
 For people and coding agents who change the kit. Using the kit is covered by the [README](README.md) and the [manual](docs/README.md).
 
-Install with `./install.sh --link --skip-third-party`: the seven kit skills become symlinks into your checkout, so every edit is a git change.
+Install with `./install.sh --link --skip-third-party`: the eight kit skills become symlinks into your checkout, so every edit is a git change.
 
 ## Layout
 
@@ -13,7 +13,7 @@ Install with `./install.sh --link --skip-third-party`: the seven kit skills beco
 | `install.sh` | Installs the pinned third-party packs and the kit's skills, and creates the user's config files |
 | `tests/` | `test_kit.py` (unit tests), `smoke.sh` (every script end to end in a throwaway home; CI runs it), `make_sample.py` (builds `docs/sample/`), `fixtures/` |
 | `evals/` | Routing cases (which skill a request should load) and behavior cases (what Claude then does with the scripts, on a made-up client) |
-| `docs/` | The manual (install, setup, workflow, reference, troubleshooting), the playbook, what happens outside the repo, the capability map, the references, the sample report |
+| `docs/` | The manual (install, setup, workflow, reference, troubleshooting), the playbook, what happens outside the repo, the capability map, the references, the sample report, the flow diagram (`flow.excalidraw` and the PNG the README shows; re-render the PNG after changing the source) |
 
 ## Rules
 
@@ -35,7 +35,7 @@ Install with `./install.sh --link --skip-third-party`: the seven kit skills beco
 ```bash
 bash tests/smoke.sh                       # unit tests (they also check every link between the docs), every script, the installer, the plugin layout; all without accounts
 claude plugin validate --strict .         # the manifests and frontmatter, as Claude Code reads them
-claude plugin eval . --ablation none      # only after changing a description: costs model usage
+claude plugin eval . --ablation none --tag routing   # only after changing a description: costs model usage
                                           # after changing what a skill tells Claude to do, the behavior cases too (evals/README.md)
 ```
 
@@ -53,7 +53,7 @@ Then search the staged files for anything personal.
    CLAUDE_CONFIG_DIR=$T/b claude plugin install seo-aeo-geo-kit --marketplace "$PWD"
    (mkdir -p $T/c && cd $T/c && HOME=$T/c DISABLE_TELEMETRY=1 npx --yes skills add "$OLDPWD" --skill '*' -g -a claude-code -y)
    ```
-   Each must end with the seven kit skills in place and `setup_check.py --init` running from the installed copy.
+   Each must end with the eight kit skills in place and `setup_check.py --init` running from the installed copy.
 5. Tag `vX.Y.Z` and publish a GitHub release with the changelog entry. `claude plugin tag` adds the `seo-aeo-geo-kit--vX.Y.Z` tag the plugin system uses for version constraints.
 
 ## Moving a third-party pin

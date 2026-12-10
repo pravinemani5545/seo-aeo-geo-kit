@@ -21,7 +21,7 @@ cd seo-aeo-geo-kit
 
 Then restart Claude Code and say **"check my SEO setup"**. It creates your config files and lists what is left to do, in order.
 
-Two other routes install the same seven skills:
+Two other routes install the same eight skills:
 
 | Route | Command |
 |---|---|
@@ -36,7 +36,7 @@ Two other routes install the same seven skills:
 
 ## What you get
 
-Seven skills of the kit's own, which Claude Code loads on its own when a request matches:
+Eight skills of the kit's own, which Claude Code loads on its own when a request matches:
 
 | Skill | What it does |
 |---|---|
@@ -46,12 +46,13 @@ Seven skills of the kit's own, which Claude Code loads on its own when a request
 | `action-plan` | Turns an audit's plan into a live tracker and works through it: the right skill for each row, your approval, a live re-check, a work log |
 | `search-monitoring` | A free weekly check (Google clicks, Google's AI features, tracked keywords, index status, crawler access), the monthly AI panel inside a spending cap, AI crawler hits from server logs, alerts, and a list of what's due across clients |
 | `search-reporting` | Targets, the monthly client report and the quarterly business review, as a PDF with charts. Includes Google's own count of clicks and impressions from its AI features, and site speed for real visitors |
+| `search-research` | Optional. Finds what to build next: keyword research from Search Console, the questions people ask, and the exact pages the AI engines cite, as one ranked list that says what to build for each line. Free, and made to be run every week |
 | `site-migration` | Keeps search traffic through a redesign, a platform change or a domain move: a baseline of every URL worth protecting, a checked redirect map, every redirect tested on staging and at launch, and a watch on the weeks after |
 
 Plus:
 - `install.sh`, which installs the kit and the three open-source skill packs it builds on, at pinned versions: [claude-seo](https://github.com/AgriciDaniel/claude-seo) (the audit passes and Google tooling), [claude-blog](https://github.com/AgriciDaniel/claude-blog) (writing) and 16 skills from [marketingskills](https://github.com/coreyhaines31/marketingskills). Details in [THIRD_PARTY.md](THIRD_PARTY.md).
 - A client folder template, config examples, [the playbook](docs/playbook.md), a test suite and evals.
-- A plugin manifest, so the seven skills also install through Claude Code's plugin system or `npx skills add`.
+- A plugin manifest, so the eight skills also install through Claude Code's plugin system or `npx skills add`.
 
 What the kit measures, and where each number comes from:
 
@@ -68,22 +69,57 @@ What the kit measures, and where each number comes from:
 
 ## How it works
 
-You set up once. Then each client goes through the same ten steps, and every step is a plain request to Claude:
+![How the kit runs a search engagement: set up once, six steps for each new client, then a weekly loop of check, pick, build and verify, with monthly and quarterly work on top](docs/flow.png)
+
+*The source is [docs/flow.excalidraw](docs/flow.excalidraw); open it at excalidraw.com to change it.*
+
+There are three parts: what you do once, what you do once for each client, and the loop that repeats. Every step is a plain request to Claude; the skill that handles it loads by itself.
+
+### Once, then once for each client
 
 | # | Step | You say | You get |
 |---|---|---|---|
+| 0 | Set up (once, about an hour) | "check my SEO setup" | Your keys, the Google service account and the skill packs, each checked live |
 | 1 | Onboard | "onboard https://client.com as a client" | A client folder, context files, an access-request email |
 | 2 | Access | (you send the email) | The client grants Search Console, GA4, their CMS |
 | 3 | Connect | "client.com sent access" | Each connection proved with real data |
 | 4 | Baseline inputs | "draft buyer questions, keywords and competitors" | The questions and searches every later run is compared on |
 | 5 | Full analysis | "run the full analysis for client.com" | Audit report, first AI panel, an action plan with owners |
 | 6 | Targets | "set targets for client.com" | Measured baselines and agreed targets |
-| 7 | Act | "work on the action plan" | Each fix drafted, approved by you, re-checked live, logged |
-| 8 | Monitor | "what's due?" / "schedule the checks" | A weekly check, a monthly AI panel, alerts |
-| 9 | Report | "the November report for client.com" | A PDF report and a cover email draft |
-| 10 | Re-audit | "re-audit client.com" | What was fixed, what is open, what is new |
 
-[docs/workflow.md](docs/workflow.md) describes every step: what happens, what you approve, what is written, what it costs, plus a worked 90-day example.
+### The loop that repeats
+
+This is where the results come from. One small, reviewable change at a time, each one approved by you, checked live and logged.
+
+**Every week** (about three hours of a person's time):
+
+| When | You say | What happens | Skill |
+|---|---|---|---|
+| Monday | "what's due?" | The weekly check has run (by itself, if you scheduled it). You read its alerts and the list of what each client needs next. An alert that is real becomes a row in the plan | `search-monitoring` |
+| Monday | "what should we build this week?" | Three candidates with their evidence: one thing to build, one thing to fix, one action off the site. They come from the plan's next rows, or from research into what people search and what the AI engines cite | `action-plan`, `search-research` (optional) |
+| During the week | "work on the action plan" | Each chosen row goes to the skill that does that kind of work. You see the diff or the draft before anything ships. Outreach stays a draft until you say send | `action-plan` and the skills it routes to |
+| When it's live | "mark 4 done" | The row is marked done with its proof, checked live, sent for indexing and written to the work log. The page is then left alone for 28 days, so the next report can tell what the change did | `action-plan` |
+
+**Every month:**
+
+| What | You say | Cost |
+|---|---|---|
+| The AI panel runs again on the same questions, and says whether any change is real | (it runs inside the weekly job once a client is enabled) or "run the AI panel" | About $0.95 |
+| Research is refreshed, so the list of what to build reflects the new answers | "refresh the research" (optional) | Free |
+| The client report: results against targets, what was done, what is next, what you need from them | "the November report for client.com" | Free |
+| Someone signed in reads the Search Console screens that have no API | (the due list raises it) | Free |
+
+**Every quarter:** "re-audit client.com", then "the Q4 review for client.com": what was fixed, what is still open, what is new, and next quarter's targets.
+
+**When the site itself changes** (a redesign, a new platform, a new domain): "we're relaunching the site", and `site-migration` keeps the traffic through it.
+
+### What runs by itself, and what is optional
+
+- **By itself:** nothing, until you ask. "Schedule the checks" installs one weekly job that runs the free check for every enabled client and the monthly panel inside each client's cap. Everything else is raised by "what's due?" and waits for you.
+- **Optional:** research, the schedule, the monthly panel, the site-move skill. The kit doesn't force a way of working. The one fixed thing is that work goes through the plan (`tracker.csv`), because that is what makes the reports and the next audit true. A plan you write by hand works exactly like one the audit wrote.
+- **Never automatic:** publishing, deploying, sending, and any change in an account.
+
+[docs/workflow.md](docs/workflow.md) describes every step: what happens, what you approve, what is written, what it costs, plus a worked 90-day example. Some of what moves search results happens off the site and can't be done from a repo; that is in [docs/outside-the-repo.md](docs/outside-the-repo.md).
 
 ## Quick start
 
@@ -98,7 +134,7 @@ You set up once. Then each client goes through the same ten steps, and every ste
 | Item | Cost |
 |---|---|
 | A Claude plan with Claude Code | From $20 a month; weekly client work fits the $100 plan better |
-| DataForSEO, for the AI panel and Google results | Pay as you go, $50 minimum top-up. A first audit is about $4 to $5; a typical month after that is about $2.50 a client |
+| DataForSEO, for the AI panel and Google results | Pay as you go, $50 minimum top-up. A first audit is about $1.50 to $2.50; a typical month after that is about $1.50 a client |
 | Google Search Console, GA4, PageSpeed and Bing APIs | Free |
 | Everything else (weekly checks, reports, the tracker) | Free |
 

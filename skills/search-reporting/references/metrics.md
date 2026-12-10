@@ -27,7 +27,7 @@ GA4's Organic Search channel is every search engine, not only Google, so these r
 | `avg_position` | Impression-weighted average position | Search Console API | Lower |
 | `queries_top3` | Queries the site appeared for whose average position rounds to 3 or better | Search Console API (up to 25,000 queries) | Higher |
 | `queries_top10` | The same, for position 10 or better (includes the top 3) | Search Console API | Higher |
-| `tracked_top10` | Keywords in `keywords.csv` whose average position rounds to 10 or better | Search Console API | Higher |
+| `tracked_top10` | Keywords in `keywords.csv` whose average position rounds to 10 or better. The position is the site's best result for that search, whichever page it is; for a local search that can be the Business Profile's link to the site | Search Console API | Higher |
 | `bing_clicks` | Bing clicks, summed over the account's sites for the domain. Bing keeps about six months | Bing Webmaster API | Higher |
 | `referring_domains` | Referring domains from DataForSEO's backlinks summary (about $0.02 a run; only with `--links`) | DataForSEO | Higher |
 | `cwv_lcp_ms`, `cwv_inp_ms`, `cwv_cls` | Core Web Vitals as real visitors had them: the 75th percentile of Largest Contentful Paint (ms), Interaction to Next Paint (ms) and Cumulative Layout Shift for the whole site, over the 28 days ending inside the period. Phones when Chrome has enough phone visits, else every device. Good is 2,500 ms, 200 ms and 0.1 or less. Missing for a small site (Chrome publishes nothing) and for periods more than about nine months back | Chrome UX Report History API, with the Google API key | Lower |

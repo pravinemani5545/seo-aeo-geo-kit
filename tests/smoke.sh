@@ -24,7 +24,7 @@ uv run --quiet "$KIT/tests/test_kit.py"
 echo "== installer: syntax, then the kit skills into an empty home"
 bash -n "$KIT/install.sh"
 "$KIT/install.sh" --skip-third-party > "$TMP/install.log"
-for s in seo-client-setup client-onboarding ai-visibility action-plan search-monitoring search-reporting site-migration; do
+for s in seo-client-setup client-onboarding ai-visibility action-plan search-monitoring search-reporting site-migration search-research; do
   test -f "$SK/$s/SKILL.md" || { echo "missing skill $s"; exit 1; }
 done
 test -f "$HOME/.config/seo-aeo-geo-kit/agency.json"
@@ -34,7 +34,7 @@ test ! -e "$SK/seo-client-setup/references/setup-facts.md"   # an operator's own
 echo "== every script answers --help"
 for script in seo-client-setup/scripts/{setup_check,connect_site,query_evidence,serp_landscape,verify_domains,ai_panel_prep}.py \
               action-plan/scripts/tracker.py search-monitoring/scripts/{monitor,crawler_hits}.py \
-              search-reporting/scripts/{targets,report_data}.py client-onboarding/scripts/new_client.py site-migration/scripts/migration.py; do
+              search-reporting/scripts/{targets,report_data}.py client-onboarding/scripts/new_client.py site-migration/scripts/migration.py search-research/scripts/research.py; do
   $PY "$SK/$script" --help > /dev/null || { echo "--help failed: $script"; exit 1; }
 done
 uv run --quiet "$SK/search-reporting/scripts/render.py" --help > /dev/null
@@ -82,13 +82,16 @@ grep -q "2026-01-22" "$C/tracker.csv"   # Critical row 1 defaults to 7 days afte
 echo "== AI panel: dry run, scoring with a comparison, review file"
 cp -R "$KIT/tests/fixtures/panel/." "$C/"
 (cd "$C" && $PLAIN "$SK/ai-visibility/scripts/panel.py" . --dry-run > "$TMP/dry.txt")
+# a real run stops before spending (and before it needs a key) when the estimate is over the cap
+if (cd "$C" && $PLAIN "$SK/ai-visibility/scripts/panel.py" . --max-usd 0.01 > "$TMP/cap.txt" 2>&1); then echo "the panel ran past its cap"; exit 1; fi
+grep -q "Stopped before spending" "$TMP/cap.txt"
 grep -q "7 questions, 35 calls" "$TMP/dry.txt"
 grep -qF 'estimate $' "$TMP/dry.txt"
 $PLAIN "$SK/ai-visibility/scripts/report.py" "$C" 2026-02-10 --compare 2026-01-10 --json --review > "$TMP/panel.txt"
 grep -q "Named in 10 of 13" "$TMP/panel.txt"
 grep -q "likely real" "$TMP/panel.txt"
 test -f "$C/audits/2026-02-10/panel-summary.json"
-test "$(wc -l < "$C/audits/2026-02-10/panel-review.csv" | tr -d ' ')" = "13"   # header + 12 answers naming the brand
+test "$(wc -l < "$C/audits/2026-02-10/panel-review.csv" | tr -d ' ')" = "15"   # header + 14 answers naming the brand (10 scored, 2 branded, 2 AI Overviews)
 
 echo "== AI crawler hits from a server log"
 uv run --quiet "$SK/search-monitoring/scripts/crawler_hits.py" "$KIT/tests/fixtures/access.log" --folder "$C" > "$TMP/crawl.txt"
@@ -121,10 +124,22 @@ grep -q "undecided (1)" "$TMP/map.txt"
 printf 'old_url,new_url,note\nhttps://acme.example/old,https://acme.example/new,\nhttps://acme.example/about,same,\n' > "$C/migration/redirects.csv"
 $MIG map-check "$C" | grep -q "The map is ready to test"
 
+echo "== research: this week's pick comes from the saved list, and a chosen line becomes a tracker row"
+RS="$PY $SK/search-research/scripts/research.py"
+mkdir -p "$C/research/2026-10-01"
+printf 'id,group,lens,kind,key,page,weight,evidence,build,skill,first_seen,runs,status\nk00001,fix,keywords,striking-distance,dental implants cost,https://acme.example/implants,900,"position 8.4, 900 impressions",Improve the page that already ranks,seo-page,2026-10-01,1,new\ns00002,elsewhere,sources,list-to-join,healthlist.example/best-dentists,,2,Cited in 2 answers,Ask for a place on this list,link-building,2026-10-01,1,new\n' > "$C/research/2026-10-01/opportunities.csv"
+$RS pick "$C" > "$TMP/pick.txt"
+grep -q "dental implants cost" "$TMP/pick.txt"
+$RS add "$C" k00001 --owner Claude > "$TMP/research-add.txt"
+grep -q "research:k00001" "$C/tracker.csv"
+$RS pick "$C" > "$TMP/pick2.txt"
+if grep -q "dental implants cost" "$TMP/pick2.txt"; then echo "a line already in the plan was picked again"; exit 1; fi
+
 echo "== monitoring: due list, enabling, schedule preview"
 M="$PY $SK/search-monitoring/scripts/monitor.py"
 $M due > "$TMP/due.txt"
 grep -q "acme" "$TMP/due.txt"
+grep -q "Research" "$TMP/due.txt"                            # a folder that uses research is reminded a month later
 $M enable "$C" --panel-max 2 --engines chatgpt,aio > "$TMP/enable.json"
 grep -q '"panel_engines": "chatgpt,aio"' "$TMP/enable.json"
 $M list > "$TMP/list.txt"

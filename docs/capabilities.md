@@ -10,7 +10,7 @@ On this page: [How to read it](#how-to-read-it) · [Setup and access](#setup-and
 
 | Mark | Means |
 |---|---|
-| **kit** | One of this repo's seven skills. Its scripts are in `skills/<name>/scripts/` |
+| **kit** | One of this repo's eight skills. Its scripts are in `skills/<name>/scripts/` |
 | `seo-*` | [claude-seo](https://github.com/AgriciDaniel/claude-seo), installed by `install.sh` |
 | `blog-*` | [claude-blog](https://github.com/AgriciDaniel/claude-blog), installed by `install.sh` |
 | (mkt) | [marketingskills](https://github.com/coreyhaines31/marketingskills), 16 of its skills installed by `install.sh` |
@@ -36,6 +36,7 @@ Paid means DataForSEO spend. Every paid step prints an estimate first and stops 
 |---|---|---|
 | Buyer questions to track in AI answers | **kit** `seo-client-setup` | Drafted from the questions people already type into Google (Search Console) and live results |
 | Keywords to track | **kit** `seo-client-setup` | From the site's own Search Console queries |
+| What to build next, every week: searches within reach, searches with no strong page, pages losing clicks, questions people ask, the pages the AI engines cite | **kit** `search-research` | Optional. Free: it reads Search Console and the stored AI answers, and says what to build for each finding |
 | Keyword research for topics the site doesn't rank for yet: volume, difficulty, intent | `seo-dataforseo` | Paid per lookup. The baseline step uses it for a new site with no search history |
 | Competitor list, each domain confirmed | **kit** `seo-client-setup` | About $0.02 for the live Google results |
 | Competitor teardown | `competitor-profiling`, `reverse-engineer-marketing` (mkt) | |
@@ -97,6 +98,7 @@ Paid means DataForSEO spend. Every paid step prints an estimate first and stops 
 | Measure whether ChatGPT, Google AI Mode, Perplexity, Gemini (and Claude) name, cite and recommend the brand, with intervals | **kit** `ai-visibility` | About $0.95 for 20 questions on the five default engines |
 | Is a change between two runs real | **kit** `ai-visibility` | A verdict on every change |
 | Who is named instead, and which sources the engines draw on | **kit** `ai-visibility` | The target list for the outside work |
+| What to do about each source the engines cite (a list to join, a thread to answer, a competitor's page to beat) | **kit** `search-research` | Optional. From the same stored answers |
 | Wrong facts about the brand in answers | **kit** `ai-visibility` (review step), then `ai-seo` (mkt) and the page or listing at fault | |
 | Can AI crawlers reach the site | **kit** `search-monitoring` (weekly), `seo-geo`, `seo-agentic` | |
 | Do AI crawlers and assistants really fetch it | **kit** `search-monitoring` (`crawler_hits.py`) | From server logs the owner exports |
@@ -180,9 +182,10 @@ All of it is done by people. The kit finds the targets, drafts, tracks and measu
 
 | Job | Done by | Notes |
 |---|---|---|
-| The full analysis: every audit pass, the AI panel, verification, one plan with owners | **kit** `seo-client-setup` | About $4 to $5 |
+| The full analysis: every audit pass, the AI panel, verification, one plan with owners | **kit** `seo-client-setup` | About $1.50 to $2.50 |
 | Turn the plan into a tracker and work each row with approval and a live re-check | **kit** `action-plan` | |
 | A work log that feeds the reports | **kit** `action-plan` | |
+| A row added between audits: an alert, a research pick, a client request | **kit** `action-plan` (`tracker.py add`) | |
 | Rules that hold whichever skill is loaded | The client folder's `CLAUDE.md` | Written by `client-onboarding` |
 | Proposals, pricing, contracts, invoicing | Not built | |
 | Sending anything to a client | **Person** | Reports and emails are drafts |
@@ -200,6 +203,7 @@ Three packs written by different people cover some jobs twice. The kit's procedu
 | A brief | `seo-content-brief` | `blog-brief` | `blog-brief` when the page is a blog post |
 | Clusters | `seo-cluster` | `blog-cluster` | Same reason |
 | Comparison pages | `competitors` (mkt) | `seo-competitor-pages` | Either; the rule about "best of" lists applies to both |
+| What to write next | **kit** `search-research` | `blog-strategy`, `content-strategy`, `seo-plan` | From this site's measured searches and cited sources, where the others start from a template. Use them to shape a plan once you know what is worth building |
 | Strategy | `seo-plan` | `content-strategy` (mkt), `blog-strategy` | Its forecast table is dropped: nothing a client sees carries a forecast |
 | Brand voice | `.agents/product-marketing.md` | claude-blog's `BRAND.md` and `VOICE.md` | The blog skills are pointed at the client's context file |
 | Advice on llms.txt, FAQ markup, buying links, self-written "best of" lists | The kit's rules: no | `ai-seo`, `link-building`, `directory-submissions` suggest some of these | [THIRD_PARTY.md](../THIRD_PARTY.md) lists each disagreement |

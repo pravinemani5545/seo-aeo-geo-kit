@@ -22,7 +22,7 @@ from pathlib import Path
 
 KIT = Path(__file__).resolve().parent.parent
 FIXTURES = KIT / "tests" / "fixtures"
-for skill in ("seo-client-setup", "ai-visibility", "action-plan", "search-monitoring", "search-reporting", "site-migration"):
+for skill in ("seo-client-setup", "ai-visibility", "action-plan", "search-monitoring", "search-reporting", "site-migration", "search-research"):
     sys.path.insert(0, str(KIT / "skills" / skill / "scripts"))
 
 import ai_panel_prep  # noqa: E402
@@ -35,6 +35,7 @@ import migration  # noqa: E402
 import panel  # noqa: E402
 import report  # noqa: E402
 import report_data  # noqa: E402
+import research  # noqa: E402
 import search_data as sd  # noqa: E402
 import tracker  # noqa: E402
 
@@ -218,7 +219,8 @@ def test_review_file_round_trip():
         _, s = report.build(folder, "2026-02-10", None, cfg, do_review=True)
         path = tmp / "p" / "audits" / "2026-02-10" / "panel-review.csv"
         rows = list(report.read_review(str(path)).values())
-        assert len(rows) == 12 and all(r["excerpt"] for r in rows) and s["review"] is None     # 10 assistant answers + 2 AI Overviews
+        assert len(rows) == 14 and all(r["excerpt"] for r in rows) and s["review"] is None     # 10 scored answers + 2 branded + 2 AI Overviews
+        assert sum(1 for r in rows if r["question"] == "is acme dental good") == 2             # wrong facts turn up in branded answers: reviewed too
         lines = path.read_text().splitlines()
         edited = [lines[0]] + [ln.replace(",0,,,,", ",0,recommended,,,", 1) for ln in lines[1:]]
         edited[1] = edited[1].replace("recommended,,,", "mentioned,wrong,says we open Sundays,", 1)
@@ -227,6 +229,9 @@ def test_review_file_round_trip():
         rev = s["review"]
         assert rev["reviewed"] == rev["named"] == 10 and rev["verdicts"]["mentioned"] == 1 and rev["recommended"]["k"] == 9
         assert len(rev["wrong_facts"]) == 1 and rev["wrong_facts"][0]["note"] == "says we open Sundays"
+        text, _ = report.build(folder, "2026-02-10", None, cfg, do_review=False)
+        assert "Market: " in text and "no account and no history" in text                       # every summary says where and how it was asked
+        assert report.top({"b": 2, "a": 2, "c": 5}) == [("c", 5), ("a", 2), ("b", 2)]           # ties always in the same order
     finally:
         shutil.rmtree(tmp)
 
@@ -566,7 +571,7 @@ def test_the_repo_installs_as_a_plugin_and_follows_the_agent_skills_spec():
     assert re.search(r"^## \[?" + re.escape(version) + r"\b", changelog, re.M), "CHANGELOG.md has no entry for the plugin version"
     allowed = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}      # the Agent Skills spec
     skills = sorted(d for d in (KIT / "skills").iterdir() if d.is_dir())
-    assert len(skills) == 7
+    assert len(skills) == 8
     for folder in skills:
         text = (folder / "SKILL.md").read_text(encoding="utf-8")
         fm = frontmatter(text)
@@ -1091,6 +1096,180 @@ def test_every_link_between_the_docs_lands_on_a_real_page_and_heading():
             elif anchor and where.suffix == ".md" and anchor not in anchors.get(where, {anchor}):
                 broken.append(f"{doc.relative_to(KIT)}: {target} (no such heading)")
     assert not broken, "\n" + "\n".join(broken)
+
+
+def test_findings_from_the_end_to_end_run_stay_fixed():
+    import serp_landscape
+    import verify_domains
+    # Google wraps most AI Overview links: the site is then known from `source`, a domain or a name
+    wrapped = {"url": "https://www.google.com/goto?url=abc", "domain": "www.google.com"}
+    parsed = serp_landscape.parse([{"type": "ai_overview", "references": [
+        {**wrapped, "source": "Coursetakers.com", "title": "Best courses"}, {**wrapped, "source": "Toronto Public Library"},
+        {"url": "https://www.site.example/page", "domain": "www.site.example", "title": "A page"}, {**wrapped, "source": "Google"}]}])
+    assert parsed["ai_overview"] and parsed["ai_overview_sources"] == [
+        {"domain": "coursetakers.com", "title": "Best courses"}, {"domain": None, "title": "Toronto Public Library"},
+        {"domain": "site.example", "title": "A page"}]
+    assert serp_landscape.summarize({"q": parsed})["ai_overview_sources"][0][1] == 1       # named sources are counted, never dropped
+
+    class Page:
+        def __init__(self, status, title, server=""):
+            self.status_code, self.text, self.url, self.headers = status, f"<title>{title}</title>", "https://rival.example/", {"server": server}
+    saved = verify_domains.requests.get
+    try:
+        verify_domains.requests.get = lambda *a, **k: Page(403, "Access Denied")
+        blocked = verify_domains.check("Bright Smile Clinic=rival.example")
+        assert blocked["bot_check"] and blocked["confirmed"] is None and "blocked the check" in verify_domains.render([blocked])   # proves nothing either way
+        verify_domains.requests.get = lambda *a, **k: Page(200, "Rival Dental | Springfield")
+        assert verify_domains.check("Rival Dental=rival.example")["confirmed"] is True
+        assert verify_domains.check("Bright Smile Clinic=rival.example")["confirmed"] is False
+    finally:
+        verify_domains.requests.get = saved
+
+    tmp = Path(tempfile.mkdtemp())
+    saved_reg, saved_emit = monitor.REGISTRY, monitor.emit
+    out = []
+    try:
+        monitor.REGISTRY = tmp / "monitoring.json"
+        monitor.emit = lambda rows, as_json, text: out.append(rows)
+        (tmp / "acme").mkdir()
+        (tmp / "acme" / "brand.json").write_text(json.dumps({"any_names": ["Acme"], "own_domains": ["acme.example"]}))
+
+        class Due:
+            json, folder = False, str(tmp / "acme")
+        monitor.cmd_due(Due)                                 # one client's list, from inside its folder, wherever the folder is
+        assert out[-1] and {r["client"] for r in out[-1]} == {"acme"}
+        row = tracker.add_row(tmp / "acme", "Fix the booking form", "high", "Claude", evidence="monitoring/2026-12-07-weekly.md")
+        assert row["id"] == "A1" and row["status"] == "open" and row["due"]
+        assert tracker.add_row(tmp / "acme", "Second thing", "low")["id"] == "A2"
+    finally:
+        monitor.REGISTRY, monitor.emit = saved_reg, saved_emit
+        shutil.rmtree(tmp)
+
+
+def _qp(query, page, impressions, clicks, position):
+    return {"query": query, "page": page, "impressions": impressions, "clicks": clicks, "position": position}
+
+
+def test_keyword_research_reads_search_console_by_rule_not_by_guess():
+    site = "https://www.acme.example"
+    top = [_qp(f"easy win {i}", f"{site}/p{i}", 200, 20, 2.0) for i in range(8)]                 # the site's own usual click-through: 10%
+    now = top + [
+        _qp("dental implants cost", f"{site}/implants", 900, 9, 8.4),                               # within reach of page one
+        _qp("emergency dentist open now", f"{site}/", 400, 0, 34.0),                                # shown, with no strong page
+        _qp("teeth whitening", f"{site}/whitening", 500, 5, 1.5),                                   # top three, a tenth of the usual clicks
+        _qp("acme dental reviews", f"{site}/", 5000, 900, 1.0),                                     # a brand search: left out
+        _qp("root canal", f"{site}/root-canal", 100, 1, 9.0), _qp("root canal", f"http://acme.example/treatments", 60, 0, 12.0),
+        _qp("crowns", f"https://www.acme.example/crowns", 50, 2, 6.0), _qp("crowns", "http://acme.example/crowns/#faq", 40, 1, 6.0),
+        _qp("tiny", f"{site}/tiny", 4, 0, 9.0),
+        _qp("invisalign", f"{site}/invisalign", 300, 10, 3.5)]
+    before = [_qp("invisalign", f"{site}/invisalign", 290, 40, 3.4), _qp("dental implants cost", f"{site}/implants", 300, 5, 9.0)]
+    found = {(o["kind"], o["key"]): o for o in research.keyword_opportunities(now, before, r"(?i)\bacme\b", {"dental implants cost"}, floor=30)}
+    kinds = {k for k in found}
+    assert ("striking-distance", "dental implants cost") in kinds and ("thin-or-missing", "emergency dentist open now") in kinds
+    assert ("low-ctr", "teeth whitening") in kinds and ("competing-pages", "root canal") in kinds
+    assert ("decaying-page", f"{site}/invisalign") in kinds                          # 40 clicks before, 10 now
+    assert not any("acme dental reviews" in k or k[1] == "tiny" for k in kinds)        # brand searches and noise never appear
+    assert ("competing-pages", "crowns") not in kinds                                 # http, www and #anchor are one page, not two
+    implants = found[("striking-distance", "dental implants cost")]
+    assert "Tracked keyword" in implants["evidence"] and "Rising: 300 impressions" in implants["evidence"]
+    assert implants["weight"] == 1800 and implants["page"] == f"{site}/implants"       # tracked searches rank first
+    assert "10.0%" in found[("low-ctr", "teeth whitening")]["evidence"]                # judged against the site's own median, never a borrowed curve
+    assert found[("thin-or-missing", "emergency dentist open now")]["skill"] == "seo-local"
+    builds = {q: research.build_for(q)[1] for q in ("best dentist springfield", "how much do implants cost", "whitening checklist", "what is a crown", "invisalign")}
+    assert builds == {"best dentist springfield": "competitors, link-building", "how much do implants cost": "copywriting, free-tools",
+                      "whitening checklist": "free-tools", "what is a crown": "seo-content-brief, blog-write", "invisalign": "seo-content-brief"}
+
+
+def test_prompt_and_source_research_read_the_stored_answers():
+    cfg = {"any_names": ["Acme Dental"], "own_domains": ["acme.example"], "competitors": {"Rival Dental": ["rival.example"]}}
+
+    def answer(question, engine, text, sources, fanout=None, priority="1"):
+        return {"question": question, "intent": "best-of", "priority": priority, "group": "core", "engine": engine, "run": 0, "text": text,
+                "sources": sources, "fanout": fanout or [], "error": None}
+    rows = [answer("best dentist in springfield", "chatgpt", "Rival Dental is the usual pick.",
+                   ["https://healthlist.example/best-dentists", "https://rival.example/implants", "https://www.reddit.com/r/springfield/comments/abc/dentist"],
+                   ["best dentist springfield reviews 2026", "dental implants cost"]),
+            answer("best dentist in springfield", "perplexity", "Rival Dental and Smile Co.",
+                   ["https://healthlist.example/best-dentists/", "https://rival.example/implants", "https://www.reddit.com/r/springfield/comments/abc/dentist",
+                    "https://en.wikipedia.org/wiki/Dentistry", "https://www.youtube.com/watch?v=xyz"]),
+            answer("how much do implants cost", "chatgpt", "Acme Dental lists its prices.", ["https://acme.example/pricing", "https://www.youtube.com/watch?v=xyz"]),
+            answer("how much do implants cost", "perplexity", "Acme Dental publishes a price list.", ["https://acme.example/pricing", "https://yelp.com/biz/acme"]),
+            {"question": "best dentist in springfield", "intent": "best-of", "priority": "1", "group": "core", "engine": "aio", "run": 0, "text": "Rival Dental.",
+             "sources": ["https://yelp.com/biz/acme"], "error": None,
+             "serp": {"aio": True, "own_rank": 4, "paa": ["Is Acme Dental good?", "How do I choose a dentist?"], "forums": [], "top": []}}]
+    vis, _, google, _ = report.split(report.score(rows, cfg))
+    queries = [{"query": "how do i choose a dentist in springfield", "clicks": 3, "impressions": 80, "position": 7.2},
+               {"query": "how much do implants cost", "clicks": 9, "impressions": 400, "position": 5.0},
+               {"query": "dental implants cost", "clicks": 30, "impressions": 900, "position": 4.0}]
+    found = {(o["kind"], o["key"]): o for o in research.prompt_opportunities(queries, ["How much do implants cost?", "best dentist in springfield"],
+                                                                             vis, google, r"(?i)\bacme\b", floor=30)}
+    assert ("question-search", "how do i choose a dentist in springfield") in found
+    assert ("question-search", "how much do implants cost") not in found                # already tracked, whatever the punctuation
+    assert ("people-also-ask", "How do I choose a dentist?") in found
+    assert ("assistant-search", "best dentist springfield reviews 2026") in found and ("assistant-search", "dental implants cost") not in found   # we rank 4 for it
+    named = found[("not-named", "best dentist in springfield")]
+    assert "Named in 0 of 2 answers" in named["evidence"] and "Rival Dental (2)" in named["evidence"]
+    assert ("not-named", "how much do implants cost") not in found
+    assert "ranks 4" in found[("ranks-not-cited", "best dentist in springfield")]["evidence"]
+
+    sources, ours = research.source_opportunities(vis, google, cfg, least=2)
+    kinds = {o["key"]: o["kind"] for o in sources}
+    assert kinds == {"healthlist.example/best-dentists": "list-to-join", "rival.example/implants": "competitor-source",
+                     "reddit.com/r/springfield/comments/abc/dentist": "thread-to-answer", "youtube.com/watch?v=xyz": "video-to-make",
+                     "yelp.com/biz/acme": "listing-to-claim"}                              # Wikipedia is never a target
+    assert ours == [{"url": "acme.example/pricing", "answers": 2, "engines": ["chatgpt", "perplexity"]}]
+    assert research.source_opportunities(vis, google, cfg, least=3)[0] == []               # one or two answers is not a pattern
+
+
+def test_research_remembers_between_runs_and_hands_work_to_the_tracker():
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        a = research.opp("striking-distance", "dental implants cost", 900, "position 8.4")
+        b = research.opp("not-named", "best dentist in springfield", 6, "Named in 0 of 2 answers")
+        c = research.opp("list-to-join", "healthlist.example/best-dentists", 2, "Cited in 2 answers")
+        d = research.opp("thin-or-missing", "emergency dentist", 400, "position 34")
+        first, state, gone = research.with_history([a, b, c, d], {}, {}, "2026-11-01")
+        assert [o["status"] for o in first] == ["new"] * 4 and gone == [] and all(o["runs"] == 1 for o in first)
+        assert [o["kind"] for o in first] == ["striking-distance", "not-named", "thin-or-missing", "list-to-join"]   # by part of the list, best of each kind first
+        assert [o["kind"] for o in research.pick(first, 3)] == ["not-named", "striking-distance", "list-to-join"]   # one to build, one to fix, one off the site
+        research.save(tmp, {"date": "2026-11-01", "domain": "acme.example", "read": [], "notes": [], "opportunities": first, "ours": [],
+                            "gone": [], "pick": research.pick(first), "state": state})
+        text = (tmp / "research" / "2026-11-01" / "opportunities.md").read_text()
+        assert "## This week's pick" in text and "## Fix what already ranks" in text and "## Get named elsewhere" in text
+
+        class Add:
+            folder, ids, owner, priority, by, json = str(tmp), [a["id"]], "Claude", "high", "test", True
+        saved = research.emit
+        research.emit = lambda *args, **kw: None
+        try:
+            research.cmd_add(Add)
+        finally:
+            research.emit = saved
+        row = tracker.read_csv(tmp / "tracker.csv", tracker.TRACKER_FIELDS)[0]
+        assert row["id"] == "A1" and row["priority"] == "high" and f"research:{a['id']}" in row["notes"] and "dental implants cost" in row["action"]
+        day, rows = research.latest(tmp)
+        assert day == "2026-11-01" and [o["key"] for o in research.pick(rows, 3)] == [b["key"], c["key"], d["key"]]    # what is in the plan is never picked again
+        again, state2, gone = research.with_history([research.opp("striking-distance", "dental implants cost", 950, "position 7.9")],
+                                                    state, research.in_tracker(tmp), "2026-12-01")
+        assert again[0]["status"] == "in the plan: row A1, open" and again[0]["runs"] == 2 and again[0]["first_seen"] == "2026-11-01"
+        assert {g["key"] for g in gone} == {b["key"], c["key"], d["key"]}                 # no longer in the data: said once
+        assert research.with_history(again, state2, {}, "2026-12-01")[0][0]["runs"] == 2   # a second run on the same day is not a second sighting
+
+        saved_due = monitor.REGISTRY, monitor.CLIENT_ROOTS, monitor.emit
+        out = []
+        try:
+            monitor.REGISTRY, monitor.CLIENT_ROOTS = tmp / "monitoring.json", [tmp.parent]
+            monitor.emit = lambda rows, as_json, text: out.append(rows)
+
+            class Due:
+                json = False
+            monitor.cmd_due(Due)
+            mine = [r for r in out[-1] if r["folder"] == str(tmp.resolve())]
+            assert any(r["item"] == "Research" and "2026-11-01" in r["detail"] for r in mine)      # due again a month after the last run
+        finally:
+            monitor.REGISTRY, monitor.CLIENT_ROOTS, monitor.emit = saved_due
+    finally:
+        shutil.rmtree(tmp)
 
 
 def test_only_a_sure_folder_match_is_written_to_and_only_secrets_are_hidden():

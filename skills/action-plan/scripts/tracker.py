@@ -10,6 +10,7 @@ Usage (run with: uv run --quiet tracker.py ...):
   tracker.py next    [--folder F] [--owner TEXT] [--n 5] [--json]
   tracker.py set     <id> <status> [--folder F] [--note TEXT] [--proof TEXT] [--by NAME]
   tracker.py log     <id> "<summary>" --type TYPE [--folder F] [--urls U,U] [--proof TEXT] [--by NAME]
+  tracker.py add     "<action>" [--folder F] [--priority medium] [--owner TEXT] [--due DATE] [--evidence TEXT] [--note TEXT]
   tracker.py summary [--folder F] [--month YYYY-MM] [--json]
 
 Files in the client folder (the folder that holds prompts.csv and audits/):
@@ -207,6 +208,34 @@ def cmd_import(args) -> None:
           "by_priority": {k: sum(p["priority"] == k for p in parsed) for k in PRIORITY_RANK}}, args.json)
 
 
+def add_row(folder: Path, action: str, priority: str = "medium", owner: str = "", due: str = "", evidence: str = "",
+            notes: str = "", by: str = "") -> dict:
+    """A row added between audits: from an alert, from research, or because the client asked. It joins the
+    current plan with an id of its own (A1, A2, ...), so the next audit's import carries it forward like any other."""
+    if priority not in DUE_DAYS and priority != "low":
+        sys.exit("--priority must be critical, high, medium or low")
+    if due and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", due):
+        sys.exit("--due must be a date, YYYY-MM-DD")
+    path = folder / "tracker.csv"
+    rows = read_csv(path, TRACKER_FIELDS)
+    audit = current_audit(rows) or today()
+    taken = [int(r["id"][1:]) for r in rows if r["audit"] == audit and re.fullmatch(r"A\d+", r["id"])]
+    if not due and priority in DUE_DAYS:
+        due = str(dt.date.today() + dt.timedelta(days=DUE_DAYS[priority]))
+    row = {"id": f"A{max(taken, default=0) + 1}", "audit": audit, "priority": priority, "action": action.strip(), "owner": owner,
+           "due": due, "status": "open", "status_date": today(), "evidence": evidence, "notes": notes}
+    rows.append(row)
+    write_csv(path, TRACKER_FIELDS, rows)
+    append_worklog(folder, {"date": today(), "id": f"{audit}:{row['id']}", "type": "status",
+                            "summary": f"Added row {row['id']}: {row['action'][:120]}", "by": by})
+    return row
+
+
+def cmd_add(args) -> None:
+    emit(add_row(folder_arg(args.folder), args.action, args.priority, args.owner or "", args.due or "", args.evidence or "",
+                 args.note or "", args.by), args.json)
+
+
 def select(rows: list[dict], args) -> list[dict]:
     audit = current_audit(rows)
     out = [r for r in rows if args.all or r["audit"] == audit]
@@ -338,10 +367,12 @@ def main() -> None:
     p = sub.add_parser("log"); p.add_argument("id", help="row id, or - for work not tied to a row")
     p.add_argument("summary"); p.add_argument("--type", required=True); p.add_argument("--urls")
     p.add_argument("--proof"); p.add_argument("--date"); common_args(p)
+    p = sub.add_parser("add", help="a new row between audits"); p.add_argument("action"); p.add_argument("--priority", default="medium")
+    p.add_argument("--owner"); p.add_argument("--due"); p.add_argument("--evidence"); p.add_argument("--note"); common_args(p)
     p = sub.add_parser("summary"); p.add_argument("--month"); common_args(p)
 
     args = ap.parse_args()
-    {"import": cmd_import, "list": cmd_list, "next": cmd_next, "set": cmd_set, "log": cmd_log,
+    {"import": cmd_import, "list": cmd_list, "next": cmd_next, "set": cmd_set, "log": cmd_log, "add": cmd_add,
      "summary": cmd_summary}[args.cmd](args)
 
 

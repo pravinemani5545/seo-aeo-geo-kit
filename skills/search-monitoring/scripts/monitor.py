@@ -9,7 +9,7 @@ Usage (run with: uv run --quiet monitor.py ...):
   monitor.py disable <folder>
   monitor.py list
   monitor.py run     [--folder F | --all] [--weekly] [--panel] [--quiet]
-  monitor.py due     [--json]
+  monitor.py due     [--folder F] [--json]
   monitor.py schedule install|remove|status [--dry-run] [--weekday 1] [--hour 7]
 
 The registry is ~/.config/seo-aeo-geo-kit/monitoring.json. Enabling a client with the panel on is the
@@ -357,7 +357,8 @@ def panel(folder: Path, cfg: dict, force: bool) -> tuple[list[str], list[str]]:
     if balance is not None and balance < estimate + 5:
         alerts.append(f"AI panel skipped: DataForSEO balance ${balance:.2f} is too low for a ${estimate:.2f} run plus a $5 reserve")
         return lines + [alerts[-1]], alerts
-    run = subprocess.run(uv + [str(script / "panel.py"), "."] + engines, cwd=folder, capture_output=True, text=True, timeout=3600)
+    run = subprocess.run(uv + [str(script / "panel.py"), ".", "--max-usd", str(cfg["panel_max_usd"])] + engines, cwd=folder,
+                         capture_output=True, text=True, timeout=3600)
     cost = re.search(r"cost \$([\d.]+)", run.stdout)
     today = str(dt.date.today())
     if not (folder / "audits" / today / "panel-raw.jsonl").exists():
@@ -508,7 +509,8 @@ def cmd_due(args) -> None:
     reg = load_registry()
     last_month = sd.last_full_month(today)
     rows = []
-    for folder in client_folders():
+    only = Path(args.folder).expanduser().resolve() if getattr(args, "folder", None) else None     # one client's list, from inside its folder
+    for folder in ([only] if only else client_folders()):
         name = folder.parent.name if folder.name == ".agents" else folder.name
         entry = entry_for(reg, folder)
         cfg = settings(entry or {})
@@ -545,6 +547,11 @@ def cmd_due(args) -> None:
             if not looked or (today - dt.date.fromisoformat(max(looked)[:10])).days > 35:
                 add("Search Console by hand", f"last logged {max(looked) if looked else 'never'}: manual actions, security issues, "
                     "linking sites, AI query groups (the screens with no API)")
+        # Research is optional: it comes due only for a folder that has used it
+        researched = sorted(d.name for d in (folder / "research").glob("*") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)) \
+            if (folder / "research").exists() else []
+        if researched and (today - dt.date.fromisoformat(researched[-1])).days > 30:
+            add("Research", f"last run {researched[-1]}: refresh what to build next (search-research)")
         plan = tracker.summarize(folder) if (folder / "tracker.csv").exists() else None
         if plan:
             if plan["overdue"]:
@@ -626,6 +633,7 @@ def main() -> None:
     p.add_argument("--weekly", action="store_true"); p.add_argument("--panel", action="store_true", help="run the panel now, even if not due")
     p.add_argument("--quiet", action="store_true", help="no desktop notification"); p.add_argument("--json", action="store_true")
     p = sub.add_parser("due"); p.add_argument("--json", action="store_true")
+    p.add_argument("--folder", help="only this client's list (for the start of a session in its folder)")
     p = sub.add_parser("schedule"); p.add_argument("action", choices=["install", "remove", "status"])
     p.add_argument("--dry-run", action="store_true"); p.add_argument("--weekday", type=int, default=1); p.add_argument("--hour", type=int, default=7)
     args = ap.parse_args()

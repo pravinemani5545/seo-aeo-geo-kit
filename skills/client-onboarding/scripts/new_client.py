@@ -9,7 +9,7 @@ Usage:
 
 <slug> is lowercase with hyphens (acme-dental). The folder goes under --root, or the
 first entry of client_roots in agency.json. The template's {{ACCESS_EMAIL}},
-{{SERVICE_ACCOUNT_EMAIL}}, {{AGENCY_NAME}} and {{TODAY}} are filled from agency.json
+{{SERVICE_ACCOUNT_EMAIL}}, {{AGENCY_NAME}}, {{SENDER_NAME}} and {{TODAY}} are filled from agency.json
 and the service account key file (only its client_email field is read). An empty
 .env is created with chmod 600 for client-only tokens. An existing folder is never
 touched.
@@ -51,6 +51,7 @@ def main() -> None:
         "ACCESS_EMAIL": ACCESS_EMAIL,
         "SERVICE_ACCOUNT_EMAIL": service_account_email() or "",
         "AGENCY_NAME": AGENCY.get("agency_name") or "",
+        "SENDER_NAME": AGENCY.get("sender_name") or "",
         "TODAY": today(),
     }
     root.mkdir(parents=True, exist_ok=True)
@@ -62,6 +63,7 @@ def main() -> None:
                 text = text.replace("{{" + name + "}}", value)
         # The agency name is optional: without one, its signature line goes.
         text = re.sub(r"(?m)^\{\{AGENCY_NAME\}\}\n", "", text)
+        text = text.replace("{{SENDER_NAME}}", "<your name>")       # no sender_name in agency.json yet: left to fill in by hand
         path.write_text(text, encoding="utf-8")
     env = folder / ".env"
     env.touch()

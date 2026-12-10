@@ -23,6 +23,7 @@ import argparse
 import collections
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -59,6 +60,20 @@ def real_domain(item: dict) -> str | None:
     return host if host and "google." not in host else None
 
 
+def source_of(ref: dict) -> dict | None:
+    """The site behind an AI Overview reference. Google wraps most of these links, and then the site is
+    known only from `source`: a domain when it reads like one, otherwise the site's name."""
+    host = host_of(ref.get("url") or "") or (ref.get("domain") or "").lower()
+    host = host[4:] if host.startswith("www.") else host
+    if host and "google." not in host:
+        return {"domain": host, "title": ref.get("title") or ref.get("source")}
+    source = (ref.get("source") or "").strip()
+    bare = re.sub(r"^www\.", "", source.lower())
+    if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}", bare):
+        return {"domain": bare, "title": ref.get("title") or source}
+    return {"domain": None, "title": source} if source and source.lower() != "google" else None
+
+
 def parse(items: list[dict]) -> dict:
     out = {"local_pack": [], "organic": [], "ai_overview": False, "ai_overview_sources": [],
            "people_also_ask": [], "ads": [], "related_searches": []}
@@ -76,13 +91,8 @@ def parse(items: list[dict]) -> dict:
             for element in it.get("items") or []:
                 refs += element.get("references") or []
             for ref in refs:
-                dom = (ref.get("domain") or "").lower()
-                if dom.startswith("www."):
-                    dom = dom[4:]
-                if "google." in dom:  # wrapped link, no real source
-                    continue
-                src = {"domain": dom or None, "title": ref.get("title") or ref.get("source")}
-                if src not in out["ai_overview_sources"]:
+                src = source_of(ref)
+                if src and src not in out["ai_overview_sources"]:
                     out["ai_overview_sources"].append(src)
         elif kind == "people_also_ask":
             out["people_also_ask"] += [q.get("title") for q in it.get("items") or [] if q.get("title")]
@@ -97,7 +107,7 @@ def summarize(results: dict) -> dict:
     names, sources, paa = collections.Counter(), collections.Counter(), []
     for res in results.values():
         names.update(p["name"] for p in res.get("local_pack", []) if p.get("name"))
-        sources.update(s["domain"] for s in res.get("ai_overview_sources", []) if s.get("domain"))
+        sources.update(s.get("domain") or s.get("title") for s in res.get("ai_overview_sources", []) if s.get("domain") or s.get("title"))
         paa += [q for q in res.get("people_also_ask", []) if q not in paa]
     return {
         "keywords_with_ai_overview": sum(1 for r in results.values() if r.get("ai_overview")),

@@ -11,7 +11,7 @@ On this page: [Two real sessions](#two-real-sessions) · [A redirect map, the da
 These are Claude Code sessions, recorded on 2026-12-09 by the kit's [behavior evals](../evals/README.md). Nothing here is written by hand: the request is what was typed, and the answer is Claude's reply, unedited. The client is "Acme Dental" on `acme.example`, a business that doesn't exist; `evals/does-open-rows/make-client.sh` builds its folder (a tracker with six rows and a work log). Anyone can run them again:
 
 ```bash
-claude plugin eval . --ablation none --case does-open-rows --scaffold --allow-tools Bash --keep-temp
+claude plugin eval . --ablation none --tag behavior --scaffold --allow-tools Bash --keep-temp
 ```
 
 ### "What's left on the action plan for this client, and what are we waiting on them for?"

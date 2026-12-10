@@ -9,7 +9,7 @@ updated: {{TODAY}}
 
 Before any marketing work, read `.agents/product-marketing.md` (product, buyers, positioning, competitors, voice, proof). This file holds how we work with this client.
 
-At the start of a session, read `monitoring/alerts.md` if it exists and run the due list (search-monitoring: `monitor.py due`), then say what needs attention.
+At the start of a session, read `monitoring/alerts.md` if it exists and run this client's due list (search-monitoring: `monitor.py due --folder .`), then say what needs attention.
 
 ## Business
 - Site:
@@ -59,7 +59,7 @@ Search Console and GA4 are read through our service account: {{SERVICE_ACCOUNT_E
 Our access email for this client's tools (Search Console, GA4, Tag Manager, Cloudflare, Business Profile): {{ACCESS_EMAIL}}.
 
 ## Working files
-- `prompts.csv`: buyer questions tracked monthly in ChatGPT, Perplexity, Gemini and AI Overviews
+- `prompts.csv`: buyer questions tracked monthly in ChatGPT, Google AI Mode, Perplexity, Gemini and Google's AI Overviews
 - `competitors.txt`: competitors used in every comparison
 - `brand.json`: the AI panel's names, domains, competitors and market (country, language)
 - `keywords.csv`: the tracked searches, with the page meant to rank and a priority

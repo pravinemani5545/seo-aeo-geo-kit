@@ -64,7 +64,7 @@ uv run --quiet "$P/report.py" . <date> --json --review --compare <earlier date>
 | `claude` | Claude (`claude-haiku-5-5`) with web search. Opt-in | $0.0125 |
 
 - 20 questions on the five default engines cost about $0.95; with Claude about $1.20. Gemini is about two thirds of that: a cheaper `gemini_model` in brand.json cuts it.
-- `--dry-run` prints the estimate from the folder's own last run. Say the cost before a run over $5.
+- `--dry-run` prints the estimate from the folder's own last run. A real run stops before spending when its estimate is over `--max-usd` ($3 unless you raise it): say the cost to the user first, then rerun with a higher cap.
 - The run's spend is added to claude-seo's shared DataForSEO log when that tool is installed.
 - `aio` rows are the AEO measurement and are reported in their own section. They never count in the assistant rates, so baselines taken before `aio` existed stay comparable.
 
@@ -72,13 +72,13 @@ uv run --quiet "$P/report.py" . <date> --json --review --compare <earlier date>
 
 1. **Baseline before changing anything.** Keep the same questions for the life of the engagement; add new ones at the end, never reword old ones.
 2. **Write questions buyers ask**, about 20 a section: half best-of ("best X agency for Y"), the rest compare, cost, how-to and rules. Add 4 to 6 branded ones; they are reported apart because every engine can answer them.
-3. **Run the panel, then review it.** `report.py --review` writes `panel-review.csv` with an excerpt of every answer that names the brand. Give each a verdict:
+3. **Run the panel, then review it.** `report.py --review` writes `panel-review.csv` with an excerpt of every answer that names the brand: the scored answers, the answers to the branded questions (wrong facts about a business turn up there most) and Google's AI Overviews. Give each a verdict:
    - `recommended`: the answer puts the brand forward as an option for the question
    - `mentioned`: named in passing, as an example or a source label
    - `negative`: named with a warning or a complaint
    - `not-us`: another organisation with the same name
 
-   Put `wrong` in the `facts` column, with a note, when the answer states something false about the brand (price, location, what it offers). Rerun `report.py`: the summary then reports "recommended" and lists the wrong facts. Read five misses a section as well.
+   Put `wrong` in the `facts` column, with a note, when the answer states something false about the brand (price, location, what it offers). An excerpt is about a thousand characters around the first mention, and a wrong fact can sit outside it: `report.py <folder> <date> --answers "<part of the question>"` prints the whole of every engine's answer. Rerun `report.py`: the summary then reports "recommended" and lists the wrong facts. Read five misses a section as well.
 4. **Sort the gap into four levers.** Access (can bots fetch it), Extract (does the page answer in a plain sentence), Corroborate (do other sites say it), Remember (branded search, video, community). Most brands fail on Corroborate.
 5. **Build the target list.** From `Sources engines use`, the independent pages cited for best-of questions are the outreach list; leave out competitors' own lists. `Threads and videos the engines cite` is the community list. `What ChatGPT searched for` shows the searches a page has to match. `People Also Ask` on Google's results gives the next questions to answer.
 6. **Re-run monthly** with `--compare`. Report a change only when its verdict is "likely real", and confirm it on the next run before calling it a trend.

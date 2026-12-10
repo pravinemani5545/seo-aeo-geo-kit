@@ -6,7 +6,7 @@ This is the example behind `~/.config/seo-aeo-geo-kit/setup-facts.md`, which `in
 
 | Tool | Where it lives | Owned by / notes |
 |---|---|---|
-| Agency file | `~/.config/seo-aeo-geo-kit/agency.json`: `agency_name`, `access_email`, `bing_login`, `our_accounts`, `client_roots`, `teardowns_root`, `playbook_url`, `brand_color`, `logo_path`, `report_paper` | No secrets. The scripts read it for who "we" are, where client folders live and how reports look |
+| Agency file | `~/.config/seo-aeo-geo-kit/agency.json`: `agency_name`, `sender_name`, `access_email`, `bing_login`, `our_accounts`, `client_roots`, `teardowns_root`, `playbook_url`, `brand_color`, `logo_path`, `report_paper` | No secrets. The scripts read it for who "we" are, where client folders live and how reports look |
 | Monitoring registry | `~/.config/seo-aeo-geo-kit/monitoring.json` | Which clients the weekly check and monthly panel run for, with each client's spending cap |
 | Keys | The environment, else `~/.env` (chmod 600) | A key set in both places is read from the environment |
 | DataForSEO | `~/.env`: `DATAFORSEO_USERNAME`, `DATAFORSEO_PASSWORD`. Optional connector `dataforseo` (user scope) that reads `~/.env` when it starts | Pay as you go. Balance: free endpoint `appendix/user_data` |
@@ -28,7 +28,7 @@ This is the example behind `~/.config/seo-aeo-geo-kit/setup-facts.md`, which `in
 - Own sites: the repo; context files go in `.agents/`.
 
 ## Costs
-- DataForSEO SERP (live, advanced): about $0.002 per search, $0.004 with the AI Overview loaded. Backlinks summary: about $0.024. A full first audit: about $4 to $5.
+- DataForSEO SERP (live, advanced): about $0.002 per search, $0.004 with the AI Overview loaded. Backlinks summary: about $0.024. A full first audit: about $1.50 to $2.50 (measured $1.35 in December 2026).
 - AI panel, per answer: ChatGPT $0.0024, AI Mode $0.004, Perplexity $0.006, Gemini $0.031, Google results with AI Overview $0.004, Claude (opt-in) $0.0125. 20 questions on the five default engines: about $0.95.
 - DataForSEO's list endpoints (locations, languages, models) are free.
 - claude-seo's shared budget tool `dataforseo_costs.py` (`check`, `log`, `summary`; in claude-seo's `seo/scripts/` folder, normally `~/.claude/skills/seo/scripts/`) approves anything under $0.50 by default and asks above it.

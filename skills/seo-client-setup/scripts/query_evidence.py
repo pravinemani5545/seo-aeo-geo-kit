@@ -40,7 +40,8 @@ SECTIONS = (("questions", "Questions people type (evidence for prompts.csv)"),
 
 def render(result: dict) -> str:
     lines = [f"{result['domain']}, {result['period']}: {result['queries']:,} queries, {result['clicks']:,} clicks, "
-             f"{result['impressions']:,} impressions"]
+             f"{result['impressions']:,} impressions on the searches Search Console names. It hides rare searches, so the "
+             "site's own totals are higher."]
     if not result["brand_names"]:
         lines.append("No brand names given (--names): brand searches are mixed in with the rest.")
     for key, title in SECTIONS:

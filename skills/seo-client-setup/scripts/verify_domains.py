@@ -9,7 +9,7 @@ Usage:
 
 Each argument is DOMAIN or NAME=DOMAIN. The homepage title is fetched; with a NAME, the
 domain counts as confirmed when the name's words appear in the title or the domain.
-A bot-check page (Cloudflare "Just a moment...") means the site exists but hid its title.
+A firewall or bot-check page ("Just a moment...", "Access Denied") means the site exists but hid its title.
 """
 
 from __future__ import annotations
@@ -47,7 +47,10 @@ def check(arg: str) -> dict:
     m = re.search(r"<title[^>]*>(.*?)</title>", r.text[:200000], re.I | re.S)
     title = re.sub(r"\s+", " ", unescape(m.group(1))).strip() if m else ""
     final = host_of(r.url)
-    bot_check = "just a moment" in title.lower() or (r.status_code in (403, 503) and "cloudflare" in r.headers.get("server", "").lower())
+    # A firewall's page ("Access Denied", "Just a moment...") says nothing about whose site it is
+    bot_check = bool(re.search(r"just a moment|access denied|attention required|request blocked|forbidden|are you (a )?(human|robot)|"
+                               r"captcha|verify you are|security check", title, re.I)) or r.status_code in (401, 403, 429) \
+        or (r.status_code == 503 and "cloudflare" in r.headers.get("server", "").lower())
     # Any HTTP answer means the domain is live; a 5xx is the site having a bad moment, not "not found".
     out.update({"exists": True, "server_error": r.status_code >= 500 and not bot_check, "status": r.status_code, "title": title[:120],
                 "redirects_to": final if final and final != domain else None, "bot_check": bot_check})
@@ -61,7 +64,7 @@ def check(arg: str) -> dict:
         # A name in the domain alone isn't proof when the page is blank, parked or a placeholder.
         exact = compact == re.sub(r"[^a-z0-9]", "", domain.split(".")[0])
         out["confirmed"] = True if in_title or (in_domain and not generic and not bot_check) or (bot_check and exact) \
-            else (None if (bot_check or generic) and in_domain else False)
+            else (None if bot_check or (generic and in_domain) else False)     # a blocked page proves nothing either way
     return out
 
 
@@ -76,7 +79,7 @@ def render(rows: list[dict]) -> str:
         if r.get("confirmed") is False:
             return "exists, title doesn't match the name"
         if r.get("bot_check"):
-            return "exists (bot check hid the title)"
+            return "exists (the site blocked the check)"
         return "exists, can't confirm (blank or placeholder page)" if r.get("name") else "exists"
     return "\n".join(f"{(r['name'] or '-')[:34]:34} {r['domain']:34} {status(r):38} {r.get('title', '')[:60]}" for r in rows)
 
