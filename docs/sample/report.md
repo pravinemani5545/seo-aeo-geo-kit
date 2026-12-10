@@ -2,14 +2,14 @@
 
 ## Executive summary
 
-Google sent 838 clicks in November, up 13% on October, and 717 of them came from searches that don't name Acme. That is on track for the target of 800 non-brand clicks by the end of February. Enquiries from Google search rose from 31 to 38. The gain came mostly from the new implant cost page and the rewritten emergency page. Next month we publish the two remaining service pages. The one decision we need from you: which of the two Business Profiles is the real one (action 2).
+Google sent 838 clicks in November, up 13% on October, and 717 of them came from searches that don't name Acme. That is on track for the target of 800 non-brand clicks by the end of February. Enquiries from organic search rose from 31 to 38. The gain came mostly from the new implant cost page and the rewritten emergency page. Next month we publish the two remaining service pages. The one decision we need from you: which of the two Business Profiles is the real one (action 2).
 
 ## Scorecard
 
 | Metric | November 2026 | October 2026 | Change | November 2025 | Year on year | Target | Status |
 |---|---|---|---|---|---|---|---|
 | Leads | 41 | 33 | +24% | 15 | +173% | 50 | On track |
-| Key events from Google search | 38 | 31 | +23% | 12 | +217% | 45 | On track |
+| Key events from organic search | 38 | 31 | +23% | 12 | +217% | 45 | On track |
 | Non-brand clicks from Google | 717 | 624 | +15% | 222 | +223% | 800 | On track |
 | Queries in Google's top 10 | 310 | 271 | +14% | 101 | +207% | 350 | On track |
 | Visits from AI assistants | 212 | 171 | +24% | 22 | +864% | – | No target |
@@ -157,6 +157,32 @@ Questions Google shows under these searches (content ideas): How much is a check
 
 AI assistants sent 212 visits in November, most of them to the cost and emergency pages. Google's own count shows links to Acme in its AI features 9,480 times, a fifth of all the site's Google impressions, and 131 clicks from them, both up on October. In the panel, the share of answers naming Acme rose and the change is likely real, but it rests on six questions, so we will confirm it on the December run before calling it a trend. Next: ask the two local directories the engines cite to add Acme to their lists.
 
+## Local search
+
+Google Business Profile, read from its Performance screen and entered by hand:
+
+| Measure | November 2026 | October 2026 | Change |
+|---|---|---|---|
+| Calls from the Business Profile | 46 | 39 | +18% |
+| Direction requests (Business Profile) | 88 | 81 | +9% |
+| Website clicks from the Business Profile | 131 | 117 | +12% |
+| Google reviews, total | 214 | 203 | +5% |
+| Google review rating | 4.8 | 4.8 | no change |
+
+Map pack, on the tracked questions (panel run of 2026-11-10): Google shows a box of local businesses for 2 of 4, and lists us in 1 of 2.
+
+Listed there most often: Rival Dental (2), Springfield Family Dentistry (1), Smile Co (1).
+
+## Site speed for real visitors
+
+| Core Web Vital | November 2026 | October 2026 | Change | Good is | Status |
+|---|---|---|---|---|---|
+| Loading: the main content appears (LCP) | 2.3 s | 2.9 s | -0.6 s (better) | 2.5 s or less | Good |
+| Responsiveness: the page reacts to a tap (INP) | 180 ms | 240 ms | -60 ms (better) | 200 ms or less | Good |
+| Visual stability: nothing jumps around (CLS) | 0.04 | 0.12 | -0.08 (better) | 0.1 or less | Good |
+
+The site passes Google's Core Web Vitals. These are Chrome's measurements of real visits on phones, across the whole site: three quarters of visits were at least this fast in the 28 days to 2026-11-28.
+
 ## Work completed
 
 Plan from the 2026-10-15 audit: 3 of 7 actions done (2 verified live), 3 open, 1 waiting on you, 0 blocked.
@@ -198,6 +224,8 @@ Please confirm which Business Profile is the real one (action 2). It has waited 
 - Visits from AI assistants are GA4's AI Assistant channel plus Referral visits from known AI sites
 - AI answers come from the panel run of 2026-11-10 (13 non-branded answers across 3 assistants), asked logged out from one country. Rates carry 95% intervals; a change counts only when its interval excludes zero and the next run agrees
 - Leads are entered by hand from the client's own count
+- Business Profile numbers are read off Google's Performance screen and entered by hand: Google gives no open API for them
+- Site speed is the Chrome UX Report's 75th percentile for the site's origin over 28 days: real visits in Chrome, not a lab test. Google uses these three measures in ranking, as one signal among many
 
 ## Appendix
 

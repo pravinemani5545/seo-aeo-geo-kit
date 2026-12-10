@@ -4,7 +4,7 @@ description: Measures whether AI assistants (ChatGPT, Google AI Mode, Perplexity
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its scripts with uv and needs network access and a DataForSEO account (paid per answer).
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 

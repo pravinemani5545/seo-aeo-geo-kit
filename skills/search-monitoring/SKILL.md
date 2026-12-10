@@ -4,7 +4,7 @@ description: Keeps watch on SEO, AEO and GEO clients between audits and says wha
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its scripts with uv and needs network access, a Google service account with Search Console access, and the kit's other skills next to it. The schedule is a LaunchAgent on macOS and a crontab line on Linux.
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
@@ -17,7 +17,8 @@ Run `monitor.py` as `uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/monitor.py" <co
 ```bash
 monitor.py due                                   # every client: what's due or overdue
 monitor.py run --folder <folder> --weekly        # the free weekly check, now
-monitor.py enable <folder> --panel-max 1.50      # add a client to the scheduled runs
+monitor.py run --folder <folder> --panel         # the AI panel now, within the cap
+monitor.py enable <folder> --panel-max 1.50      # add a client to the scheduled runs (--no-panel: weekly check only)
 monitor.py list
 monitor.py schedule install                      # weekly, Mondays 07:00 (macOS LaunchAgent; prints a crontab line on Linux)
 monitor.py schedule status | remove
@@ -36,14 +37,18 @@ uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" <log files> --folde
 | Tracked keywords (`keywords.csv`), the last 28 days vs the 28 before | A priority-1 keyword drops 5 positions or more, or leaves the top 10 |
 | URL Inspection of the top 20 pages by clicks (28 days) | A top page is no longer indexed |
 | Sitemaps in Search Console | A sitemap has errors |
+| GA4 visits (all channels and organic search) and key events, and Bing clicks, for the same two weeks | Key events go from five or more to none (a form, a button or its tracking probably broke), or visits go to none (the tag is gone) |
+| Index and snippet tags on the homepage and the top five pages: the `robots` and `googlebot` meta tags and the `X-Robots-Tag` header | A page is set to `noindex`, `nosnippet` or `max-snippet:0`. Said once, and again only if it changes. A page that allows no snippet can't be used in Google's AI features |
 | robots.txt (status and a hash) | It changed since the last check, or returns 401, 403 or 5xx |
 | The homepage requested as each crawler | A crawler doesn't get a 200: on the first check as "may be blocked", later when it changed (the `server` header shows which layer answered) |
 
 Output goes to the client folder: `monitoring/<date>-weekly.md`, `monitoring/state.json`, and new alerts at the top of `monitoring/alerts.md`. On macOS a desktop notification appears when there are alerts.
 
+Two limits to say out loud. The check sees a page the way a crawler's request does, so it can't tell that a form stopped sending: the key-events row is the only sign, and it needs GA4 key events to exist. And it is weekly: for a site that must never be down, the owner wants an uptime monitor from their host or a monitoring service as well.
+
 ## The monthly AI panel (paid, capped)
 
-`run` (without `--weekly`) also runs the ai-visibility panel when the last run is older than `panel_every_days` (30).
+`run` (without `--weekly`) also runs the ai-visibility panel when the last run is older than `panel_every_days` (30), for a client that was enabled with the panel on. For a folder that was never enabled, `run --folder` does the free weekly check only; the panel runs only when asked for with `--panel`, and its report goes to `monitoring/<date>-panel.md`.
 - It first does a free dry run, and skips with an alert if the estimate is over the client's `panel_max_usd` (default $1.50) or would leave the DataForSEO balance under $5.
 - The estimate uses the cost of the client's own last run: about $0.95 for 20 questions on the five default engines.
 - Then it scores the run against the previous one, with intervals and a verdict on the change, and logs it in the work log. Review the answers afterwards (`report.py --review`, in the ai-visibility skill).
@@ -81,10 +86,31 @@ Bot names come from each operator's documentation: [OpenAI](https://developers.o
 - Last month's report not produced (from the 3rd of the month); the quarter's QBR after a quarter ends
 - Targets not set
 - Full analysis never run, or a re-audit due (over 90 days)
+- Search Console by hand, when the work log has no such entry in the last 35 days (see below)
 - Overdue plan rows, and client asks waiting more than 14 days
 - Open alerts
 
 Own sites outside the client roots appear once they're enabled.
+
+## Search Console by hand, once a month
+
+Some of what Search Console knows is on its screens and not in its API, so someone with the login reads it. It takes five minutes:
+
+| Screen | Read | Then |
+|---|---|---|
+| Security & Manual actions: Manual actions, Security issues | Both should say "No issues detected" | Anything else is the top priority: tell the owner today and add a Critical row to the plan |
+| Links: External links, "Top linking sites", More | The number of sites in the full list, and any new ones near the top | `report_data.py <folder> --month YYYY-MM --manual gsc_linking_sites=N` (search-reporting), so reports show it |
+| Insights | The AI query groups: which kinds of questions Google's AI features answered with the site, and the share of impressions | Ideas for `prompts.csv` and for content. The API gives totals and pages only |
+| Settings: Crawl stats | Host status, and any jump in errors or response time | A host problem is the owner's to fix: tell them |
+| Settings | The property is still included in Search generative AI features | If it was switched off, ask why before anything else |
+
+Then log it, which is what clears it from the due list:
+
+```bash
+uv run --quiet "${CLAUDE_SKILL_DIR}/../action-plan/scripts/tracker.py" log - "Search Console by hand: no manual actions or security issues, 37 linking sites" --type monitoring --folder <folder>
+```
+
+The summary must start with "Search Console by hand". If the user can't log in to the property, the client reads the screens and sends screenshots.
 
 ## Handling an alert
 

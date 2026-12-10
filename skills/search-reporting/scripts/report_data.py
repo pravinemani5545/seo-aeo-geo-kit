@@ -269,6 +269,9 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
     if cur.get("all_revenue"):
         notes.append("Revenue and purchases are GA4's purchase revenue and ecommerce purchases, in the property's currency, for the "
                      "sessions GA4 assigns to that channel")
+    if cur.get("cwv_window_end"):
+        notes.append("Site speed is the Chrome UX Report's 75th percentile for the site's origin over 28 days: real visits in Chrome, "
+                     "not a lab test. Google uses these three measures in ranking, as one signal among many")
     if any(k.startswith("manual:gbp_") for k in cur):
         notes.append("Business Profile numbers are read off Google's Performance screen and entered by hand: Google gives no open API for them")
     if day:
@@ -513,6 +516,31 @@ def local_section(data: dict, level: str = "##") -> str:
     return f"\n{level} Local search\n\n{body}\n" if body else ""
 
 
+def speed_md(data: dict) -> str:
+    """Core Web Vitals for real visitors, from Chrome's public data. Empty when Chrome has no reading for
+    the period (a small site, or a period more than about nine months back)."""
+    cur, prev, p = data["values"]["cur"], data["values"]["prev"], data["period"]
+    if all(cur.get(k) is None for k in sd.CWV):
+        return ""
+    names = {"cwv_lcp_ms": ("Loading: the main content appears (LCP)", "2.5 s or less"),
+             "cwv_inp_ms": ("Responsiveness: the page reacts to a tap (INP)", "200 ms or less"),
+             "cwv_cls": ("Visual stability: nothing jumps around (CLS)", "0.1 or less")}
+    rows = [[name, fmt(k, cur.get(k)), fmt(k, prev.get(k)), change(k, cur.get(k), prev.get(k)), good, sd.cwv_status(k, cur.get(k))]
+            for k, (name, good) in names.items()]
+    measured = [sd.cwv_status(k, cur.get(k)) for k in sd.CWV if cur.get(k) is not None]
+    verdict = ("The site passes Google's Core Web Vitals." if all(x == "Good" for x in measured)
+               else "The site does not pass Google's Core Web Vitals yet: " + ", ".join(
+                   names[k][0].split(":")[0].lower() for k in sd.CWV if sd.cwv_status(k, cur.get(k)) not in ("Good", "n/a")) + ".")
+    return "\n".join([table(["Core Web Vital", p["label"], p["prev_label"], "Change", "Good is", "Status"], rows), "",
+                      f"{verdict} These are Chrome's measurements of real visits on {cur.get('cwv_devices', 'phones')}, across the whole site: "
+                      f"three quarters of visits were at least this fast in the 28 days to {cur['cwv_window_end']}."])
+
+
+def speed_section(data: dict, level: str = "##") -> str:
+    body = speed_md(data)
+    return f"\n{level} Site speed for real visitors\n\n{body}\n" if body else ""
+
+
 def plan_md(data: dict) -> tuple[str, str, str]:
     plan = data["plan"]
     c = plan["counts"]
@@ -620,7 +648,7 @@ def skeleton(data: dict) -> str:
 {aeo_md(data)}
 
 <!-- WRITE: 2 or 3 sentences on AI search as a whole: what the assistant numbers and Google's AI-feature numbers mean for the business, and the next AI search action. Search Console's AI-feature numbers are real users across every search; the panel covers only the tracked questions. A change in the panel counts only when its verdict is "likely real". Growth in AI visits "coincides with" our work unless proven: assistant usage is growing everywhere. -->
-{local_section(data)}
+{local_section(data)}{speed_section(data)}
 ## Work completed
 
 {work}
@@ -698,7 +726,7 @@ def skeleton(data: dict) -> str:
 {google_ai_md(data)}
 
 {aeo_md(data)}
-{local_section(data, "###")}
+{local_section(data, "###")}{speed_section(data)}
 
 ## Risks
 

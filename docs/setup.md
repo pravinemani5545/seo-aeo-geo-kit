@@ -20,7 +20,7 @@ On this page: [Requirements and limits](#requirements-and-limits) · [What you p
 **Limits to know before you start**
 
 - **Google and Bing only for search data.** Rankings and clicks come from Search Console and Bing Webmaster Tools.
-- **Google's AI-feature numbers start on 2026-05-18,** the first day Search Console has them, and count AI Overviews and AI Mode together. Google gives no queries for them, so the AI panel covers which questions and who is named instead.
+- **Google's AI-feature numbers start on 2026-05-18,** the first day Search Console has them, and count AI Overviews and AI Mode together. Google's API gives no queries for them (its Insights report shows groups of them on screen only), so the AI panel covers which questions and who is named instead.
 - **GA4 for visits and conversions.** For a client on another analytics tool, enter those numbers by hand as `manual:` metrics; everything else still works.
 - **Any country and language DataForSEO supports** for the AI panel, but brand names are matched as whole words, which suits languages written with spaces. Chinese, Japanese and Korean names are matched anywhere in the text.
 - **Report labels are in English.** Claude can write the narrative in the client's language.

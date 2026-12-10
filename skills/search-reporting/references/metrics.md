@@ -30,12 +30,13 @@ GA4's Organic Search channel is every search engine, not only Google, so these r
 | `tracked_top10` | Keywords in `keywords.csv` whose average position rounds to 10 or better | Search Console API | Higher |
 | `bing_clicks` | Bing clicks, summed over the account's sites for the domain. Bing keeps about six months | Bing Webmaster API | Higher |
 | `referring_domains` | Referring domains from DataForSEO's backlinks summary (about $0.02 a run; only with `--links`) | DataForSEO | Higher |
+| `cwv_lcp_ms`, `cwv_inp_ms`, `cwv_cls` | Core Web Vitals as real visitors had them: the 75th percentile of Largest Contentful Paint (ms), Interaction to Next Paint (ms) and Cumulative Layout Shift for the whole site, over the 28 days ending inside the period. Phones when Chrome has enough phone visits, else every device. Good is 2,500 ms, 200 ms and 0.1 or less. Missing for a small site (Chrome publishes nothing) and for periods more than about nine months back | Chrome UX Report History API, with the Google API key | Lower |
 
 ## AEO: Google's AI features
 
 Two sources, and they answer different questions.
 
-**Search Console's own count** (free, first-party, every search by real users). Google reports AI Overviews and AI Mode together, with no queries and no positions, from 2026-05-18 on. Use these as the AEO KPIs.
+**Search Console's own count** (free, first-party, every search by real users). Google reports AI Overviews and AI Mode together, with no queries and no positions in the API (the Insights report shows query groups on screen), from 2026-05-18 on. Use these as the AEO KPIs.
 
 | Key | Definition | Source | Better |
 |---|---|---|---|
@@ -89,12 +90,13 @@ From the AI panel: ChatGPT, Google AI Mode, Perplexity, Gemini, and Claude when 
 | `ai_recommended_rate` | Share of answers that recommend the brand, from the review file. Only available once every named answer has a verdict | Higher |
 | `ai_share_of_voice` | Answers naming us / (those + answers naming each tracked competitor) | Higher |
 
-**First-party numbers the kit can't pull.** Two dashboards report AI visibility from the engines' own data and have no API for it yet. Read them off the dashboard and enter them as `manual:` metrics, so they sit in the scorecard with everything else:
+**First-party numbers the kit can't pull.** Three dashboards hold numbers from the engines' own data that no API returns yet: two report AI visibility, and Search Console's Links report counts the sites linking in. Read them off the dashboard and enter them as `manual:` metrics, so they sit in the scorecard with everything else:
 
 | Suggested key | Where to read it | Entered with |
 |---|---|---|
 | `manual:bing_ai_citations` | Bing Webmaster Tools, AI Performance: total citations in Copilot and Bing's AI answers for the month. The same report lists cited pages and sample "grounding queries", which are worth reading for content ideas | `--manual bing_ai_citations=210` |
 | `manual:chatgpt_mentions`, `manual:chatgpt_clicks` | ChatGPT's Business Hub insights, for a business that has claimed its profile: mentions and website clicks | `--manual chatgpt_mentions=95 --manual chatgpt_clicks=40` |
+| `manual:gsc_linking_sites` | Search Console, Links, External links, "Top linking sites", More: the number of sites in the full list (root domains; the list stops at 1,000). Search Console's API doesn't return it. It is Google's own sample of the links it knows; `referring_domains` (with `--links`) is DataForSEO's separate count, and the two never match | `--manual gsc_linking_sites=37` |
 
 ## Why these, in this order
 

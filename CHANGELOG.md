@@ -2,6 +2,30 @@
 
 Versions follow the tags on GitHub. The version in `.claude-plugin/plugin.json` is the one Claude Code's plugin system installs.
 
+## 1.1.0 (2026-12-09)
+
+Closes the gaps found by checking the kit against everything a search engagement needs, and says plainly what happens outside it.
+
+### New
+- **A seventh skill, `site-migration`:** a baseline of every URL worth protecting, a redirect map checked for gaps, chains and loops, every redirect tested on staging and at launch (one permanent hop to an indexable page), and a watch on the weeks after.
+- **[Outside the repo](docs/outside-the-repo.md):** every job that moves SEO, AEO or GEO and can't be done from a repo (links, mentions, lists, reviews, listings, forum answers, videos, account settings): who does it, what the kit prepares and measures, which of the three it helps, and the evidence, each quote and figure checked at its source.
+- **[Capabilities](docs/capabilities.md):** every kind of search work mapped to the skill or person that does it, where skills overlap, and what is not built.
+- **Site speed for real visitors** in monthly and quarterly reports: Core Web Vitals from Chrome's public data, usable as targets (`cwv_lcp_ms`, `cwv_inp_ms`, `cwv_cls`).
+- **Local search and store numbers in reports:** Business Profile numbers entered by hand, the map pack on the tracked questions, and revenue and purchases from GA4.
+- **The weekly check** also watches GA4 visits and key events (an alert when conversions stop), Bing clicks, and `noindex` and no-snippet tags on the homepage and top pages. The due list raises a monthly look at the Search Console screens that have no API.
+- **House rules in every client folder,** so the kit's positions (nothing unmeasured, no AI score, no paid links, no fake or gated reviews, no promotional footers) hold whichever skill is loaded.
+- Three more skills from marketingskills: `referrals` (review requests and replies), `analytics`, `cro`. The action plan routes to them.
+
+### Changed
+- The README is a short front page; the manual moved to `docs/` (install, setup, workflow, reference, troubleshooting), with no words lost.
+- Every script declares its Python version and packages inline, so one short command (`uv run --quiet <script>`) runs it from any folder. This fixes scripts failing, and leaving a `.venv` behind, when run inside a client's own Python project.
+- The access email asks for Business Profile access, the Search generative AI features setting and review sites. The full analysis checks images, snippet controls and hreflang, and lists what only a signed-in person can read.
+- CI runs on macOS as well as Linux, and a second job runs the whole installer weekly. Native Windows stops with instructions for WSL.
+
+### Fixed
+- 37 findings from a second, uncapped code review, each with a regression test. Among them: a monitoring run on a folder that was never enabled could start a paid panel; a client folder with a similar name could be written to; a secret-looking value in a path was hidden where a real key was not.
+- claude-seo's runtime was reported broken when a script was started through uv, because a different Python came first on the path.
+
 ## 1.0.1 (2026-12-09)
 
 Checked from a clean home folder, the way a new user meets it, and tidied where that showed rough edges.

@@ -20,7 +20,7 @@ On this page: [Reading the numbers](#reading-the-numbers) · [Files reference](#
 **Share of voice:** answers naming the brand, divided by those plus the answers naming each tracked competitor.
 
 **Google's AI features** are reported apart from the assistants, from two sources:
-- **Search Console's own count:** how often links to the site were shown in AI Overviews and AI Mode (impressions) and clicked, across every search by real users, with the pages shown most. This is the number to lead with. Google counts the two features together and gives no queries or positions for them.
+- **Search Console's own count:** how often links to the site were shown in AI Overviews and AI Mode (impressions) and clicked, across every search by real users, with the pages shown most. This is the number to lead with. Google counts the two features together, and its API gives no queries or positions for them. On screen, Search Console's Insights report groups the questions its AI features answered with the site; someone signed in can read those out, and the monthly look by hand asks for it.
 - **The panel's Google rows:** for the tracked questions only, whether an AI Overview shows, whether it names or cites the brand, and who it cites instead.
 
 **A first-party number beats a sample.** Where an engine reports its own data (Search Console for Google, GA4 for visits, Bing's AI Performance and ChatGPT's Business Hub entered by hand), use it as the KPI. The panel is for what no dashboard shows: who is named instead, which sources the engines draw on, and whether an answer really recommends the brand.
@@ -32,6 +32,8 @@ On this page: [Reading the numbers](#reading-the-numbers) · [Files reference](#
 **Revenue.** If GA4 records purchases, reports pull purchase revenue and purchases for visits from organic search (GA4's Organic Search channel, which is every search engine) and from AI assistants, in the GA4 property's own currency, and a store's scorecard leads with revenue. A site that doesn't sell online never sees a zero revenue row.
 
 **Rankings.** Search Console gives an average position per query. "Queries in the top 10" counts the queries the site appeared for whose average position rounds to 10 or better. Tracked keywords are matched to Search Console queries word for word.
+
+**Site speed.** Reports show Core Web Vitals as Chrome measured them for real visitors (loading, responsiveness, visual stability), at the 75th percentile over 28 days, with Google's own "good" limits. It is one ranking signal among many, so treat a fail as a fix to schedule, not as the reason for a drop. A site with few Chrome visits has no reading, and the section is left out.
 
 **Brand and non-brand.** Non-brand clicks, from searches that don't name the client, are the clearest sign that the work is reaching new buyers.
 
@@ -76,7 +78,8 @@ The definitions are in [`skills/search-reporting/references/metrics.md`](../skil
   audits/<date>-setup/           connect.md, serp.json
   audits/<date>/                 an AI panel run: panel-raw.jsonl, panel.csv, panel-summary.md and .json, panel-review.csv
   audits/<date>-audit/           a full analysis: 00-setup-gate.md, known.md, findings/, FULL-AUDIT-REPORT.md, ACTION-PLAN.md
-  monitoring/                    weekly checks, alerts.md, state.json, ai-crawlers.json
+  monitoring/                    <date>-weekly.md, <date>-panel.md, alerts.md, state.json, ai-crawlers.json
+  migration/                     only for a site move: baseline.csv, redirects.csv, check-<date>.md and .csv, watch-<date>.md
   reports/<YYYY-MM>/  <YYYY-Qn>/ data.json, skeleton.md, report.md, report.html, report.pdf, email.md
 ```
 
@@ -93,6 +96,8 @@ The definitions are in [`skills/search-reporting/references/metrics.md`](../skil
 | `targets.csv` | `metric,baseline,baseline_period,target,stretch,due,owner,notes`. Rates are fractions (0.35 is 35%) |
 | `metrics-manual.csv` | `period,metric,value` |
 | `panel-review.csv` | `question,engine,run,verdict,facts,note,excerpt`. Verdict: `recommended`, `mentioned`, `negative`, `not-us`. Facts: `wrong` or empty |
+| `migration/redirects.csv` | `old_url,new_url,note`. `new_url` is a full URL, `same` (the URL stays) or `gone` (removed on purpose; it should return 404 or 410) |
+| `migration/baseline.csv` | `url,clicks,impressions,sources,status,location,indexable,canonical,title`: each URL before the move. `location` is where a URL that already redirected ended up |
 | `ACTION-PLAN.md` | Sections `## Critical`, `## High`, `## Medium`, `## Low`, `## Leave alone`, each a table `# \| Action \| Owner \| Due \| Evidence` |
 
 ## Command reference
@@ -157,10 +162,11 @@ Run with `uv run --quiet search-monitoring/scripts/monitor.py <command>`.
 | Command | Does | Cost |
 |---|---|---|
 | `due [--json]` | What every client needs next | Free |
-| `run --folder FOLDER --weekly` | The weekly check now | Free |
-| `run --folder FOLDER --panel` | The AI panel now, within the cap | The panel |
+| `run --folder FOLDER --weekly` | The weekly check now: Google clicks, Google's AI features, tracked keywords, index status, sitemaps, GA4 visits and key events, Bing clicks, index and snippet tags, robots.txt, crawler access | Free |
+| `run --folder FOLDER --panel` | The AI panel now, within the cap. Writes `monitoring/<date>-panel.md` | The panel |
+| `run --folder FOLDER` | Both for an enabled client (the panel only when it is due). For a folder that was never enabled, the weekly check only | Free unless a panel is due |
 | `run --all` | What the schedule runs: weekly checks, and the panel for clients where it's due | Panels when due |
-| `enable FOLDER [--panel-max 1.50] [--engines LIST] [--no-panel] [--alert-drop 25] [--min-clicks 50]` | Adds a client to the scheduled runs | Starts the monthly panel |
+| `enable FOLDER [--panel-max 1.50] [--engines LIST] [--panel \| --no-panel] [--alert-drop 25] [--min-clicks 50]` | Adds a client to the scheduled runs. Run it again to change one setting; the others stay as they were | Starts the monthly panel, unless `--no-panel` |
 | `disable FOLDER`, `list` | Removes a client; shows who is enabled | Free |
 | `schedule install [--weekday 1] [--hour 7]`, `schedule status`, `schedule remove` | The weekly job: a LaunchAgent on macOS, a printed crontab line on Linux. `--dry-run` shows it without installing | Free |
 
@@ -183,6 +189,20 @@ Run with `uv run --quiet search-reporting/scripts/<script>`.
 
 </details>
 
+<details>
+<summary><b>site-migration</b>: redesigns, platform changes, domain moves</summary>
+
+Run with `uv run --quiet site-migration/scripts/migration.py <command>`. All free and read-only.
+
+| Command | Does |
+|---|---|
+| `baseline FOLDER [--months 16] [--sitemap URL] [--urls FILE] [--limit 2000] [--no-fetch] [--domain D]` | Records every URL from Search Console, the sitemap and your lists, with clicks and what each returns now. Starts or extends the redirect map; rows you filled in are kept |
+| `map-check FOLDER` | Checks the map without a request: undecided URLs, chains, loops, duplicates, many pages sent to the homepage. Exits with an error while anything blocks a launch |
+| `check FOLDER [--host STAGING] [--limit N] [--json]` | Requests every decided row and judges the redirect and the page it ends on. `--host` runs the same map against a staging host. Exits with an error while a row fails |
+| `watch FOLDER --launched YYYY-MM-DD [--new-domain D]` | After launch: clicks before and after for the site and each mapped URL, and index status of the top new URLs |
+
+</details>
+
 ## Customizing
 
 | To change | Do this |
@@ -190,6 +210,7 @@ Run with `uv run --quiet search-reporting/scripts/<script>`.
 | The KPIs in the scorecard | `targets.py init <folder> --metrics manual:leads,nonbrand_clicks,queries_top10,ai_named_rate`, or add one with `targets.py set`. Keys are in `metrics.md` |
 | Numbers from a CRM or another analytics tool | `report_data.py ... --manual leads=14 --manual sessions=2300`, then make `manual:leads` a target |
 | Bing's AI citations, ChatGPT's Business Hub numbers | Read them off the dashboard each month: `--manual bing_ai_citations=210 --manual chatgpt_mentions=95`. Neither has an API yet |
+| The number of sites linking in, from Search Console's Links report | Read it once a month: `--manual gsc_linking_sites=37`. The API doesn't return it |
 | A local business's Business Profile numbers | `--manual gbp_calls=46 --manual gbp_directions=88 --manual gbp_website_clicks=131 --manual gbp_reviews=214 --manual gbp_rating=4.8`. They fill the report's "Local search" section. All names are in `metrics.md` |
 | Report logo, color and paper size | `logo_path`, `brand_color`, `report_paper` in `agency.json` |
 | The AI engines asked | `panel.py --engines chatgpt,aimode,perplexity,aio`, or per monitored client: `monitor.py enable <folder> --engines ...` |

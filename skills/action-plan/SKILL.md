@@ -4,7 +4,7 @@ description: Works through a client's SEO, AEO and GEO action plan after an audi
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its script with uv. Routes work to skills from claude-seo, claude-blog and marketingskills, which the kit's install.sh installs.
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
@@ -64,6 +64,7 @@ An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id
 | Titles and snippets | `seo-page`, `seo-google` | Look at the live results page first: an AI Overview may be taking the click |
 | A tracked keyword slipping (from monitoring or the report's Rankings table) | `seo-page`, `seo-sxo` | Check what Google ranks for it now before rewriting: the intent may have shifted |
 | Wrong facts about the brand in AI answers (from the panel review) | `ai-seo`, then the page or listing at fault | Fix the source the answer cites first (an old page, a directory listing), then say it plainly on our own page, then re-run the panel |
+| A change that moves many URLs at once: a redesign, a new platform, a new URL structure, a new domain | `site-migration` | Before any of it ships: the baseline, the redirect map and the staging check come first |
 | Agent readiness: Markdown delivery, WebMCP, llms.txt | `seo-agentic` | Optional extras. Google says they aren't needed for its AI features: never present them as a ranking fix |
 
 3. **Approve.** Code shows the diff; content shows the draft; outreach stays a draft. Account changes (users, API settings, Cloudflare, Business Profile, Ads) go to their owner: set the row `waiting-client` with a note saying exactly what to click.

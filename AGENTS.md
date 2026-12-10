@@ -2,7 +2,7 @@
 
 For people and coding agents who change the kit. Using the kit is covered by the [README](README.md) and the [manual](docs/README.md).
 
-Install with `./install.sh --link --skip-third-party`: the six kit skills become symlinks into your checkout, so every edit is a git change.
+Install with `./install.sh --link --skip-third-party`: the seven kit skills become symlinks into your checkout, so every edit is a git change.
 
 ## Layout
 
@@ -52,7 +52,7 @@ Then search the staged files for anything personal.
    CLAUDE_CONFIG_DIR=$T/b claude plugin install seo-aeo-geo-kit --marketplace "$PWD"
    (mkdir -p $T/c && cd $T/c && HOME=$T/c DISABLE_TELEMETRY=1 npx --yes skills add "$OLDPWD" --skill '*' -g -a claude-code -y)
    ```
-   Each must end with the six kit skills in place and `setup_check.py --init` running from the installed copy.
+   Each must end with the seven kit skills in place and `setup_check.py --init` running from the installed copy.
 5. Tag `vX.Y.Z` and publish a GitHub release with the changelog entry. `claude plugin tag` adds the `seo-aeo-geo-kit--vX.Y.Z` tag the plugin system uses for version constraints.
 
 ## Moving a third-party pin

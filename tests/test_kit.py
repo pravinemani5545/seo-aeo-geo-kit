@@ -22,7 +22,7 @@ from pathlib import Path
 
 KIT = Path(__file__).resolve().parent.parent
 FIXTURES = KIT / "tests" / "fixtures"
-for skill in ("seo-client-setup", "ai-visibility", "action-plan", "search-monitoring", "search-reporting"):
+for skill in ("seo-client-setup", "ai-visibility", "action-plan", "search-monitoring", "search-reporting", "site-migration"):
     sys.path.insert(0, str(KIT / "skills" / skill / "scripts"))
 
 import ai_panel_prep  # noqa: E402
@@ -31,6 +31,7 @@ import crawler_hits  # noqa: E402
 import job  # noqa: E402
 import monitor  # noqa: E402
 import metrics_lib  # noqa: E402
+import migration  # noqa: E402
 import panel  # noqa: E402
 import report  # noqa: E402
 import report_data  # noqa: E402
@@ -565,7 +566,7 @@ def test_the_repo_installs_as_a_plugin_and_follows_the_agent_skills_spec():
     assert re.search(r"^## \[?" + re.escape(version) + r"\b", changelog, re.M), "CHANGELOG.md has no entry for the plugin version"
     allowed = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}      # the Agent Skills spec
     skills = sorted(d for d in (KIT / "skills").iterdir() if d.is_dir())
-    assert len(skills) == 6
+    assert len(skills) == 7
     for folder in skills:
         text = (folder / "SKILL.md").read_text(encoding="utf-8")
         fm = frontmatter(text)
@@ -802,7 +803,7 @@ def test_monitoring_never_spends_or_stops_by_surprise():
 
 
 def test_weekly_check_reads_the_tags_that_hide_a_page_from_google():
-    d = monitor.directives
+    d = sd.directives
     assert d("", '<meta name="robots" content="index, follow">') == {"index", "follow"}
     assert d("", '<META content="NoIndex, nofollow" name="ROBOTS">') == {"noindex", "nofollow"}      # any order, any case
     assert d("", "<meta name='googlebot' content='nosnippet'>") == {"nosnippet"}
@@ -812,7 +813,7 @@ def test_weekly_check_reads_the_tags_that_hide_a_page_from_google():
     assert d("googlebot: nosnippet", "") == {"nosnippet"}
     assert d("bingbot: noindex, nofollow", "") == set()                                               # the header names its crawler
     assert d("noarchive, bingbot: noindex, googlebot: nosnippet", "") == {"noarchive", "nosnippet"}
-    assert d("unavailable_after: 25 Jun 2030 15:00:00 PST", "") & set(monitor.BLOCKING) == set()
+    assert d("unavailable_after: 25 Jun 2030 15:00:00 PST", "") & set(sd.BLOCKING) == set()
 
     saved = monitor.page_directives
     pages = {"https://acme.example/": {"index"}, "https://acme.example/pricing": {"nosnippet"}, "https://acme.example/gone": None}
@@ -883,6 +884,172 @@ def test_the_search_console_screens_with_no_api_come_due_each_month():
     finally:
         monitor.REGISTRY, monitor.CLIENT_ROOTS, monitor.emit = saved
         shutil.rmtree(tmp)
+
+
+def test_real_visitor_speed_comes_from_chromes_history_and_reads_per_period():
+    saved = sd.requests.post, sd.load_config
+    calls = []
+
+    class Reply:
+        def __init__(self, status, body=None):
+            self.status_code, self.ok, self._body = status, status == 200, body
+
+        def json(self):
+            return self._body
+
+    def day(d):
+        return {"year": d.year, "month": d.month, "day": d.day}
+    ends = [dt.date(2026, 10, 3), dt.date(2026, 10, 31), dt.date(2026, 11, 28)]
+    record = {"record": {"collectionPeriods": [{"firstDate": day(e - dt.timedelta(days=27)), "lastDate": day(e)} for e in ends],
+                         "metrics": {"largest_contentful_paint": {"percentilesTimeseries": {"p75s": [3100, 2900, 2300]}},
+                                     "interaction_to_next_paint": {"percentilesTimeseries": {"p75s": [None, 240, 180]}},
+                                     "cumulative_layout_shift": {"percentilesTimeseries": {"p75s": ["0.21", "0.12", "0.04"]}}}}}
+
+    def post(url, headers=None, json=None, timeout=None):
+        calls.append((json["origin"], json.get("formFactor")))
+        assert "key=" not in url and headers["X-Goog-Api-Key"] == "test-key"          # the key never goes in a URL
+        return Reply(200, record) if json["origin"] == "https://www.acme.example" else Reply(404)
+    try:
+        sd.requests.post, sd.load_config = post, lambda: {"api_key": "test-key"}
+        history = sd.crux_history("acme.example")
+        assert calls == [("https://acme.example", "PHONE"), ("https://www.acme.example", "PHONE")]      # Chrome files a site under one origin
+        assert history["origin"] == "https://www.acme.example" and history["devices"] == "phones" and len(history["periods"]) == 3
+        november = sd.cwv_at(history, dt.date(2026, 11, 30))
+        assert november == {"cwv_lcp_ms": 2300.0, "cwv_inp_ms": 180.0, "cwv_cls": 0.04, "cwv_window_end": "2026-11-28", "cwv_devices": "phones"}
+        october = sd.cwv_at(history, dt.date(2026, 10, 31))
+        assert october["cwv_lcp_ms"] == 2900.0 and october["cwv_cls"] == 0.12
+        assert sd.cwv_at(history, dt.date(2026, 9, 30)) == {}              # before Chrome's first window: not measured, never guessed
+        assert sd.cwv_at(history, dt.date(2027, 3, 31)) == {}              # and a reading months old is not this period's
+        assert [sd.cwv_status(k, v) for k, v in (("cwv_lcp_ms", 2300), ("cwv_lcp_ms", 2900), ("cwv_inp_ms", 600), ("cwv_cls", None))] \
+            == ["Good", "Needs improvement", "Poor", "n/a"]
+        assert (metrics_lib.fmt("cwv_lcp_ms", 2300.0), metrics_lib.fmt("cwv_inp_ms", 180.0), metrics_lib.fmt("cwv_cls", 0.04)) == ("2.3 s", "180 ms", "0.04")
+        assert metrics_lib.change("cwv_lcp_ms", 2300.0, 2900.0) == "-0.6 s (better)" and metrics_lib.change("cwv_cls", 0.12, 0.04) == "+0.08 (worse)"
+        assert metrics_lib.change("cwv_inp_ms", 181.0, 180.0) == "no change"
+        row = {"target": "2500", "baseline": "3100", "baseline_period": "2026-09", "due": "2027-03-31"}
+        assert metrics_lib.target_status("cwv_lcp_ms", 2300.0, row, dt.date(2026, 11, 30)) == "Achieved"   # lower is better
+        data = {"values": {"cur": november, "prev": october}, "period": {"label": "Nov 2026", "prev_label": "Oct 2026"}}
+        text = report_data.speed_md(data)
+        assert "| Loading: the main content appears (LCP) | 2.3 s | 2.9 s | -0.6 s (better) | 2.5 s or less | Good |" in text
+        assert "passes Google's Core Web Vitals" in text and "28 days to 2026-11-28" in text
+        data["values"]["cur"] = october
+        assert "does not pass Google's Core Web Vitals yet: loading, responsiveness, visual stability." in report_data.speed_md(data)
+        assert report_data.speed_section({"values": {"cur": {}, "prev": {}}, "period": data["period"]}) == ""   # no reading, no section
+        sd.requests.post = lambda *a, **k: Reply(404)
+        assert sd.crux_history("tiny.example")["ok"] is False             # too few Chrome visits: said, not guessed
+        sd.load_config = lambda: {}
+        assert "no Google API key" in sd.crux_history("acme.example")["detail"]
+    finally:
+        sd.requests.post, sd.load_config = saved
+        metrics_lib.crux.cache_clear()
+
+
+def _site(pages: dict):
+    """A stand-in for the web: url -> (status, location or html, optional X-Robots-Tag)."""
+    def get(url: str) -> dict:
+        if url not in pages:
+            return {"status": 404, "html": ""}
+        status, body, *rest = pages[url]
+        return {"status": status, "location": body if status in migration.REDIRECTS else None,
+                "html": body if status == 200 else "", "robots_header": rest[0] if rest else ""}
+    return get
+
+
+def test_a_redirect_map_is_checked_on_paper_before_anything_is_requested():
+    m = migration
+    assert m.norm("HTTPS://WWW.Acme.Example:443/Pricing?x=1#top") == "https://www.acme.example/Pricing?x=1"     # path case is kept
+    assert m.norm("https://acme.example") == "https://acme.example/"
+    assert m.on_host("https://acme.example/a?b=1", "staging.acme.example") == "https://staging.acme.example/a?b=1"
+    assert m.on_host("https://acme.example/a", "http://localhost:3000") == "http://localhost:3000/a"
+    assert [m.decision_of(v) for v in ("SAME", " gone ", "410", "keep", "https://acme.example/X", "")] == \
+        ["same", "gone", "gone", "same", "https://acme.example/X", ""]
+    xml = {"https://acme.example/sitemap.xml": "<sitemapindex><sitemap><loc>https://acme.example/pages.xml</loc></sitemap>"
+                                                 "<sitemap><loc>https://acme.example/posts.xml</loc></sitemap></sitemapindex>",
+           "https://acme.example/pages.xml": "<urlset><url><loc> https://acme.example/ </loc></url><url><loc>https://acme.example/a?x=1&amp;y=2</loc></url></urlset>",
+           "https://acme.example/posts.xml": "<urlset><url><loc>https://acme.example/</loc></url><url><loc>https://acme.example/blog/one</loc></url></urlset>"}
+    assert m.sitemap_urls(["https://acme.example/sitemap.xml"], xml.get) == \
+        ["https://acme.example/", "https://acme.example/a?x=1&y=2", "https://acme.example/blog/one"]
+    rows = m.merge_sources([{"keys": ["https://acme.example/a"], "clicks": 5, "impressions": 50},
+                            {"keys": ["https://acme.example/a#faq"], "clicks": 2, "impressions": 9},       # an anchor is the same page
+                            {"keys": ["https://acme.example/b"], "clicks": 9, "impressions": 20}],
+                           ["https://acme.example/a", "https://acme.example/c"], ["https://acme.example/c"])
+    assert [(r["url"][-1], r["clicks"], r["sources"]) for r in rows] == [("b", 9, "search-console"), ("a", 7, "search-console+sitemap"), ("c", 0, "sitemap+list")]
+
+    base = [{"url": f"https://acme.example/{p}", "clicks": c} for p, c in (("a", 40), ("b", 30), ("c", 0), ("d", 5), ("e", 3), ("f", 2))]
+    plan = [{"old_url": "https://acme.example/a", "new_url": "https://acme.example/b", "note": ""},          # a chain: b moves on
+            {"old_url": "https://acme.example/b", "new_url": "https://acme.example/new-b", "note": ""},
+            {"old_url": "https://acme.example/d", "new_url": "https://acme.example/e", "note": ""},          # a loop
+            {"old_url": "https://acme.example/e", "new_url": "https://acme.example/d", "note": ""},
+            {"old_url": "https://acme.example/f", "new_url": "/relative", "note": ""},
+            {"old_url": "https://acme.example/c", "new_url": "", "note": "not decided"}]
+    res = m.map_problems(base, plan, "acme.example")
+    kinds = {(p["kind"], p["url"][-1]) for p in res["problems"]}
+    assert {("chain", "a"), ("loop", "d"), ("loop", "e"), ("bad-url", "f"), ("undecided", "c"), ("undecided", "f")} <= kinds
+    assert res["blocking"] == 5 and res["clicks_total"] == 80           # c has no clicks: listed, and it doesn't hold up the launch
+    good = [{"old_url": b["url"], "new_url": "same" if b["url"][-1] in "ab" else "gone", "note": ""} for b in base]
+    assert m.map_problems(base, good, "acme.example")["blocking"] == 0
+    crowd = [{"old_url": f"https://acme.example/old-{i}", "new_url": "https://acme.example/", "note": ""} for i in range(10)]
+    assert any(p["kind"] == "many-to-homepage" for p in m.map_problems([], crowd)["problems"])
+    twice = [{"old_url": "https://acme.example/a", "new_url": "same", "note": ""}, {"old_url": "https://acme.example/a", "new_url": "gone", "note": ""}]
+    assert [p["kind"] for p in m.map_problems([], twice)["problems"]] == ["duplicate"]
+    assert m.map_problems([], [{"old_url": "https://other.example/a", "new_url": "same", "note": ""}], "acme.example")["problems"][0]["kind"] == "other-site"
+
+
+def test_each_redirect_is_judged_by_what_the_server_really_does():
+    m = migration
+    page = '<html><head><title>T</title><link rel="canonical" href="{}"></head></html>'
+    new = "https://acme.example/new"
+    web = {"https://acme.example/old": (301, "/new"), new: (200, page.format(new)),
+           "https://acme.example/temp": (302, new),
+           "https://acme.example/hop": (301, "https://acme.example/hop2"), "https://acme.example/hop2": (301, new),
+           "https://acme.example/astray": (301, "https://acme.example/"), "https://acme.example/": (200, page.format("https://acme.example/")),
+           "https://acme.example/stays": (200, page.format("https://acme.example/stays")),
+           "https://acme.example/refresh": (200, '<meta http-equiv="refresh" content="0;url=/new">'),
+           "https://acme.example/to-hidden": (301, "https://acme.example/hidden"), "https://acme.example/hidden": (200, '<meta name="robots" content="noindex">'),
+           "https://acme.example/to-header": (308, "https://acme.example/header"), "https://acme.example/header": (200, "<html></html>", "noindex"),
+           "https://acme.example/to-other": (301, "https://acme.example/other"), "https://acme.example/other": (200, page.format(new)),
+           "https://acme.example/to-missing": (301, "https://acme.example/missing"),
+           "https://acme.example/error": (500, "")}
+    get = _site(web)
+    check = lambda old, decision, **kw: m.check_row(old, decision, get, **kw)["result"]  # noqa: E731
+    assert check("https://acme.example/old", new) == "ok"
+    assert check("https://acme.example/temp", new) == "temporary"
+    assert check("https://acme.example/hop", new) == "chain"
+    assert check("https://acme.example/astray", new) == "wrong-target"
+    assert check("https://acme.example/stays", new) == "not-redirected"
+    assert check("https://acme.example/error", new) == "broken" and check("https://acme.example/nowhere", new) == "broken"
+    assert check("https://acme.example/refresh", new) == "client-side-redirect"
+    assert check("https://acme.example/to-hidden", "https://acme.example/hidden") == "target-noindex"
+    assert check("https://acme.example/to-header", "https://acme.example/header") == "target-noindex"       # the header counts as much as the tag
+    assert check("https://acme.example/to-other", "https://acme.example/other") == "target-canonical"
+    assert check("https://acme.example/to-missing", "https://acme.example/missing") == "target-broken"
+    assert check("https://acme.example/old", new, allowed=lambda url: False) == "target-blocked"
+    assert check("https://acme.example/stays", "same") == "ok" and check("https://acme.example/old", "same") == "moved"
+    assert check("https://acme.example/nowhere", "gone") == "ok" and check("https://acme.example/stays", "gone") == "still-there"
+    assert check("https://acme.example/old", "gone") == "redirects"
+    row = m.check_row("https://acme.example/hop", new, get)
+    assert row["hops"] == 2 and row["final_url"] == new and row["final_status"] == 200
+
+    # on staging, the same map is requested on the staging host; a canonical that already names the live URL is right
+    staging = {"https://staging.acme.example/old": (301, "/new"),
+               "https://staging.acme.example/new": (200, '<meta name="robots" content="noindex">' + page.format(new))}
+    row = m.check_row("https://acme.example/old", new, _site(staging), staging="staging.acme.example")
+    assert row["result"] == "target-noindex" and row["final_url"] == "https://staging.acme.example/new"
+    v = m.verdict([row, {"result": "chain"}, {"result": "ok"}, {"result": "temporary;chain"}], staging=True)
+    assert (v["tested"], v["ok"], len(v["failed"]), len(v["warned"])) == (4, 1, 1, 2)      # hidden on staging is expected; a 302 never is
+    assert len(m.verdict([row], staging=False)["failed"]) == 1                                # live, a noindex page fails
+    assert set(m.RESULTS) >= {c for r in ("ok", "moved", "redirects", "still-there", "error") for c in [r]}
+
+    robots = {"https://acme.example/robots.txt": "User-agent: *\nDisallow: /private/\n"}
+    allowed = m.robots_checker(robots.get)
+    assert allowed("https://acme.example/new") and not allowed("https://acme.example/private/x")
+    assert m.robots_checker(lambda url: None)("https://acme.example/private/x")              # an unreadable robots.txt allows
+
+    moved = m.carry_over([("https://acme.example/old", new), ("https://acme.example/stays", "https://acme.example/stays"),
+                          ("https://acme.example/lost", "https://acme.example/found")],
+                         before={"https://acme.example/old": 100, "https://acme.example/stays": 40, "https://acme.example/lost": 60},
+                         after={new: 70, "https://acme.example/old": 20, "https://acme.example/stays": 44, "https://acme.example/found": 12})
+    assert (moved["before"], moved["after"]) == (200, 146)                # clicks still landing on the old URL count as kept
+    assert [r["old_url"][-4:] for r in moved["lost"]] == ["lost"]
 
 
 def test_only_a_sure_folder_match_is_written_to_and_only_secrets_are_hidden():

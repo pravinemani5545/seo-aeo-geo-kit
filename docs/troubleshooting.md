@@ -11,8 +11,8 @@ On this page: [Troubleshooting](#troubleshooting) · [Security and privacy](#sec
 | Problem | Cause and fix |
 |---|---|
 | On Windows the installer stops with "needs macOS or Linux" | Use WSL: `wsl --install` in PowerShell, then install git, uv, Node.js and Claude Code inside Ubuntu and run `./install.sh` there. The skill packs' installers need a POSIX system |
-| Claude doesn't use the skills | Restart Claude Code after installing. Check `ls ~/.claude/skills` shows the six kit skills, or `/plugin` lists `seo-aeo-geo-kit` as enabled |
-| Every kit skill appears twice | The kit is installed by two routes. Keep one: `/plugin uninstall seo-aeo-geo-kit@seo-aeo-geo-kit`, or delete the six folders from `~/.claude/skills` |
+| Claude doesn't use the skills | Restart Claude Code after installing. Check `ls ~/.claude/skills` shows the seven kit skills, or `/plugin` lists `seo-aeo-geo-kit` as enabled |
+| Every kit skill appears twice | The kit is installed by two routes. Keep one: `/plugin uninstall seo-aeo-geo-kit@seo-aeo-geo-kit`, or delete the seven folders from `~/.claude/skills` |
 | `Missing skills: ...` in the setup check | The third-party packs aren't installed: `./install.sh --third-party-only` from a clone of this repo |
 | Google's AI features show 0 impressions | Search Console has this data from 2026-05-18. If the site ranks and still shows none, the owner should check that the property is included in Search generative AI features (Search Console settings) and that pages allow snippets |
 | `Agency file: NO ... still has the example values` | Edit `~/.config/seo-aeo-geo-kit/agency.json` |

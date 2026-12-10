@@ -63,6 +63,8 @@
    },
    "queries_top3": 96,
    "queries_top10": 310,
+   "local_pack_shown_rate": 0.5,
+   "local_pack_listed_rate": 0.5,
    "ai_named_rate": 0.7692,
    "ai_cited_rate": 0.3846,
    "ai_share_of_voice": 0.3704,
@@ -70,7 +72,17 @@
    "aio_shown_rate": 0.75,
    "aio_named_rate": 0.6667,
    "aio_cited_rate": 0.6667,
-   "tracked_top10": 3
+   "tracked_top10": 3,
+   "manual:gbp_calls": 46,
+   "manual:gbp_directions": 88,
+   "manual:gbp_website_clicks": 131,
+   "manual:gbp_reviews": 214,
+   "manual:gbp_rating": 4.8,
+   "cwv_lcp_ms": 2300.0,
+   "cwv_inp_ms": 180.0,
+   "cwv_cls": 0.04,
+   "cwv_window_end": "2026-11-28",
+   "cwv_devices": "phones"
   },
   "prev": {
    "organic_clicks": 742,
@@ -110,6 +122,8 @@
    },
    "queries_top3": 81,
    "queries_top10": 271,
+   "local_pack_shown_rate": null,
+   "local_pack_listed_rate": null,
    "ai_named_rate": 0.25,
    "ai_cited_rate": 0.0833,
    "ai_share_of_voice": 0.25,
@@ -117,7 +131,17 @@
    "aio_shown_rate": null,
    "aio_named_rate": null,
    "aio_cited_rate": null,
-   "tracked_top10": 2
+   "tracked_top10": 2,
+   "manual:gbp_calls": 39,
+   "manual:gbp_directions": 81,
+   "manual:gbp_website_clicks": 117,
+   "manual:gbp_reviews": 203,
+   "manual:gbp_rating": 4.8,
+   "cwv_lcp_ms": 2900.0,
+   "cwv_inp_ms": 240.0,
+   "cwv_cls": 0.12,
+   "cwv_window_end": "2026-10-31",
+   "cwv_devices": "phones"
   },
   "yoy": {
    "organic_clicks": 310,
@@ -652,8 +676,8 @@
   "top_sources": {
    "healthlist.example": 8,
    "reddit.com": 7,
-   "rival.example": 5,
-   "acme.example": 5
+   "acme.example": 5,
+   "rival.example": 5
   },
   "sources": {
    "answers_with_sources": 13,
@@ -687,6 +711,25 @@
   "google": {
    "questions": 4,
    "rows": 4,
+   "local_pack": {
+    "shown": {
+     "k": 2,
+     "n": 4,
+     "low": 0.0,
+     "high": 1.0
+    },
+    "ours": {
+     "k": 1,
+     "n": 2,
+     "low": 0.0,
+     "high": 1.0
+    },
+    "listed_instead": {
+     "Rival Dental": 2,
+     "Springfield Family Dentistry": 1,
+     "Smile Co": 1
+    }
+   },
    "shown": {
     "k": 3,
     "n": 4,
@@ -843,7 +886,8 @@
     "status": "done",
     "status_date": "2026-11-06",
     "evidence": "",
-    "notes": ""
+    "notes": "",
+    "finished_date": "2026-11-06"
    },
    {
     "id": "7",
@@ -855,7 +899,8 @@
     "status": "verified",
     "status_date": "2026-11-11",
     "evidence": "",
-    "notes": ""
+    "notes": "",
+    "finished_date": "2026-11-11"
    }
   ],
   "work": [
@@ -1077,7 +1122,9 @@
   "Google's AI-feature numbers are Search Console's own count of AI Overviews and AI Mode together, for every search; it gives no queries or positions for them, and has them from 2026-05-18 on",
   "Visits from AI assistants are GA4's AI Assistant channel plus Referral visits from known AI sites",
   "AI answers come from the panel run of 2026-11-10 (13 non-branded answers across 3 assistants), asked logged out from one country. Rates carry 95% intervals; a change counts only when its interval excludes zero and the next run agrees",
-  "Leads are entered by hand from the client's own count"
+  "Leads are entered by hand from the client's own count",
+  "Business Profile numbers are read off Google's Performance screen and entered by hand: Google gives no open API for them",
+  "Site speed is the Chrome UX Report's 75th percentile for the site's origin over 28 days: real visits in Chrome, not a lab test. Google uses these three measures in ranking, as one signal among many"
  ],
  "scorecard": [
   {
@@ -1092,7 +1139,7 @@
   },
   {
    "metric": "organic_key_events",
-   "label": "Key events from Google search",
+   "label": "Key events from organic search",
    "cur": 38,
    "prev": 31,
    "yoy": 12,

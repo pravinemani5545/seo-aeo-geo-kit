@@ -24,7 +24,7 @@ uv run --quiet "$KIT/tests/test_kit.py"
 echo "== installer: syntax, then the kit skills into an empty home"
 bash -n "$KIT/install.sh"
 "$KIT/install.sh" --skip-third-party > "$TMP/install.log"
-for s in seo-client-setup client-onboarding ai-visibility action-plan search-monitoring search-reporting; do
+for s in seo-client-setup client-onboarding ai-visibility action-plan search-monitoring search-reporting site-migration; do
   test -f "$SK/$s/SKILL.md" || { echo "missing skill $s"; exit 1; }
 done
 test -f "$HOME/.config/seo-aeo-geo-kit/agency.json"
@@ -34,7 +34,7 @@ test ! -e "$SK/seo-client-setup/references/setup-facts.md"   # an operator's own
 echo "== every script answers --help"
 for script in seo-client-setup/scripts/{setup_check,connect_site,query_evidence,serp_landscape,verify_domains,ai_panel_prep}.py \
               action-plan/scripts/tracker.py search-monitoring/scripts/{monitor,crawler_hits}.py \
-              search-reporting/scripts/{targets,report_data}.py client-onboarding/scripts/new_client.py; do
+              search-reporting/scripts/{targets,report_data}.py client-onboarding/scripts/new_client.py site-migration/scripts/migration.py; do
   $PY "$SK/$script" --help > /dev/null || { echo "--help failed: $script"; exit 1; }
 done
 uv run --quiet "$SK/search-reporting/scripts/render.py" --help > /dev/null
@@ -110,6 +110,16 @@ grep -q "AI features" "$TMP/sample/report.html"
 grep -q "In Google&#x27;s AI features\|In Google's AI features" "$TMP/sample/report.html"   # the chart's second line
 grep -q "Tracked keywords" "$TMP/sample/report.html"
 test "$(grep -c '<svg' "$TMP/sample/report.html")" -ge 1
+
+echo "== a site move: the redirect map is checked on paper, and a gap stops it"
+MIG="$PY $SK/site-migration/scripts/migration.py"
+mkdir -p "$C/migration"
+printf 'url,clicks,impressions,sources,status,location,indexable,canonical,title\nhttps://acme.example/old,40,900,search-console,200,,yes,,Old\nhttps://acme.example/about,12,300,sitemap,200,,yes,,About\n' > "$C/migration/baseline.csv"
+printf 'old_url,new_url,note\nhttps://acme.example/old,https://acme.example/new,\nhttps://acme.example/about,,\n' > "$C/migration/redirects.csv"
+if $MIG map-check "$C" > "$TMP/map.txt" 2>&1; then echo "a map with an undecided page that has clicks passed"; exit 1; fi
+grep -q "undecided (1)" "$TMP/map.txt"
+printf 'old_url,new_url,note\nhttps://acme.example/old,https://acme.example/new,\nhttps://acme.example/about,same,\n' > "$C/migration/redirects.csv"
+$MIG map-check "$C" | grep -q "The map is ready to test"
 
 echo "== monitoring: due list, enabling, schedule preview"
 M="$PY $SK/search-monitoring/scripts/monitor.py"

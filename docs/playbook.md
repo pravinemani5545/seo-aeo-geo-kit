@@ -1,6 +1,6 @@
 # 90-Day SEO and AI Search Playbook
 
-What to do with a client after the first full analysis: the 90-day plan, the weekly rhythm, the skills behind each task, and the setup questions that come up with every new client. The tools and keys themselves are in the [README](../README.md).
+What to do with a client after the first full analysis: the 90-day plan, the weekly rhythm, the skills behind each task, and the setup questions that come up with every new client. The tools and keys themselves are in [setup](setup.md). The work that happens off the site and outside this repo (links, reviews, listings, mentions, videos) has its own page, with the evidence for each: [outside the repo](outside-the-repo.md).
 
 Ninety days is enough to fix what leaks, ship a few assets that search and AI engines cite, and start earning links. It is not enough to build high authority, which compounds over 6 to 12 months. For an established small site done well, expect 30% to 100% more clicks, page 1 for long-tail and local searches, and head terms still a quarter or two away.
 
@@ -23,8 +23,8 @@ One to two days per client. Nothing in the plan is measurable without these. The
 - [ ] Access: Google Search Console (full user, plus the service account for the API), the site's analytics, Bing Webmaster Tools (imports from Search Console in minutes), Google Business Profile if local, and the CMS or code repo.
 - [ ] Two owner checks for AI search: in Search Console, the property is included in Search generative AI features (the connect step raises it when Google's AI features show no links to the site); and, where the business is eligible, the owner claims its profile in ChatGPT's Business Hub, which then reports mentions and website clicks.
 - [ ] Baseline audit: the full analysis (`seo-client-setup`, `references/full-analysis.md`). It runs the specialist passes and sets what everything later is compared with.
-- [ ] `seo-drift` baseline on the top 20 pages.
-- [ ] Baseline numbers: 28-day and 90-day clicks, impressions, click-through rate and position; clicks and impressions from Google's AI features (Search Console's own count); indexed vs submitted pages (a URL inspection sweep); referring domains from Search Console's Links report; AI referral sessions (ChatGPT tags its visits `utm_source=chatgpt.com`).
+- [ ] Optional: a `seo-drift` baseline on the top 20 pages, for a before and after of titles, headings and schema when pages change. It is a manual tool; the weekly check watches index status, `noindex` and no-snippet tags, robots.txt and crawler access on its own.
+- [ ] Baseline numbers: 28-day and 90-day clicks, impressions, click-through rate and position; clicks and impressions from Google's AI features (Search Console's own count); indexed vs submitted pages (a URL inspection sweep); the number of linking sites from Search Console's Links report (read by hand and entered with `--manual gsc_linking_sites=N`, because the API doesn't return it), or DataForSEO's referring-domain count with `--links`; AI referral sessions (ChatGPT tags its visits `utm_source=chatgpt.com`).
 - [ ] Target searches: `keywords.csv` (keyword, page, priority), drafted from the Search Console queries the site already shows for (`query_evidence.py` sorts them into buying searches and typed questions) and trimmed with the client. Reports and the weekly check track these.
 - [ ] AI prompt portfolio: 20 to 40 buyer questions asked to ChatGPT, Perplexity, Gemini, Google AI Mode and Google's AI Overviews, recording who is named and cited, with a 95% interval on each rate (`ai-visibility`, with the method from `ai-seo`). Review the answers that name the client, so the baseline says "recommended", not just "named" (`report.py --review`).
 - [ ] Business facts sheet: one name, address, phone, founding year and price list; find every listing that disagrees (`seo-local`).
@@ -49,7 +49,7 @@ Three four-week phases. Each ends at a gate; start the next phase's builds only 
 - [ ] Fix the audit's critical issues: indexing blockers, broken pages, redirect chains, missing canonicals (`seo-technical`, `seo-google`).
 - [ ] Fix pages already ranking 1 to 10 with low click-through: check the live results page first, then the title, description and opening answer (`seo-google`, `seo-page`).
 - [ ] Make business facts identical everywhere and claim review profiles (`seo-local`, `ai-seo`).
-- [ ] Check reliability: hosting limits, uptime alerts, and that a failed database read is never cached as a "not found" page.
+- [ ] Check reliability: hosting limits, that a failed database read is never cached as a "not found" page, and that the owner has uptime alerts on at their host or a monitoring service. The kit's own check is weekly, which is too slow for an outage.
 - [ ] Verify Bing Webmaster Tools and turn on IndexNow (`seo-bing`).
 - [ ] Check AI crawler access: robots.txt, any Cloudflare or host firewall rules, and that key text is in the page itself, not added by scripts (`seo-agentic`, `seo-geo`).
 - [ ] Add structured data to the main templates: Organization, Article with a named author, Service or Product, Breadcrumb (`seo-schema`). It earns rich results and states the facts plainly; it has not been shown to raise AI citations.
@@ -62,12 +62,12 @@ Gate: no critical audit issues open, baselines recorded, top-10 click-through fi
 - [ ] Ship two to four citation assets: a free tool, calculator, original data set or practice quiz; these are what answer engines cite and people link to (`free-tools`, `seo-content`, `seo-geo`).
 - [ ] Rewrite the five pages with the most impressions so each opens with a quotable answer, numbers and dates (`seo-content`, `seo-geo`, `copywriting`).
 - [ ] Earn 10 to 20 relevant referring domains: associations, partners, directories, press answers, guest pieces (`link-building`, `directory-submissions`, `public-relations`).
-- [ ] Start a reviews routine: ask every customer, and collect first-party testimonials for the site.
-- [ ] Publish two videos on the asset topics, with chapters and a link back.
+- [ ] Start a reviews routine: ask every customer the same way, reply to every review, and collect first-party testimonials for the site (`referrals` drafts the requests and replies; the owner or their staff send them). No rewards, and no asking only the happy ones.
+- [ ] Publish two videos on the asset topics, with chapters and a link back. The client records them; Claude drafts the outline, title, description and chapters.
 - [ ] Pitch inclusion in the "best X" roundups and review sites that AI answers draw on. The ai-visibility panel's "Sources engines use" list is the target list (`link-building`, `competitors`).
-- [ ] Start an open community presence: a named staff account answering questions on Reddit and forums, never undisclosed posts (`community-marketing`).
+- [ ] Start an open community presence: a named person at the client answering questions in the Reddit threads and forums the panel shows the engines citing, under their own name, with their link to the business disclosed. `copywriting` drafts; the person posts. Never an undisclosed post, and each community's rules come first.
 
-Gate: new assets indexed, first new referring domains visible in Search Console's Links report.
+Gate: new assets indexed, first new linking sites visible in Search Console's Links report (the monthly look by hand).
 
 ### Weeks 9 to 12: compound
 
@@ -84,13 +84,14 @@ About three hours of the client's or your time a week; Claude does the analysis 
 
 | When | What | Skill | Output |
 |---|---|---|---|
-| Monday (scheduled) | This week vs last, tracked keywords that dropped, top pages' index status, sitemaps, robots.txt, crawler access | `search-monitoring` | `monitoring/<date>-weekly.md`, alerts only when something changed |
-| Monday | Read the alerts and the due list; regression check on changed pages | `search-monitoring`, `seo-drift` | Fixes added to the tracker |
+| Monday (scheduled) | This week vs last: Google clicks, Google's AI features, tracked keywords that dropped, top pages' index status, sitemaps, GA4 visits and key events, Bing clicks, `noindex` and no-snippet tags, robots.txt, crawler access | `search-monitoring` | `monitoring/<date>-weekly.md`, alerts only when something changed |
+| Monday | Read the alerts and the due list. For pages changed last week, an optional before and after by hand | `search-monitoring`; `seo-drift` | Fixes added to the tracker |
 | Tuesday | One content task from the tracker: a new page, asset or rewrite | `action-plan`, `seo-content-brief`, `seo-content`, `seo-geo` | Page live, indexing requested, row marked done |
 | Wednesday | Two link actions | `link-building`, `directory-submissions` | Two submissions, logged |
 | Monthly (scheduled) | The tracked AI prompts, within the client's cap (about $0.95 for 20 questions on the five default engines) | `search-monitoring`, `ai-visibility` | Named and cited vs last run, with a verdict on each change |
 | Monthly, if the host gives access logs | AI crawler hits by bot and purpose | `search-monitoring` (`crawler_hits.py`) | `monitoring/ai-crawlers.json`, shown in the report |
-| Friday | AI referrals, conversions, leads or sales from organic | The client's analytics | Weekly funnel numbers |
+| Friday | Leads or sales that came from search, from the client's CRM or inbox. GA4 visits and key events are already in Monday's check | The client | A number for the monthly report (`--manual leads=N`) |
+| Once a month | The Search Console screens with no API: manual actions, security issues, linking sites, AI query groups, crawl stats | You or the client, signed in (`search-monitoring` lists the steps) | Logged in the work log; the linking-sites count in the report |
 | First week of the month | The monthly client report; technical audit and speed | `search-reporting`, `seo-audit`, `seo-unlighthouse` | Report PDF to the client; fix list into the tracker |
 
 ## The skill stack, ranked
@@ -104,11 +105,12 @@ Ranked by impact for a typical client. Unmarked skills come from [claude-seo](ht
 | 3 | `seo-google` | Search Console clicks, positions and movers; URL inspection; speed data | Weekly |
 | 4 | `ai-visibility` (kit) + `ai-seo` (mkt) | Who AI engines name and cite for buyer questions; what to change | Monthly |
 | 4b | `action-plan`, `search-monitoring`, `search-reporting` (kit) | Work the plan with a tracker; weekly checks and alerts; monthly reports and QBRs | Every week |
+| 4c | `site-migration` (kit) | A redesign, platform change or domain move without losing the traffic: baseline, redirect map, checks, the weeks after | Whenever the site itself changes |
 | 5 | `seo-content-brief` + `seo-content` | Briefs from real queries; E-E-A-T and quality review | Every page |
 | 6 | `seo-geo` | Quotable passages, AI crawler access, citability | Every page |
 | 7 | `seo-backlinks` + `link-building` + `directory-submissions` (mkt) | Link profile, outreach targets, directory listings | Weekly |
 | 8 | `seo-technical` + `seo-drift` + `seo-unlighthouse` | Crawl, Core Web Vitals, regression alerts, Lighthouse across many pages | Drift weekly, the rest monthly |
-| 9 | `seo-bing` | Bing index and IndexNow; Copilot answers come from Bing, and ChatGPT search leans on it | Monthly |
+| 9 | `seo-bing` | Bing index and IndexNow. Copilot's answers are grounded in Bing's results, and OpenAI says ChatGPT search also uses outside search providers, without naming them | Monthly |
 | 10 | `seo-agentic` | Whether AI agents can read and use the site | Once, then quarterly |
 | 11 | `seo-schema` | Structured data per page type | Each new page type |
 | 12 | `seo-cluster` + `seo-plan` + `blog-*` | Topic clusters, the next quarter's content plan, writing the posts | Monthly |
@@ -116,7 +118,7 @@ Ranked by impact for a typical client. Unmarked skills come from [claude-seo](ht
 | 14 | `seo-local` + `seo-maps` | Business Profile, local rankings, listing consistency | Local businesses only |
 | 15 | `seo-dataforseo`, `seo-ahrefs`, `seo-seranking`, `seo-profound` | Keyword volumes, backlink data, AI share-of-voice | DataForSEO: every client. The others: only if the client already pays for them |
 | 16 | `seo-ecommerce`, `seo-shopify`, `seo-hreflang`, `seo-programmatic` | Stores, multi-language sites, data-backed page sets | Only for that kind of site |
-| 17 | `free-tools`, `conversion-tracking`, `public-relations`, `community-marketing` (mkt) | Free tools that earn links; tracking audits; press; open community presence | As needed |
+| 17 | `free-tools`, `public-relations`, `referrals`, `analytics`, `conversion-tracking`, `cro`, `community-marketing` (mkt) | Free tools that earn links; press; review requests and replies; analytics setup and tracking audits; pages that get visits and few enquiries; the client's own community | As needed |
 
 Skip packs that duplicate claude-seo; one well-run stack beats three overlapping ones. Installed with claude-seo but not used by default: `seo-profound` and `seo-ahrefs` (paid tools), `seo-matomo` and `seo-posthog` (only if a client uses that analytics), `seo-hreflang` (multi-language sites only) and `seo-image-gen` (billed image generation). `directory-submissions` suits SaaS and AI products best; for local and training businesses lean on `link-building` and `seo-local`.
 
@@ -124,7 +126,7 @@ Skip packs that duplicate claude-seo; one well-run stack beats three overlapping
 
 Authority comes from relevant sites linking to you, and AI citations come from being the clearest, most consistent source on a question. Both are slower and more manual than on-page fixes.
 
-**Measure authority by referring domains**, from Search Console's Links report (free) or a paid tool; third-party scores such as DR or DA are estimates of the same thing. A small business doing two link actions a week typically confirms 3 to 8 relevant new domains a month.
+**Measure authority by referring domains**: the number of linking sites in Search Console's Links report (free, read by hand once a month and entered with `--manual gsc_linking_sites=N`) or DataForSEO's count (`--links`, about $0.02). Third-party scores such as DR or DA are estimates of the same thing. A small business doing two link actions a week typically confirms 3 to 8 relevant new domains a month.
 
 | Business type | Best link sources |
 |---|---|
@@ -133,7 +135,7 @@ Authority comes from relevant sites linking to you, and AI citations come from b
 | B2B and SaaS | Integration and partner pages, podcasts, data studies, comparison sites |
 | Ecommerce | Manufacturer and supplier pages, gift guides, product reviews |
 
-**AI engines cite** tools and original data, pages that answer in the first lines with numbers and dates, and brands whose facts match across Reddit, YouTube, review sites and directories. They also need the pages in Bing's index as well as Google's.
+**What AI engines draw on,** in the order the evidence supports it: other people's "best X" and comparison pages; for a local business, its listings (the Business Profile above all); discussion on Reddit and forums; YouTube videos; and news and other pages that mention the brand. Every one of those is correlation, not proof that doing it moves an answer, and none of it lives in a repo. [Outside the repo](outside-the-repo.md) takes each in turn: who does it, what the kit prepares and measures, and how strong the evidence is. On the site itself, the engines need pages they can fetch that answer in the first lines with numbers and dates, in Bing's index as well as Google's.
 
 **Measure AI visibility** four ways, and the kit does all four:
 

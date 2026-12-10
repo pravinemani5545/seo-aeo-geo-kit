@@ -4,7 +4,7 @@ description: Sets up a client's context files for SEO, AEO and GEO work. Creates
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its script with uv and needs network access. Reads sites that render with JavaScript through agent-browser when it is installed. Uses the product-marketing skill from marketingskills.
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 

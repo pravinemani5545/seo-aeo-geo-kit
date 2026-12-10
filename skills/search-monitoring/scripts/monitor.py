@@ -289,34 +289,13 @@ def conversions_check(site: dict, s, cur: tuple, prev: tuple, cfg: dict) -> tupl
     return lines, alerts
 
 
-ROBOTS_META = re.compile(r"<meta[^>]+name=[\"'](robots|googlebot)[\"'][^>]*>", re.I)
-BLOCKING = ("noindex", "none", "nosnippet", "max-snippet:0")
-VALUED = ("max-snippet", "max-image-preview", "max-video-preview", "unavailable_after")   # directives that carry a value
-
-
 def page_directives(url: str) -> set[str] | None:
     """The robots directives a page gives Google: its meta tags and its X-Robots-Tag header. None if it can't be fetched."""
     try:
         r = requests.get(url, timeout=20, headers={"User-Agent": BOTS["Googlebot"]})
     except requests.RequestException:
         return None
-    return directives(r.headers.get("X-Robots-Tag", ""), r.text[:200000])
-
-
-def directives(header: str, html: str) -> set[str]:
-    """What applies to Google in an X-Robots-Tag header value and a page's robots and googlebot meta tags."""
-    found, applies = [], True
-    for part in header.split(","):
-        named = re.match(r"\s*([a-z0-9_-]+)\s*:\s*(.*)", part, re.I)
-        if named and named.group(1).lower() not in VALUED:      # "bingbot: noindex" is a rule for that crawler only
-            applies, part = named.group(1).lower().startswith("google"), named.group(2)
-        if applies:
-            found.append(part)
-    for tag in ROBOTS_META.finditer(html):
-        content = re.search(r"content=[\"']([^\"']*)[\"']", tag.group(0), re.I)
-        if content:
-            found += content.group(1).split(",")
-    return {d.strip().lower().replace(" ", "") for d in found if d.strip()}
+    return sd.directives(r.headers.get("X-Robots-Tag", ""), r.text[:200000])
 
 
 def snippet_check(urls: list[str], state: dict) -> tuple[list[str], list[str]]:
@@ -329,7 +308,7 @@ def snippet_check(urls: list[str], state: dict) -> tuple[list[str], list[str]]:
         found = page_directives(url)
         if found is None:
             continue
-        blocking = sorted(d for d in found if d in BLOCKING)
+        blocking = sorted(d for d in found if d in sd.BLOCKING)
         seen[url] = blocking
         if blocking and blocking != before.get(url):          # new, or changed since the last check
             what = "is set to noindex" if "noindex" in blocking else "allows no snippet (" + ", ".join(blocking) + ")"

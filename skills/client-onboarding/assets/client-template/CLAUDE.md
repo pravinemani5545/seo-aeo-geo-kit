@@ -45,6 +45,7 @@ These apply to every piece of search work for this client, and they win over the
 - **Nothing the client sees carries a third-party footer, credit or promotion,** whatever a skill says to append.
 - **Voice and facts come from `.agents/product-marketing.md`.** If a writing skill asks for a `BRAND.md` or `VOICE.md`, give it that file's voice and proof sections.
 - **Nothing is published, deployed, sent or changed in an account without approval.**
+- **No redesign, platform change or URL change ships without a redirect map that has been tested** (site-migration skill).
 - If a skill points to another skill that isn't installed, use the routing table in the action-plan skill.
 
 ## People
@@ -67,6 +68,7 @@ Our access email for this client's tools (Search Console, GA4, Tag Manager, Clou
 - `targets.csv`: agreed targets with baselines (search-reporting skill)
 - `monitoring/`: weekly checks and `alerts.md` (search-monitoring skill)
 - `reports/YYYY-MM/` and `reports/YYYY-Qn/`: monthly reports and quarterly reviews (search-reporting skill)
+- `migration/`: only when the site is redesigned or moved: the URL baseline, the redirect map and its checks (site-migration skill)
 
 ## Open questions
 -

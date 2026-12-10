@@ -47,7 +47,7 @@ SKILLS = [
     "seo-content", "seo-sxo", "seo-local",
     "competitors", "link-building", "directory-submissions", "community-marketing", "conversion-tracking",
     "referrals", "analytics", "cro",
-    "action-plan", "search-monitoring", "search-reporting",
+    "action-plan", "search-monitoring", "search-reporting", "site-migration",
 ]
 TIMEOUT = 30
 

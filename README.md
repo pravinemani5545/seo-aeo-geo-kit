@@ -21,7 +21,7 @@ cd seo-aeo-geo-kit
 
 Then restart Claude Code and say **"check my SEO setup"**. It creates your config files and lists what is left to do, in order.
 
-Two other routes install the same six skills:
+Two other routes install the same seven skills:
 
 | Route | Command |
 |---|---|
@@ -36,7 +36,7 @@ Two other routes install the same six skills:
 
 ## What you get
 
-Six skills of the kit's own, which Claude Code loads on its own when a request matches:
+Seven skills of the kit's own, which Claude Code loads on its own when a request matches:
 
 | Skill | What it does |
 |---|---|
@@ -45,12 +45,13 @@ Six skills of the kit's own, which Claude Code loads on its own when a request m
 | `ai-visibility` | Asks every buyer question to the AI engines, stores each answer with its sources, and scores whether the brand is named, cited and recommended, with 95% intervals |
 | `action-plan` | Turns an audit's plan into a live tracker and works through it: the right skill for each row, your approval, a live re-check, a work log |
 | `search-monitoring` | A free weekly check (Google clicks, Google's AI features, tracked keywords, index status, crawler access), the monthly AI panel inside a spending cap, AI crawler hits from server logs, alerts, and a list of what's due across clients |
-| `search-reporting` | Targets, the monthly client report and the quarterly business review, as a PDF with charts. Includes Google's own count of clicks and impressions from its AI features |
+| `search-reporting` | Targets, the monthly client report and the quarterly business review, as a PDF with charts. Includes Google's own count of clicks and impressions from its AI features, and site speed for real visitors |
+| `site-migration` | Keeps search traffic through a redesign, a platform change or a domain move: a baseline of every URL worth protecting, a checked redirect map, every redirect tested on staging and at launch, and a watch on the weeks after |
 
 Plus:
 - `install.sh`, which installs the kit and the three open-source skill packs it builds on, at pinned versions: [claude-seo](https://github.com/AgriciDaniel/claude-seo) (the audit passes and Google tooling), [claude-blog](https://github.com/AgriciDaniel/claude-blog) (writing) and 16 skills from [marketingskills](https://github.com/coreyhaines31/marketingskills). Details in [THIRD_PARTY.md](THIRD_PARTY.md).
 - A client folder template, config examples, [the playbook](docs/playbook.md), a test suite and evals.
-- A plugin manifest, so the six skills also install through Claude Code's plugin system or `npx skills add`.
+- A plugin manifest, so the seven skills also install through Claude Code's plugin system or `npx skills add`.
 
 What the kit measures, and where each number comes from:
 
@@ -61,6 +62,8 @@ What the kit measures, and where each number comes from:
 | Do AI assistants name, cite and recommend us, and who instead? | The AI panel: tracked buyer questions asked to ChatGPT, Google AI Mode, Perplexity, Gemini and Google's AI Overviews, with 95% intervals | About $0.95 a run |
 | Do AI answers send people? | GA4: visits from AI assistants and the pages they land on | Free |
 | Can the engines fetch the site, and do they? | The weekly crawler check, and AI crawler hits from server logs | Free |
+| Is the site fast for real visitors? | Core Web Vitals from Chrome's public data, in every report | Free |
+| Did it turn into business? | GA4 key events and revenue from organic search and AI assistants; leads you enter | Free |
 | Did the work get done? | The tracker and the work log | Free |
 
 ## How it works

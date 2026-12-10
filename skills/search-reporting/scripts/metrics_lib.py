@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import datetime as dt
+import functools
 import json
 import os
 import subprocess
@@ -23,7 +24,7 @@ import requests  # noqa: E402
 import search_data as sd  # noqa: E402
 from common import GA_SCOPE, GSC_SCOPE, SEO_SCRIPTS, google_session, read_env  # noqa: E402
 
-LOWER_IS_BETTER = {"avg_position"}
+LOWER_IS_BETTER = {"avg_position", "cwv_lcp_ms", "cwv_inp_ms", "cwv_cls"}
 RATES = {"ctr", "ai_named_rate", "ai_cited_rate", "ai_share_of_voice", "ai_recommended_rate",
          "aio_shown_rate", "aio_named_rate", "aio_cited_rate", "local_pack_shown_rate", "local_pack_listed_rate"}
 MONEY = {"organic_revenue", "ai_referral_revenue"}          # in the GA4 property's own currency
@@ -31,7 +32,7 @@ GA4_METRICS = {"organic_sessions", "organic_key_events", "organic_revenue", "org
                "ai_referral_sessions", "ai_referral_revenue"}
 PANEL_PREFIXES = ("ai_named", "ai_cited", "ai_share", "ai_recommended", "aio_", "local_pack_")
 # Hand-entered numbers that are a reading on a day, not a count over a period: a quarter takes its last month's.
-SNAPSHOTS = {"gbp_reviews", "gbp_rating"}
+SNAPSHOTS = {"gbp_reviews", "gbp_rating", "gsc_linking_sites"}          # a reading on the day, never summed over a quarter
 LABELS = {
     "organic_key_events": "Key events from organic search",          # GA4's Organic Search channel: every search engine
     "organic_sessions": "Visits from organic search",
@@ -60,6 +61,9 @@ LABELS = {
     "queries_top10": "Queries in Google's top 10",
     "tracked_top10": "Tracked keywords in the top 10",
     "referring_domains": "Referring domains",
+    "cwv_lcp_ms": "Loading speed for real visitors (LCP)",          # Chrome's field data, 75th percentile, 28 days
+    "cwv_inp_ms": "Responsiveness for real visitors (INP)",
+    "cwv_cls": "Visual stability for real visitors (CLS)",
 }
 # Numbers that only a dashboard shows, entered by hand under these names so every report labels them the same way.
 MANUAL_LABELS = {
@@ -74,6 +78,7 @@ MANUAL_LABELS = {
     "bing_ai_citations": "Citations in Bing's AI answers",
     "chatgpt_mentions": "Mentions in ChatGPT (Business Hub)",
     "chatgpt_clicks": "Website clicks from ChatGPT (Business Hub)",
+    "gsc_linking_sites": "Sites linking to the site (Search Console)",
     "leads": "Leads",
     "revenue": "Revenue",
 }
@@ -310,7 +315,17 @@ def collect(folder: Path, site: dict, s, start: dt.date, end: dt.date, links: bo
     if links:
         rd = referring_domains(site["domain"])
         out["referring_domains"] = rd.get("referring_domains") if rd.get("ok") else None
+    try:    # real-user speed is an extra reading: Chrome having none, or the API being off, costs nothing else
+        out.update(sd.cwv_at(crux(site["domain"]), end))
+    except requests.RequestException:
+        pass
     return out
+
+
+@functools.lru_cache(maxsize=8)
+def crux(domain: str) -> dict:
+    """One call per site per run: a report reads three periods from the same history."""
+    return sd.crux_history(domain)
 
 
 # ---------------------------------------------------------------- targets
@@ -367,6 +382,12 @@ def fmt(metric: str, value) -> str:
         return f"{value:,.0f}" if abs(value) >= 1000 else f"{value:,.2f}"
     if metric == "avg_position":
         return f"{value:.1f}"
+    if metric == "cwv_lcp_ms":
+        return f"{value / 1000:.1f} s"
+    if metric == "cwv_inp_ms":
+        return f"{value:.0f} ms"
+    if metric == "cwv_cls":
+        return f"{value:.2f}"
     return f"{int(round(value)):,}"
 
 
@@ -380,6 +401,10 @@ def change(metric: str, now, before) -> str:
         return "no change" if abs(d) < 0.05 else f"{d:+.1f} ({'better' if d < 0 else 'worse'})"
     if metric.endswith("_rating"):                      # a star rating moves in tenths, not in per cent
         return "no change" if abs(now - before) < 0.05 else f"{now - before:+.1f}"
+    if metric in sd.CWV:                                # in the metric's own unit: a percentage of 0.02 says nothing
+        d = now - before
+        size = {"cwv_lcp_ms": (50, f"{d / 1000:+.1f} s"), "cwv_inp_ms": (5, f"{d:+.0f} ms"), "cwv_cls": (0.005, f"{d:+.2f}")}[metric]
+        return "no change" if abs(d) < size[0] else f"{size[1]} ({'better' if d < 0 else 'worse'})"
     if now == before:
         return "no change"
     if before == 0:

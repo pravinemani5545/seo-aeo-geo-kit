@@ -124,6 +124,9 @@ def sample_data(folder: Path) -> dict:
     # Business Profile numbers, as the owner reads them off Google's Performance screen
     cur.update({"manual:gbp_calls": 46, "manual:gbp_directions": 88, "manual:gbp_website_clicks": 131, "manual:gbp_reviews": 214, "manual:gbp_rating": 4.8})
     prev.update({"manual:gbp_calls": 39, "manual:gbp_directions": 81, "manual:gbp_website_clicks": 117, "manual:gbp_reviews": 203, "manual:gbp_rating": 4.8})
+    # Real-visitor speed, as Chrome's public data gives it for the 28 days ending inside each month
+    cur.update({"cwv_lcp_ms": 2300.0, "cwv_inp_ms": 180.0, "cwv_cls": 0.04, "cwv_window_end": "2026-11-28", "cwv_devices": "phones"})
+    prev.update({"cwv_lcp_ms": 2900.0, "cwv_inp_ms": 240.0, "cwv_cls": 0.12, "cwv_window_end": "2026-10-31", "cwv_devices": "phones"})
 
     targets = [dict(zip(metrics_lib.TARGET_FIELDS, row)) for row in [
         ("manual:leads", "29", "2026-08", "50", "60", "2027-02-28", "Sam", "enquiries logged at the front desk"),
@@ -200,7 +203,9 @@ def sample_data(folder: Path) -> dict:
                   "AI answers come from the panel run of 2026-11-10 (13 non-branded answers across 3 assistants), asked logged out from one "
                   "country. Rates carry 95% intervals; a change counts only when its interval excludes zero and the next run agrees",
                   "Leads are entered by hand from the client's own count",
-                  "Business Profile numbers are read off Google's Performance screen and entered by hand: Google gives no open API for them"],
+                  "Business Profile numbers are read off Google's Performance screen and entered by hand: Google gives no open API for them",
+                  "Site speed is the Chrome UX Report's 75th percentile for the site's origin over 28 days: real visits in Chrome, "
+                  "not a lab test. Google uses these three measures in ranking, as one signal among many"],
     }
     data["scorecard"] = report_data.scorecard(cur, prev, yoy, cur, targets, end)
     return data

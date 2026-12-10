@@ -4,7 +4,7 @@ description: Checks and connects the SEO, AEO and GEO setup for a client or one 
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its scripts with uv and needs network access, a Google service account, a Bing Webmaster key and a DataForSEO account. The full analysis also needs claude-seo and marketingskills, which the kit's install.sh installs.
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
@@ -100,10 +100,11 @@ These feed the AI baseline (which brands ChatGPT, Perplexity, Gemini and AI Over
    uv run --quiet "$S/query_evidence.py" example.com --names "Brand,Other name"
    ```
    It sorts every query the site appeared for into four lists, most impressions first:
-   - **Questions people type** (typed as a question, or seven words or longer). Search Console gives no queries for Google's AI features, so these are the nearest evidence of what people ask an AI assistant: the raw material for `prompts.csv`.
+   - **Questions people type** (typed as a question, or seven words or longer). Search Console's API gives no queries for Google's AI features, so these are the nearest evidence of what people ask an AI assistant: the raw material for `prompts.csv`. If someone can sign in to Search Console, ask them to read out the AI query groups in its Insights report as well; that screen has no API.
    - **Buying searches** (best, vs, cost, reviews, near me): the raw material for `keywords.csv`.
    - **Other non-brand searches** and **brand searches**.
    Note the buying words this market uses beyond the built-in list (course, training, clinic, software) and look for them in the "other" list.
+   **A new site, or one with almost no search history** (fewer than about twenty non-brand queries): the lists above will be thin, so add researched demand. Use `seo-dataforseo` for keyword ideas with volume, difficulty and intent for the offer and the market. It is paid per lookup: say the estimate and get the user's yes first. Put `researched, no Search Console history yet` in the notes column of every keyword that comes from it, and keep the People Also Ask questions from the next step as the main source for buyer questions.
 3. **The results page.** Pick 5 to 8 non-brand buying searches from step 2, adding the market where it fits ("bookkeeping training toronto"). Run them through Google results:
    ```bash
    uv run --quiet "$S/serp_landscape.py" "search one" "search two" --location "Toronto,Ontario,Canada" --out <folder>/audits/<date>-setup/serp.json

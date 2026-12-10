@@ -20,7 +20,7 @@ Source: [AIs are highly inconsistent when recommending brands or products](https
 What we do: the headline numbers are rates (named, cited, recommended). Position in the answer is reported as context and never as a rank.
 
 **Google counts its own AI features, and that count beats any sample.**
-Search Console reports clicks and impressions from Google's generative AI features (AI Overviews and AI Mode together) for every search, by page, country and device, from 2026-05-18 on. It gives no queries and no positions for them.
+Search Console reports clicks and impressions from Google's generative AI features (AI Overviews and AI Mode together) for every search, by page, country and device, from 2026-05-18 on. Its API gives no queries and no positions for them.
 Source: [Search Analytics: query](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) (`scope: "generativeAi"`), [Generative AI performance report](https://support.google.com/webmasters/answer/16984139).
 What we do: reports, targets and the weekly check read it through the API. It is the KPI for Google's AI features. The panel's Google rows cover what it can't show: which tracked questions get an AI Overview, and who is cited there instead.
 

@@ -81,7 +81,7 @@ Spawn these with the Agent tool in one message.
 
 **What only a signed-in person can read.** Search Console shows some things in its interface and not through its API. Ask the user (or whoever has the login) to look, and record the answers in `findings/search-console-by-hand.md`:
 - **Manual actions** and **Security issues** (both should say "No issues detected"). Anything else is Critical.
-- **Links:** the number of linking sites, and the top linking sites. Record the number with `report_data.py --manual gsc_linking_sites=N` so reports can show it.
+- **Links:** under External links, open "Top linking sites" and its full list (More). Note the number of sites (the list stops at 1,000) and the top ten. Record the number with `report_data.py --manual gsc_linking_sites=N` so reports can show it.
 - **Insights:** the AI query groups and impression share, which is where Google shows what kinds of questions its AI features answered with the site. The API gives totals and pages only.
 - **Settings:** the property is included in Search generative AI features.
 If nobody can look during the audit, list these under "Not checked" and add a plan row for the owner.

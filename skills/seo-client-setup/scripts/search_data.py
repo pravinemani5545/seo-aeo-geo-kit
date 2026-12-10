@@ -24,6 +24,11 @@ INSPECT = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect"
 GA4 = "https://analyticsdata.googleapis.com/v1beta"
 BING = "https://ssl.bing.com/webmaster/api.svc/json"
 GOOGLE_STATUS = "https://status.search.google.com/incidents.json"
+CRUX = "https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord"
+# Core Web Vitals: our key, Chrome's metric name, and the "good" and "poor" limits at the 75th percentile.
+CWV = {"cwv_lcp_ms": ("largest_contentful_paint", 2500, 4000),
+       "cwv_inp_ms": ("interaction_to_next_paint", 200, 500),
+       "cwv_cls": ("cumulative_layout_shift", 0.1, 0.25)}
 
 # Referrers that are AI assistants. GA4's "AI Assistant" channel misses some of them
 # (Perplexity lands in Referral), so reports add Referral sessions from these hosts.
@@ -448,6 +453,93 @@ def bing_traffic(domain: str, start: dt.date, end: dt.date) -> dict:
     if not days:  # Bing keeps about six months: an older period has no data, which is not zero clicks
         return {"ok": False, "detail": "Bing has no data for this period"}
     return {"ok": True, "sites": sites, "clicks": clicks, "impressions": impressions}
+
+
+# ---------------------------------------------------------------- what a page tells Google's crawler
+
+ROBOTS_META = re.compile(r"<meta[^>]+name=[\"'](robots|googlebot)[\"'][^>]*>", re.I)
+BLOCKING = ("noindex", "none", "nosnippet", "max-snippet:0")
+VALUED = ("max-snippet", "max-image-preview", "max-video-preview", "unavailable_after")   # directives that carry a value
+
+
+def directives(header: str, html: str) -> set[str]:
+    """What applies to Google in an X-Robots-Tag header value and a page's robots and googlebot meta tags."""
+    found, applies = [], True
+    for part in header.split(","):
+        named = re.match(r"\s*([a-z0-9_-]+)\s*:\s*(.*)", part, re.I)
+        if named and named.group(1).lower() not in VALUED:      # "bingbot: noindex" is a rule for that crawler only
+            applies, part = named.group(1).lower().startswith("google"), named.group(2)
+        if applies:
+            found.append(part)
+    for tag in ROBOTS_META.finditer(html):
+        content = re.search(r"content=[\"']([^\"']*)[\"']", tag.group(0), re.I)
+        if content:
+            found += content.group(1).split(",")
+    return {d.strip().lower().replace(" ", "") for d in found if d.strip()}
+
+
+def canonical_of(html: str) -> str | None:
+    """The page's rel=canonical URL, as written."""
+    for tag in re.finditer(r"<link\b[^>]*>", html, re.I):
+        if re.search(r"rel=[\"']?canonical[\"']?", tag.group(0), re.I):
+            href = re.search(r"href=[\"']([^\"']+)[\"']", tag.group(0), re.I)
+            return href.group(1).strip() if href else None
+    return None
+
+
+# ---------------------------------------------------------------- real-user speed (Chrome UX Report)
+
+def _number(value) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if number != number else number          # Chrome writes a missing week as null or "NaN"
+
+
+def crux_history(domain: str) -> dict:
+    """Core Web Vitals as Chrome's real users saw them: the 75th percentile of LCP, INP and CLS for the
+    whole site, one reading per 28-day window, oldest first (about nine months back). Phones when Chrome
+    has enough phone visits, else every device. Free, and needs only the Google API key."""
+    key = load_config().get("api_key")
+    if not key:
+        return {"ok": False, "detail": "no Google API key in google-api.json"}
+    for devices in ("PHONE", None):
+        for origin in (f"https://{domain}", f"https://www.{domain}"):
+            body = {"origin": origin, "metrics": [name for name, _, _ in CWV.values()], "collectionPeriodCount": 40}
+            if devices:
+                body["formFactor"] = devices
+            r = requests.post(CRUX, headers={"X-Goog-Api-Key": key}, json=body, timeout=TIMEOUT)
+            if r.status_code == 404:        # Chrome has too few visits from this origin to publish anything
+                continue
+            if not r.ok:
+                return {"ok": False, "detail": f"HTTP {r.status_code}"}
+            record = r.json().get("record") or {}
+            ends = [dt.date(d["lastDate"]["year"], d["lastDate"]["month"], d["lastDate"]["day"])
+                    for d in record.get("collectionPeriods") or []]
+            series = {ours: ((record.get("metrics") or {}).get(name) or {}).get("percentilesTimeseries", {}).get("p75s") or []
+                      for ours, (name, _, _) in CWV.items()}
+            periods = [{"end": str(end), **{ours: _number(values[i]) if i < len(values) else None for ours, values in series.items()}}
+                       for i, end in enumerate(ends)]
+            return {"ok": True, "origin": origin, "devices": "phones" if devices else "all devices", "periods": periods}
+    return {"ok": False, "detail": "Chrome has too few visits from this site to report real-user speed"}
+
+
+def cwv_at(history: dict, end: dt.date) -> dict:
+    """The reading for the 28 days that ended on or just before `end`: {} when Chrome has none that early."""
+    if not history.get("ok"):
+        return {}
+    upto = [p for p in history["periods"] if p["end"] <= str(end) and any(p[k] is not None for k in CWV)]
+    if not upto or (end - dt.date.fromisoformat(upto[-1]["end"])).days > 14:
+        return {}
+    return {**{k: upto[-1][k] for k in CWV}, "cwv_window_end": upto[-1]["end"], "cwv_devices": history["devices"]}
+
+
+def cwv_status(metric: str, value: float | None) -> str:
+    if value is None:
+        return "n/a"
+    _, good, poor = CWV[metric]
+    return "Good" if value <= good else ("Needs improvement" if value <= poor else "Poor")
 
 
 # ---------------------------------------------------------------- Google updates

@@ -4,7 +4,7 @@ description: Sets a client's SEO, AEO and GEO targets and produces client report
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its scripts with uv and needs network access, a Google service account with Search Console access, and the kit's other skills next to it. PDFs need Chrome, Chromium or Edge.
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
@@ -34,8 +34,9 @@ Run in the first week of the next month, after Search Console's final data has s
    - `--links` adds referring domains (about $0.02 of DataForSEO, through the budget check).
    - Bing's AI Performance report and ChatGPT's Business Hub have no API: if the client uses them, read the month's numbers off the dashboard and pass them as `--manual bing_ai_citations=N`, `--manual chatgpt_mentions=N` (names in `references/metrics.md`).
    - **A local business:** ask for the month's Business Profile numbers (calls, direction requests, website clicks, reviews, rating, from the profile's Performance screen) and pass them as `--manual gbp_calls=N --manual gbp_directions=N ...`. With those, or with a map pack on the tracked questions, the report gains a "Local search" section.
+   - The number of sites linking in comes from Search Console's Links report, which has no API: when the monthly look by hand has been done (search-monitoring), pass `--manual gsc_linking_sites=N`.
    - **A store:** nothing to do. If GA4 records purchases, revenue and purchases from organic search and from AI assistant visits are pulled on their own, and revenue leads the scorecard.
-   - The Rankings section needs nothing extra; the tracked keywords table appears once `keywords.csv` exists. "Google's AI features" fills itself from Search Console (clicks and impressions in AI Overviews and AI Mode together, with the pages they link to); its table for the tracked questions needs a panel run with the `aio` engine. AI crawler counts appear when `monitoring/ai-crawlers.json` covers the period (search-monitoring's `crawler_hits.py`).
+   - The Rankings section needs nothing extra; the tracked keywords table appears once `keywords.csv` exists. "Google's AI features" fills itself from Search Console (clicks and impressions in AI Overviews and AI Mode together, with the pages they link to); its table for the tracked questions needs a panel run with the `aio` engine. AI crawler counts appear when `monitoring/ai-crawlers.json` covers the period (search-monitoring's `crawler_hits.py`). "Site speed for real visitors" fills itself from Chrome's public data (Core Web Vitals at the 75th percentile, 28 days) and is left out when Chrome has too few visits from the site to report; it is one ranking signal among many, so never give it as the cause of a traffic change.
 2. **Read the data notes first.** Partial GA4 data, a missing panel, an unfinished period: each changes what you can claim.
 3. **Write:** copy `skeleton.md` to `report.md` (if `report.md` exists from an earlier run, merge the new tables into it instead of overwriting your words). Replace every `<!-- WRITE: ... -->` marker following `report-standards.md`:
    - Executive summary, 3 to 5 sentences: the headline result against target, the main reason, what happens next, the one ask.
