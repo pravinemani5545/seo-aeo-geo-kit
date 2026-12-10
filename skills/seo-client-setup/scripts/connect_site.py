@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import requests  # noqa: E402
 
 from common import (  # noqa: E402
-    ACCESS_EMAIL, BING_LOGIN, GA_SCOPE, GSC_SCOPE, OUR_ACCOUNTS, emit, find_client_folder, google_session, host_of,
+    ACCESS_EMAIL, BING_LOGIN, GA_SCOPE, GSC_SCOPE, OUR_ACCOUNTS, client_folder_matches, emit, google_session, host_of,
     load_config, normalize_domain, read_env, save_config, service_account_email, today,
 )
 
@@ -266,7 +266,14 @@ def main() -> None:
     args = ap.parse_args()
 
     domain = normalize_domain(args.domain)
-    folder = Path(args.folder).expanduser() if args.folder else find_client_folder(domain)
+    folder, folder_note = (Path(args.folder).expanduser(), None) if args.folder else (None, None)
+    if folder is None:
+        sure, similar = client_folder_matches(domain)
+        if len(sure) == 1:
+            folder = sure[0]
+        elif sure or similar:      # never guess between folders, or write into a look-alike
+            folder_note = ("No client folder matched for certain. Possible: " + ", ".join(str(p) for p in (sure or similar)[:5])
+                           + ". Rerun with --folder <path> to record the connection there.")
     sa_email = service_account_email() or "(service account email)"
     session = google_session([GSC_SCOPE, GA_SCOPE])
     if session is None:
@@ -312,6 +319,8 @@ def main() -> None:
                 folder, sa_email, result["search_console"].get("ok", False), result["ga4"].get("ok", False),
                 result["bing"].get("ok", False), bool(result["site_entry"].get("entry")))
     result["next_steps"] = next_steps(result, sa_email)
+    if folder_note:
+        result["next_steps"].append(folder_note)
     if args.write and folder:
         out_dir = folder / "audits" / f"{today()}-setup"
         out_dir.mkdir(parents=True, exist_ok=True)

@@ -123,7 +123,7 @@ def render(r: dict) -> str:
         lines += [f"  {o['rank']:>2}. {o['title']}" + (f" ({o['domain']})" if o["domain"] else "") for o in res["organic"][:8]]
         if res["people_also_ask"]:
             lines.append(f"  people also ask: {' | '.join(res['people_also_ask'][:4])}")
-    lines += ["", "Map pack names across searches: " + ", ".join(f"{n} ({c})" for n, c in s["map_pack_names"]) or "-"]
+    lines += ["", "Map pack names across searches: " + (", ".join(f"{n} ({c})" for n, c in s["map_pack_names"]) or "-")]
     return "\n".join(lines)
 
 
@@ -160,6 +160,9 @@ def main() -> None:
         emit({"stopped": "needs approval", "keywords": len(keywords), "budget": check,
               "how_to_continue": "ask the user, then rerun with --yes"}, True)
         sys.exit(2)
+    if status not in ("approved", "needs_approval"):       # a broken budget tool is not an approval
+        emit({"stopped": "the DataForSEO budget check failed, so nothing was spent", "budget": check}, True)
+        sys.exit(3)
 
     auth = (creds["DATAFORSEO_USERNAME"], creds["DATAFORSEO_PASSWORD"])
     results, cost = {}, 0.0

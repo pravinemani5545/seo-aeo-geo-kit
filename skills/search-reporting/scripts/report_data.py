@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import requests  # noqa: E402
 
-from metrics_lib import (DEFAULT_KPIS, MANUAL_LABELS, RATES, change, collect, fmt, label, panel_days, panel_for, panel_summary,  # noqa: E402
+from metrics_lib import (DEFAULT_KPIS, GA4_METRICS, MANUAL_LABELS, RATES, _num, change, collect, fmt, label, panel_days, panel_for, panel_summary,  # noqa: E402
                          read_targets, sd, session, set_manual, target_status)
 from common import emit  # noqa: E402
 import tracker  # noqa: E402  (action-plan's tracker, path set up by metrics_lib)
@@ -39,8 +39,6 @@ import tracker  # noqa: E402  (action-plan's tracker, path set up by metrics_lib
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
                "October", "November", "December"]
 ENGINE_NAMES = {"chatgpt": "ChatGPT", "aimode": "Google AI Mode", "perplexity": "Perplexity", "gemini": "Gemini", "claude": "Claude"}
-GA4_METRICS = {"organic_sessions", "organic_key_events", "organic_revenue", "organic_purchases",
-               "ai_referral_sessions", "ai_referral_revenue"}
 GOOGLE_AI_METRICS = {"google_ai_impressions", "google_ai_clicks"}   # Search Console has them from 2026-05-18
 
 
@@ -82,24 +80,27 @@ def periods(args) -> dict:
 # ---------------------------------------------------------------- gathering
 
 def client_name(folder: Path, site: dict) -> str:
-    claude = folder / "CLAUDE.md"
-    if claude.exists():
-        m = re.search(r"^# (.+)$", claude.read_text(encoding="utf-8"), re.M)
-        if m and "<" not in m.group(1):
-            return m.group(1).strip()
+    """The name on the report: the first name in brand.json, then the client's CLAUDE.md title (unless it is
+    a developer's file, whose first heading isn't a business name), then the domain."""
     brand = folder / "brand.json"
     if brand.exists():
         names = json.loads(brand.read_text(encoding="utf-8")).get("any_names") or []
         if names:
             return names[0]
+    claude = folder / "CLAUDE.md"
+    if claude.exists():
+        m = re.search(r"^# (.+)$", claude.read_text(encoding="utf-8"), re.M)
+        title = m.group(1).strip() if m else ""
+        if title and "<" not in title and not re.search(r"claude\.md|^claude$|^agents?$|readme|^project|instructions", title, re.I):
+            return title
     return site["domain"]
 
 
 def scorecard(cur: dict, prev: dict, yoy: dict, judged: dict, targets: list[dict], period_end: dt.date) -> list[dict]:
     """One row per KPI: the targets' metrics (else the defaults that have a reading), plus numbers entered by hand."""
     metrics = [t["metric"] for t in targets] or [m for m in DEFAULT_KPIS if cur.get(m) is not None]
-    if not targets and (cur.get("organic_revenue") or prev.get("organic_revenue")):
-        metrics.insert(0, "organic_revenue")             # a store: money first
+    if "organic_revenue" not in metrics and (cur.get("organic_revenue") or prev.get("organic_revenue")):
+        metrics.insert(0, "organic_revenue")             # a store: money first, with or without a target on it
     # numbers entered by hand join the scorecard; Business Profile ones have their own section unless they are targets
     metrics += [k for k in cur if k.startswith("manual:") and k not in metrics and not k.startswith("manual:gbp_")]
     by_metric = {t["metric"]: t for t in targets}
@@ -212,7 +213,7 @@ def gather(folder: Path, p: dict, domain: str | None, links: bool) -> dict:
     plan = tracker.summarize(folder, p["id"] if p["kind"] == "monthly" else None)
     if p["kind"] == "quarterly":
         within = lambda d: any(d.startswith(m) for m in p["months"])  # noqa: E731
-        plan["finished"] = [r for r in plan["finished"] if within(r["status_date"])]
+        plan["finished"] = [r for r in plan["finished"] if within(r.get("finished_date") or r["status_date"])]
         plan["work"] = [w for w in plan["work"] if within(w["date"])]
     data["plan"] = plan
     worklog = tracker.read_csv(folder / "worklog.csv", tracker.WORKLOG_FIELDS)
@@ -302,7 +303,7 @@ def scorecard_md(data: dict) -> str:
     p = data["period"]
     rows = []
     for k in data["scorecard"]:
-        m, target = k["metric"], float(k["target"]) if k["target"] else None
+        m, target = k["metric"], _num(k["target"])
 
         def cell(which: str) -> str:
             text = fmt(m, k[which])
@@ -520,7 +521,7 @@ def plan_md(data: dict) -> tuple[str, str, str]:
                 f"{c['blocked']} blocked.") if plan["audit"] else "No action plan has been imported yet."
     work_rows = [[w["date"], w["summary"], w["urls"].split(",")[0] if w["urls"] else ""] for w in plan["work"]
                  if w["type"] not in ("report", "monitoring")]
-    work_rows += [[r["status_date"], f"Done: {r['action'][:120]}", ""] for r in plan["finished"]]
+    work_rows += [[r.get("finished_date") or r["status_date"], f"Done: {r['action'][:120]}", ""] for r in plan["finished"]]
     work = progress + "\n\n" + (table(["Date", "What", "Link"], sorted(work_rows)) if work_rows else "No work was logged in this period.")
     nxt = table(["#", "Action", "Owner", "Due"], [[r["id"], r["action"][:160], r["owner"], r["due"]] for r in plan["next"]]) \
         if plan["next"] else "No open actions."
@@ -556,8 +557,7 @@ def qbr_targets_md(data: dict) -> str:
     rows = []
     for k in data["scorecard"]:
         t = next((x for x in data["targets"] if x["metric"] == k["metric"]), {})
-        base = float(t["baseline"]) if t.get("baseline") else None
-        target = float(t["target"]) if t.get("target") else None
+        base, target = _num(t.get("baseline")), _num(t.get("target"))
         rows.append([k["label"], fmt(k["metric"], base)] + [fmt(k["metric"], monthly[m].get(k["metric"])) for m in months]
                     + [fmt(k["metric"], target) if target is not None else "–", k["status"]])
     return (table(["Metric", "Baseline"] + [short_month(m) for m in months] + ["Target", "Status"], rows)

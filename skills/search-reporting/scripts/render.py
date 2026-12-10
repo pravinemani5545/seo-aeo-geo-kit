@@ -306,6 +306,7 @@ def print_pdf(html_path: Path, pdf_path: Path) -> str:
     chrome = find_chrome()
     if not chrome:
         return "no Chrome or Chromium found (set CHROME_PATH); open report.html and print to PDF"
+    pdf_path.unlink(missing_ok=True)                # an old PDF must not pass for this render if Chrome fails
     with tempfile.TemporaryDirectory() as profile:  # never touch the user's own Chrome profile
         proc = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={profile}",
                                "--no-pdf-header-footer", "--print-to-pdf-no-header", f"--print-to-pdf={pdf_path}",

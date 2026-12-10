@@ -14,6 +14,8 @@ Every number in a report or a target comes from this list, computed the same way
 | `ai_referral_revenue` | GA4 purchase revenue in those AI assistant sessions | GA4 Data API | Higher |
 | `manual:<name>` | A number entered by hand: leads from the CRM, revenue, calls, or visits from an analytics tool other than GA4. Enter it with `report_data.py --manual name=value`; it is stored per period in `metrics-manual.csv` | The client or the operator | As stated in `notes` |
 
+GA4's Organic Search channel is every search engine, not only Google, so these rows are labelled "from organic search". Search Console's rows (`organic_clicks` and the ones below) are Google alone.
+
 ## SEO: Google and Bing
 
 | Key | Definition | Source | Better |
@@ -98,7 +100,7 @@ From the AI panel: ChatGPT, Google AI Mode, Perplexity, Gemini, and Claude when 
 
 Reports lead with business outcomes (key events, sessions, leads), then the search traffic that feeds them, then visibility. A client reads the first rows; those should be the ones tied to money. If GA4 has no key events set up, the report says so plainly rather than leading with traffic: tracking is then the first action. For a client whose analytics isn't GA4, enter visits and conversions as `manual:` metrics and make them the first targets.
 
-Pick 5 to 7 for the scorecard. The rest stay available in the report's sections. Without a `targets.csv`, the scorecard shows these defaults when they have a reading: key events and visits from Google search, non-brand clicks, all clicks, clicks from Google's AI features, visits from AI assistants, and AI answers naming the brand. A site with purchase revenue in GA4 gets revenue from Google search as its first row. Numbers entered by hand join the scorecard too, except the Business Profile ones, which have their own section.
+Pick 5 to 7 for the scorecard. The rest stay available in the report's sections. Without a `targets.csv`, the scorecard shows these defaults when they have a reading: key events and visits from organic search, non-brand clicks, all clicks, clicks from Google's AI features, visits from AI assistants, and AI answers naming the brand. A site with purchase revenue in GA4 gets revenue from organic search as its first row, whether or not it has a target. Numbers entered by hand join the scorecard too, except the Business Profile ones, which have their own section.
 
 Prefer a first-party number to a panel rate as a KPI when both exist. Search Console's AI-feature clicks count every real search; a 20-question panel is a sample with a wide interval. The panel's job is the part no dashboard gives: who is named instead, which sources the engines use, and whether an answer really recommends the brand.
 

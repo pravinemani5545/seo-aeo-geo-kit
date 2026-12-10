@@ -29,6 +29,7 @@ import ai_panel_prep  # noqa: E402
 import common  # noqa: E402
 import crawler_hits  # noqa: E402
 import job  # noqa: E402
+import monitor  # noqa: E402
 import metrics_lib  # noqa: E402
 import panel  # noqa: E402
 import report  # noqa: E402
@@ -199,7 +200,9 @@ def test_map_pack_and_local_section():
 def test_stores_get_revenue_first():
     cur = {"organic_revenue": 12850.5, "organic_clicks": 900, "nonbrand_clicks": 700, "organic_sessions": 800, "organic_key_events": 40}
     rows = report_data.scorecard(cur, {}, {}, cur, [], dt.date(2026, 11, 30))
-    assert rows[0]["metric"] == "organic_revenue" and rows[0]["label"] == "Revenue from Google search"
+    assert rows[0]["metric"] == "organic_revenue" and rows[0]["label"] == "Revenue from organic search"
+    with_targets = report_data.scorecard(cur, {}, {}, cur, [{"metric": "nonbrand_clicks", "target": "800", "baseline": "500", "due": "2027-02-28", "baseline_period": "2026-08"}], dt.date(2026, 11, 30))
+    assert with_targets[0]["metric"] == "organic_revenue" and with_targets[0]["status"] == "No target"   # shown even when it has no target
     assert metrics_lib.fmt("organic_revenue", 12850.5) == "12,850" and metrics_lib.fmt("organic_revenue", 412.5) == "412.50"
     no_store = report_data.scorecard({**cur, "organic_revenue": 0}, {}, {}, cur, [], dt.date(2026, 11, 30))
     assert all(r["metric"] != "organic_revenue" for r in no_store)       # a site that sells nothing online isn't shown a zero
@@ -311,8 +314,10 @@ def test_rankings():
 
 
 def test_brand_pattern():
-    assert sd.brand_regex(["Acme Dental", "AD"]) == r"(?i)(acme\ dental|acmedental)"          # names under 3 letters are skipped
+    assert sd.brand_regex(["Acme Dental", "AD"]) == r"(?i)\b(acme\ dental|acmedental)\b"     # names under 3 letters are skipped
     assert sd.brand_regex([]) is None
+    ion = re.compile(sd.brand_regex(["Ion"]))                                                 # whole words only
+    assert ion.search("ion skincare reviews") and not ion.search("best solution for a station")
 
 
 def test_query_evidence_sorts_searches_for_the_baseline_inputs():
@@ -683,6 +688,146 @@ def test_review_findings_stay_fixed():
         text = crawler_hits.render(crawler_hits.merge(tmp, dated, ["new.log"]))
         assert "ClaudeBot" in text and "500" not in text
     finally:
+        shutil.rmtree(tmp)
+
+
+def test_second_review_findings_stay_fixed():
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        # a rating or a review total is a reading on a day: a quarter shows the last month's, never the sum
+        for month, rating, reviews, calls in (("2026-10", 4.8, 120, 30), ("2026-11", 4.8, 125, 41), ("2026-12", 4.9, 131, 46)):
+            metrics_lib.set_manual(tmp, month, {"gbp_rating": rating, "gbp_reviews": reviews, "gbp_calls": calls})
+        q = metrics_lib.manual_values(tmp, "2026-Q4", ["2026-10", "2026-11", "2026-12"])
+        assert q == {"manual:gbp_rating": 4.9, "manual:gbp_reviews": 131, "manual:gbp_calls": 117}
+        # hand-entered numbers are stored exactly, however large
+        metrics_lib.set_manual(tmp, "2026-12", {"revenue": 1234567, "leads": 123456.78})
+        assert metrics_lib.read_manual(tmp)["2026-12"]["revenue"] == 1234567 and metrics_lib.read_manual(tmp)["2026-12"]["leads"] == 123456.78
+        # a map-pack listing with a site of its own is not ours just because its name contains ours
+        own, names = ["acme.example"], ["Acme Dental", "Acme"]
+        assert not report.listing_is_ours({"title": "Acme Roofing Supplies", "domain": "rival.example"}, names, own)
+        assert not report.listing_is_ours({"title": "Acme Roofing Supplies", "domain": None}, names, own)
+        assert report.listing_is_ours({"title": "Acme Dental - Springfield", "domain": None}, names, own)
+        assert report.listing_is_ours({"title": "A. Dental Group", "domain": "www.acme.example"}, names, own)
+        # targets: 5% and 1,200 are understood and stored as numbers; nonsense is refused before anything is written
+        import targets
+        targets.emit = lambda *a, **k: None
+
+        class Args:
+            folder, metric, baseline, baseline_period, target, stretch, due, owner, notes = str(tmp), "manual:gbp_calls", "30", "2026-10", "1,200", None, "2027-03-31", None, None
+        targets.cmd_set(Args)
+        Args.metric, Args.target, Args.baseline = "ctr", "5%", "0.031"
+        targets.cmd_set(Args)
+        saved = {r["metric"]: r for r in metrics_lib.read_targets(tmp)}
+        assert saved["manual:gbp_calls"]["target"] == "1200" and saved["ctr"]["target"] == "0.05"
+        Args.target = "lots"
+        try:
+            targets.cmd_set(Args)
+            raise AssertionError("a target that is not a number was accepted")
+        except SystemExit:
+            pass
+        # the tracker: only a real priority word starts a section; a Due cell that isn't a date gets the default
+        assert tracker._priority("High") == "high" and tracker._priority("High-level summary") is None
+        assert tracker._priority("Leave alone") == "leave-alone" and tracker._priority("Lower priority ideas") is None
+        # a row done in November and verified in December is November's work, once
+        client = tmp / "client"
+        client.mkdir()
+        tracker.write_csv(client / "tracker.csv", tracker.TRACKER_FIELDS, [
+            {"id": "5", "audit": "2026-10-15", "priority": "high", "action": "Fix the titles", "owner": "Claude", "due": "2026-11-30",
+             "status": "verified", "status_date": "2026-12-02", "evidence": "", "notes": ""}])
+        tracker.write_csv(client / "worklog.csv", tracker.WORKLOG_FIELDS, [
+            {"date": "2026-11-28", "id": "2026-10-15:5", "type": "status", "summary": "open -> done", "urls": "", "by": "", "proof": "commit 1"},
+            {"date": "2026-12-02", "id": "2026-10-15:5", "type": "status", "summary": "done -> verified", "urls": "", "by": "", "proof": ""}])
+        assert [r["id"] for r in tracker.summarize(client, "2026-11")["finished"]] == ["5"]
+        assert tracker.summarize(client, "2026-12")["finished"] == []
+        # the report's client name comes from brand.json, not from a developer's CLAUDE.md heading
+        (client / "CLAUDE.md").write_text("# CLAUDE.md\n\nBuild notes for the site.\n")
+        (client / "brand.json").write_text(json.dumps({"any_names": ["Acme Dental"], "own_domains": ["acme.example"]}))
+        assert report_data.client_name(client, {"domain": "acme.example"}) == "Acme Dental"
+        (client / "brand.json").unlink()
+        assert report_data.client_name(client, {"domain": "acme.example"}) == "acme.example"
+        # a crawler log that covers part of a day can't lower that day's earlier, fuller count
+        full = {"by_day": {"2026-12-07": {"GPTBot": 40}}, "top_pages": {}, "lines": 40, "requests": 40, "status": {}, "other_bots": {}}
+        half = {"by_day": {"2026-12-07": {"GPTBot": 15, "ClaudeBot": 3}}, "top_pages": {}, "lines": 18, "requests": 18, "status": {}, "other_bots": {}}
+        crawler_hits.merge(client, full, ["week1.log"])
+        assert crawler_hits.merge(client, half, ["week2.log"])["by_day"]["2026-12-07"] == {"GPTBot": 40, "ClaudeBot": 3}
+        # a panel whose prompts.csv had no group or intent column still scores
+        run = client / "audits" / "2026-12-01"
+        run.mkdir(parents=True)
+        (run / "panel-raw.jsonl").write_text(json.dumps({"question": "best dentist", "engine": "chatgpt", "run": 0, "day": "2026-12-01",
+                                                         "text": "Acme Dental is a good choice.", "sources": [], "brands": [], "cost": 0.002, "error": None}) + "\n")
+        _, summary = report.build(str(client), "2026-12-01", None, {"any_names": ["Acme Dental"], "own_domains": ["acme.example"], "competitors": {}}, do_review=False)
+        assert summary["named"] == 1
+    finally:
+        shutil.rmtree(tmp)
+
+
+def test_monitoring_never_spends_or_stops_by_surprise():
+    tmp = Path(tempfile.mkdtemp())
+    saved = monitor.REGISTRY, monitor.google_session, monitor.panel, monitor.weekly, monitor.emit, monitor.add_alerts
+    try:
+        monitor.REGISTRY = tmp / "monitoring.json"
+        client = tmp / "acme"
+        client.mkdir()
+        (client / "brand.json").write_text(json.dumps({"any_names": ["Acme"], "own_domains": ["acme.example"]}))
+        (client / "prompts.csv").write_text("question,intent,priority,group\nbest dentist,best-of,1,core\n")
+        calls = []
+        monitor.google_session = lambda scopes: object()
+        monitor.weekly = lambda folder, cfg, s: (["# Weekly check"], [])
+        monitor.panel = lambda folder, cfg, force: (calls.append("panel") or (["## AI answer panel"], []))
+        monitor.emit = lambda *a, **k: None
+        monitor.add_alerts = lambda *a, **k: None
+
+        class Run:
+            folder, all, weekly, panel, quiet, json = str(client), False, False, False, True, False
+        monitor.cmd_run(Run)
+        assert calls == []                                  # never enabled: the free check only, no paid panel
+        Run.panel = True
+        monitor.cmd_run(Run)
+        assert calls == ["panel"]                           # unless the panel is asked for in so many words
+        assert (client / "monitoring" / f"{dt.date.today()}-weekly.md").exists()
+        assert (client / "monitoring" / f"{dt.date.today()}-panel.md").exists()     # a panel-only run keeps the weekly report
+
+        class Enable:
+            folder, panel_max, engines, no_panel, panel, alert_drop, min_clicks = str(client), 0.5, None, True, False, None, None
+        monitor.cmd_enable(Enable)
+        Enable.panel_max, Enable.no_panel, Enable.engines = None, False, "chatgpt,aio"
+        monitor.cmd_enable(Enable)                          # enabling again to change one thing...
+        entry = monitor.settings(monitor.load_registry()["clients"][0])
+        assert entry["panel"] is False and entry["panel_max_usd"] == 0.5 and entry["panel_engines"] == "chatgpt,aio"   # ...keeps the rest
+        gone = monitor.run_one(tmp / "moved-away", monitor.settings({}), True, True, False)
+        assert "Folder not found" in gone["alerts"][0]      # one missing folder is reported, and the run goes on
+    finally:
+        monitor.REGISTRY, monitor.google_session, monitor.panel, monitor.weekly, monitor.emit, monitor.add_alerts = saved
+        shutil.rmtree(tmp)
+
+
+def test_only_a_sure_folder_match_is_written_to_and_only_secrets_are_hidden():
+    tmp = Path(tempfile.mkdtemp())
+    saved = common.CLIENT_ROOTS, common.ENV_PATH
+    real_env = dict(os.environ)
+    try:
+        for name in common.KEY_NAMES:                      # this machine's own keys must not stand in for the test's
+            os.environ.pop(name, None)
+        root = tmp / "clients"
+        for name in ("arthur-law", "acme"):
+            (root / name).mkdir(parents=True)
+        (root / "acme" / "CLAUDE.md").write_text("# Acme\n\nSite: https://www.acme-dental.example\n")
+        common.CLIENT_ROOTS = [root]
+        assert common.find_client_folder("art.co") is None                                   # "arthur-law" only looks alike
+        assert common.client_folder_matches("art.co")[1] == [root / "arthur-law"]            # offered, never written to
+        assert common.find_client_folder("acme") == root / "acme"
+        assert common.find_client_folder("acme-dental.example") == root / "acme"             # its CLAUDE.md names the site
+        env = tmp / ".env"
+        env.write_text("export PROJECTS_DIR=/Users/someone/clients\nexport DATAFORSEO_USERNAME=someone@agency.example\n"
+                       "export MOZ_API_KEY=mozscape-abc123def456\nexport OTHER=tok_9f8e7d6c5b4a3f2e1d0c9b8a\n")
+        common.ENV_PATH = env
+        out = common.redact("saved to /Users/someone/clients/acme for someone@agency.example with mozscape-abc123def456 and tok_9f8e7d6c5b4a3f2e1d0c9b8a")
+        assert "/Users/someone/clients/acme" in out and "someone@agency.example" in out       # a folder and a login stay readable
+        assert "mozscape-abc123def456" not in out and "tok_9f8e7d6c5b4a3f2e1d0c9b8a" not in out   # a key, and anything token-shaped, do not
+    finally:
+        common.CLIENT_ROOTS, common.ENV_PATH = saved
+        os.environ.clear()
+        os.environ.update(real_env)
         shutil.rmtree(tmp)
 
 

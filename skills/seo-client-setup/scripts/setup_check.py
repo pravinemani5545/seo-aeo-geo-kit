@@ -88,11 +88,16 @@ def check_google() -> dict:
         "service_account_email": service_account_email(),
         "sites_map": cfg.get("sites") or {},
     }
-    session = google_session([GSC_SCOPE, GA_SCOPE])
-    if session is None:
-        out["search_console"] = {"ok": False, "detail": "no service account configured"}
+    try:
+        session = google_session([GSC_SCOPE, GA_SCOPE])
+        if session is None:
+            out["search_console"] = {"ok": False, "detail": "no service account configured"}
+            return out
+        r = session.get("https://www.googleapis.com/webmasters/v3/sites", timeout=TIMEOUT)
+    except Exception as exc:      # a deleted or malformed key, or no network: say so and let the other checks run
+        out["search_console"] = {"ok": False, "detail": f"the service account could not sign in ({type(exc).__name__}: {str(exc)[:140]}). "
+                                 "If its key was deleted in Google Cloud, create a new JSON key and replace the key file"}
         return out
-    r = session.get("https://www.googleapis.com/webmasters/v3/sites", timeout=TIMEOUT)
     if r.ok:
         out["search_console"] = {"ok": True, "properties": [
             {"property": s["siteUrl"], "permission": s["permissionLevel"]} for s in r.json().get("siteEntry", [])]}
@@ -206,6 +211,8 @@ def check_claude_seo_runtime() -> dict:
             return {"ok": True, "detail": ""}
         try:                                   # claude-seo says what is wrong: pass it on instead of a bare "run setup"
             report = json.loads(proc.stdout)
+            if not isinstance(report, dict):
+                raise ValueError("not an object")
             reasons = "; ".join(str(r) for r in report.get("reasons") or []) or "not ready"
             browser = "" if report.get("browser_ready", True) else " (its browser isn't installed: page rendering and screenshots won't work; audits of plain HTML still do)"
         except ValueError:
@@ -254,6 +261,8 @@ def next_steps(result: dict) -> list[str]:
         steps.append("Google service account key file missing: create the service account and "
                      f"{CONFIG_PATH} (docs/setup.md, step 3: "
                      "https://github.com/pravinemani5545/seo-aeo-geo-kit/blob/main/docs/setup.md#3-google-cloud-one-api-key-and-one-service-account)")
+    elif not (g.get("search_console") or {}).get("ok") and (g.get("search_console") or {}).get("detail"):
+        steps.append(f"Google: {g['search_console']['detail']}")
     if g.get("ga4_admin_api", {}).get("enabled") is False:
         project = service_account_project() or "<your-project-id>"
         steps.append("Optional: turn on the Analytics Admin API (https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com"

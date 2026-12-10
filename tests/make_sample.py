@@ -43,7 +43,7 @@ IMPRESSIONS = [14200, 15100, 14800, 16900, 17400, 19800, 23100, 25600, 28900, 33
 
 NARRATIVE = [
     "Google sent 838 clicks in November, up 13% on October, and 717 of them came from searches that don't name Acme. That is on "
-    "track for the target of 800 non-brand clicks by the end of February. Enquiries from Google search rose from 31 to 38. The gain came "
+    "track for the target of 800 non-brand clicks by the end of February. Enquiries from organic search rose from 31 to 38. The gain came "
     "mostly from the new implant cost page and the rewritten emergency page. Next month we publish the two remaining service pages. "
     "The one decision we need from you: which of the two Business Profiles is the real one (action 2).",
     "AI answers naming us shows as achieved, but the panel is only six questions: read the AI section before relying on it.",

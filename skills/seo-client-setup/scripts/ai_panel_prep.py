@@ -207,6 +207,7 @@ def main() -> None:
                         "with earlier runs; edit brand.json by hand if you mean it."
                         for what, wanted, current in asked if wanted and current and wanted != current]
         brand.setdefault("language_code", "en")
+        brand.setdefault("country", cc)                 # panel.py treats a missing country as this default too
     else:
         brand["location_code"], market_notes = market(cc, language, a.location_code)
         brand["language_code"], brand["country"] = language, cc

@@ -12,7 +12,8 @@ Reads access logs in the combined or common format (nginx, Apache, most hosts) a
 (Vercel log drains, Cloudflare Logpush, most log shippers). Files may be gzipped; "-" reads stdin.
 
 Writes <folder>/monitoring/ai-crawlers.json (daily counts, merged with earlier runs: a day that is
-parsed again replaces itself, so the same log can be fed twice) and a dated ai-crawlers.md report.
+parsed again keeps its larger count per bot, so the same log can be fed twice and a log that covers
+only part of a day can't lower an earlier count) and a dated ai-crawlers.md report.
 Monthly reports pick the JSON up on their own.
 
 Each bot is grouped by what it does:
@@ -162,7 +163,7 @@ def read_logs(files: list[str], since: dt.date | None, until: dt.date | None) ->
 
 
 def merge(folder: Path, parsed: dict, files: list[str]) -> dict:
-    """Fold the parsed days into monitoring/ai-crawlers.json. A day parsed again replaces itself."""
+    """Fold the parsed days into monitoring/ai-crawlers.json. A day seen again keeps its larger count per bot."""
     path = folder / "monitoring" / "ai-crawlers.json"
     old = {}
     if path.exists():
@@ -170,8 +171,13 @@ def merge(folder: Path, parsed: dict, files: list[str]) -> dict:
             old = json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
             old = {}
-    by_day = dict(old.get("by_day") or {})
-    by_day.update(parsed["by_day"])
+    # A day seen again keeps the larger count for each bot: the same log fed twice changes nothing, and a
+    # log that covers only part of a day (at a rotation boundary) can't shrink a fuller earlier count.
+    by_day = {day: dict(bots) for day, bots in (old.get("by_day") or {}).items()}
+    for day, bots in parsed["by_day"].items():
+        merged = by_day.setdefault(day, {})
+        for bot, hits in bots.items():
+            merged[bot] = max(merged.get(bot, 0), hits)
     totals: collections.Counter = collections.Counter()
     for bots in by_day.values():
         totals.update(bots)

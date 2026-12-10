@@ -94,7 +94,8 @@ def brand_regex(names: list[str]) -> str | None:
         low = n.lower().strip()
         if len(low) >= 3:
             variants.update({re.escape(low), re.escape(low.replace(" ", ""))})
-    return "(?i)(" + "|".join(sorted(variants)) + ")" if variants else None
+    # whole words only: "ion" must not match "solution". \b works in Search Console's RE2 and in Python.
+    return r"(?i)\b(" + "|".join(sorted(variants)) + r")\b" if variants else None
 
 
 # ---------------------------------------------------------------- Search Console
@@ -349,10 +350,13 @@ def ga4_report(session, prop: str, ranges: list[tuple[dt.date, dt.date]], dimens
 
 
 def ga4_coverage(session, prop: str, start: dt.date, end: dt.date) -> dict:
-    """Which days of the period GA4 has data for. A property set up mid-period has partial numbers."""
-    rows = ga4_report(session, prop, [(start, end)], ["date"], ["sessions"])
+    """Which days of the period GA4 has data for, and whether it was already recording in the 30 days before.
+    A property set up mid-period has partial numbers; a quiet site with no visits on the 1st does not."""
+    rows = ga4_report(session, prop, [(start - dt.timedelta(days=30), end)], ["date"], ["sessions"])
     days = sorted(dt.date(int(r["date"][:4]), int(r["date"][4:6]), int(r["date"][6:])) for r in rows)
-    return {"first": str(days[0]) if days else None, "days": len(days), "period_days": (end - start).days + 1}
+    inside = [d for d in days if d >= start]
+    return {"first": str(inside[0]) if inside else None, "days": len(inside), "period_days": (end - start).days + 1,
+            "recording_before": any(d < start for d in days)}
 
 
 def ga4_channels(session, prop: str, start: dt.date, end: dt.date) -> dict[str, dict]:

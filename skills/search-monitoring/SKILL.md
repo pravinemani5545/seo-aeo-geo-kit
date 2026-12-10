@@ -66,7 +66,7 @@ uv run --quiet "${CLAUDE_SKILL_DIR}/scripts/crawler_hits.py" access.log access.l
   - `training`: may train models (GPTBot, ClaudeBot, meta-externalagent, CCBot)
   - `classic`: Googlebot, bingbot, Applebot, whose index also feeds AI Overviews, AI Mode and Copilot
 - **Reports:** requests by bot and purpose, the pages fetched most for users, bots getting errors on 20% or more of their requests ("possibly blocked"), and other bots it saw but doesn't classify.
-- **Writes:** `monitoring/ai-crawlers.json` (daily counts, merged with earlier runs; a day parsed twice replaces itself) and a dated report. Monthly reports include the counts on their own.
+- **Writes:** `monitoring/ai-crawlers.json` (daily counts, merged with earlier runs; a day seen again keeps its larger count per bot, so feeding the same log twice, or a log that covers part of a day, never lowers a count) and a dated report. Monthly reports include the counts on their own.
 - **Getting logs:** export access logs from the host or CDN for the period. The owner of that account does the export; never ask for a hosting password.
 - **Limits:** a user agent can be faked and IP ranges aren't checked, so small counts mean little. `Google-Extended` and `Applebot-Extended` are robots.txt tokens, not crawlers, and never appear in logs.
 - **robots.txt doesn't bind every fetcher.** Fetches made for a user may skip it: OpenAI says robots.txt rules "may not apply" to ChatGPT-User, and Perplexity says Perplexity-User "generally ignores" them. Blocking those takes a firewall rule at the CDN or host. Crawlers that build search indexes or training sets (OAI-SearchBot, GPTBot, ClaudeBot, Claude-SearchBot, PerplexityBot) do follow robots.txt.

@@ -29,7 +29,7 @@ On this page: [Reading the numbers](#reading-the-numbers) · [Files reference](#
 
 **Local search.** For a business that serves a place, reports add a "Local search" section: the Business Profile's own numbers (calls, direction requests, website clicks, reviews), which you read off the profile's Performance screen and enter by hand, and how often the business is in Google's map pack on the tracked questions. The map pack depends on where the searcher stands; the panel asks from one location, so read it as a sample.
 
-**Revenue.** If GA4 records purchases, reports pull purchase revenue and purchases for visits from Google search and from AI assistants, in the GA4 property's own currency, and a store's scorecard leads with revenue. A site that doesn't sell online never sees a zero revenue row.
+**Revenue.** If GA4 records purchases, reports pull purchase revenue and purchases for visits from organic search (GA4's Organic Search channel, which is every search engine) and from AI assistants, in the GA4 property's own currency, and a store's scorecard leads with revenue. A site that doesn't sell online never sees a zero revenue row.
 
 **Rankings.** Search Console gives an average position per query. "Queries in the top 10" counts the queries the site appeared for whose average position rounds to 10 or better. Tracked keywords are matched to Search Console queries word for word.
 

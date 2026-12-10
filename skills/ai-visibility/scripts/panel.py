@@ -388,6 +388,13 @@ def main():
 
     def run(job):
         r, e, n = job
+        try:
+            return answer(r, e, n)
+        except Exception as exc:        # one unreadable answer is stored as an error row; the rest of the run goes on
+            return dict(r, engine=e, run=n, day=day, text='', sources=[], brands=[], hosts=[], cited=[], mentioned=[],
+                        competitors=[], cost=0, error=f'{type(exc).__name__}: {str(exc)[:160]}')
+
+    def answer(r, e, n):
         x = ask(e, r['question'], cfg)
         cited = [u for u in x['sources'] if is_own(host(u), own)]
         # A wrapped AI Overview link only carries the site's name: count it when the name is ours

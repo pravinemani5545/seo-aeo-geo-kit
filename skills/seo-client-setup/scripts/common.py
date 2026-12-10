@@ -72,7 +72,9 @@ def shell_env() -> dict[str, str]:
     would call a healthy runtime broken. This drops the virtual environment from PATH again."""
     env = dict(os.environ)
     venv = env.pop("VIRTUAL_ENV", None)
-    drop = {str(Path(sys.executable).parent)}
+    drop = set()
+    if sys.prefix != sys.base_prefix:                  # running inside a virtual environment: its folder goes
+        drop.add(str(Path(sys.executable).parent))
     if venv:
         drop |= {str(Path(venv) / "bin"), str(Path(venv) / "Scripts")}
     env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep) if p and p not in drop)
@@ -148,8 +150,17 @@ def _read_env_file() -> dict[str, str]:
     return values
 
 
+# Names in ~/.env whose values are secrets. A login name, an email or a folder kept in the same file is not.
+SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|SESSION|COOKIE", re.I)
+
+
+TOKEN_SHAPED = re.compile(r"(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9_\-+=.]{20,}")   # long, unbroken, letters and digits
+
+
 def _secret_values() -> list[str]:
-    secrets = [v for v in read_env().values() if len(v) >= 8]
+    """Values to keep out of anything printed: those stored under a secret-sounding name, and any other
+    value in ~/.env that is shaped like a token. An email, a login name or a folder is left readable."""
+    secrets = [v for k, v in read_env().items() if len(v) >= 8 and (SECRET_NAME.search(k) or TOKEN_SHAPED.fullmatch(v))]
     cfg = load_config()
     for key in ("api_key", "client_secret"):
         if isinstance(cfg.get(key), str) and len(cfg[key]) >= 8:
@@ -277,8 +288,12 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def find_client_folder(name_or_domain: str) -> Path | None:
-    """Find a client folder by slug, name or the domain mentioned in its CLAUDE.md."""
+def client_folder_matches(name_or_domain: str) -> tuple[list[Path], list[Path]]:
+    """(sure, similar) client folders for a slug, name or domain.
+
+    Sure: the folder's slug is exactly the name, or its CLAUDE.md names the domain as a site.
+    Similar: the slug only starts with the name ("arthur-law" for art.co). Those are offered to the
+    user and never written to: one client's connection report must not land in another's folder."""
     wanted = _slug(name_or_domain.split(".")[0]) if "." in name_or_domain else _slug(name_or_domain)
     domain = ""
     if "." in name_or_domain:
@@ -286,13 +301,13 @@ def find_client_folder(name_or_domain: str) -> Path | None:
             domain = normalize_domain(name_or_domain)
         except ValueError:
             domain = ""
-    candidates = []
+    exact, by_domain, similar = [], [], []
     for root in CLIENT_ROOTS:
         if not root.exists():
             continue
         for folder in sorted(p for p in root.iterdir() if p.is_dir() and not p.name.startswith(("_", "."))):
-            if _slug(folder.name) == wanted or (wanted and _slug(folder.name).startswith(wanted)):
-                candidates.append(folder)
+            if _slug(folder.name) == wanted:
+                exact.append(folder)
                 continue
             if domain:
                 claude_md = folder / "CLAUDE.md"
@@ -300,10 +315,19 @@ def find_client_folder(name_or_domain: str) -> Path | None:
                 pattern = re.compile(r"(?<![@\w.-])(www\.)?" + re.escape(domain) + r"(?![\w-])")
                 try:
                     if claude_md.exists() and pattern.search(claude_md.read_text(encoding="utf-8", errors="ignore").lower()):
-                        candidates.append(folder)
+                        by_domain.append(folder)
+                        continue
                 except OSError:
                     pass
-    return candidates[0] if candidates else None
+            if wanted and _slug(folder.name).startswith(wanted):
+                similar.append(folder)
+    return by_domain + exact if domain else exact + by_domain, similar
+
+
+def find_client_folder(name_or_domain: str) -> Path | None:
+    """The client folder for a slug, name or domain, when exactly one is a sure match. Otherwise None."""
+    sure, _ = client_folder_matches(name_or_domain)
+    return sure[0] if len(sure) == 1 else None
 
 
 def today() -> str:

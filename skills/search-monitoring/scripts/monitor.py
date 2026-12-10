@@ -291,9 +291,20 @@ def panel(folder: Path, cfg: dict, force: bool) -> tuple[list[str], list[str]]:
     if not (folder / "audits" / today / "panel-raw.jsonl").exists():
         alerts.append("AI panel run failed: " + (run.stderr or run.stdout)[-200:])
         return lines + [alerts[-1]], alerts
-    cmd = uv + [str(script / "report.py"), str(folder), today, "--json"] + (["--compare", last] if last else [])
-    subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-    summary = json.loads((folder / "audits" / today / "panel-summary.json").read_text(encoding="utf-8"))
+    earlier = last if last and last != today else (days[-2] if len(days) > 1 and days[-1] == today else None)
+    cmd = uv + [str(script / "report.py"), str(folder), today, "--json"] + (["--compare", earlier] if earlier else [])
+    scored = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    summary_file = folder / "audits" / today / "panel-summary.json"
+    state = load_state(folder)
+    state["last_panel"] = today                          # the run happened and was paid for, whatever the scoring did
+    save_state(folder, state)
+    if scored.returncode or not summary_file.exists():
+        alerts.append(f"AI panel ran (cost ${cost.group(1) if cost else f'{estimate:.2f}, estimated'}) but scoring it failed: "
+                      + (scored.stderr or scored.stdout).strip()[-200:])
+        tracker.append_worklog(folder, {"date": today, "id": "-", "type": "monitoring",
+                                        "summary": "AI panel run: answers stored, scoring failed", "by": "search-monitoring"})
+        return lines + [alerts[-1]], alerts
+    summary = json.loads(summary_file.read_text(encoding="utf-8"))
     n = summary["answers"] or 1
     lo, hi = summary.get("named_interval") or (None, None)
     between = f"; 95% interval {lo:.0%} to {hi:.0%}" if lo is not None else ""
@@ -310,9 +321,6 @@ def panel(folder: Path, cfg: dict, force: bool) -> tuple[list[str], list[str]]:
     tracker.append_worklog(folder, {"date": today, "id": "-", "type": "monitoring",
                                     "summary": f"AI panel run: named {summary['named']}/{summary['answers']}, cited {summary['cited']}/{summary['answers']}",
                                     "by": "search-monitoring"})
-    state = load_state(folder)
-    state["last_panel"] = today
-    save_state(folder, state)
     return lines, alerts
 
 
@@ -321,6 +329,10 @@ def panel(folder: Path, cfg: dict, force: bool) -> tuple[list[str], list[str]]:
 def run_one(folder: Path, cfg: dict, do_weekly: bool, do_panel: bool, force_panel: bool) -> dict:
     name = folder.parent.name if folder.name == ".agents" else folder.name
     lines, alerts = [], []
+    if not folder.is_dir():
+        return {"client": name, "folder": str(folder),
+                "alerts": [f"Folder not found: {folder}. If the client moved, run `disable` on the old path and `enable` on the new one"]}
+    ran_weekly = False
     try:
         s = google_session([GSC_SCOPE, GA_SCOPE])
         if do_weekly:
@@ -330,17 +342,23 @@ def run_one(folder: Path, cfg: dict, do_weekly: bool, do_panel: bool, force_pane
                 l, a = weekly(folder, cfg, s)
                 lines += l
                 alerts += a
+                ran_weekly = True
         if do_panel and cfg.get("panel", True):
             l, a = panel(folder, cfg, force_panel)
             lines += l
             alerts += a
     except Exception as exc:  # one client's failure must not stop the others
         alerts.append(f"Monitor error: {type(exc).__name__}: {str(exc)[:200]}")
-    if lines:
-        (folder / "monitoring").mkdir(exist_ok=True)
-        lines += ["", "## Alerts", ""] + ([f"- {a}" for a in alerts] or ["- None"])
-        (folder / "monitoring" / f"{dt.date.today()}-weekly.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    add_alerts(folder, name, alerts)
+    try:
+        if lines:
+            (folder / "monitoring").mkdir(exist_ok=True)
+            lines += ["", "## Alerts", ""] + ([f"- {a}" for a in alerts] or ["- None"])
+            # a panel-only run gets its own file, so it never replaces that day's weekly check
+            kind = "weekly" if ran_weekly or not do_panel else "panel"
+            (folder / "monitoring" / f"{dt.date.today()}-{kind}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        add_alerts(folder, name, alerts)
+    except OSError as exc:
+        alerts.append(f"Could not write to {folder / 'monitoring'}: {exc}")
     return {"client": name, "folder": str(folder), "alerts": alerts}
 
 
@@ -351,7 +369,10 @@ def cmd_run(args) -> None:
         targets = [(Path(c["folder"]).expanduser(), settings(c)) for c in reg["clients"]]
     else:
         folder = Path(args.folder).expanduser() if args.folder else Path.cwd()
-        targets = [(folder, settings(entry_for(reg, folder) or {}))]
+        entry = entry_for(reg, folder)
+        # Enabling a client is the standing approval for its paid panel. A folder that was never enabled
+        # gets the free weekly check only, unless --panel asks for the panel in so many words.
+        targets = [(folder, settings(entry) if entry else {**settings({}), "panel": bool(args.panel)})]
     both = not args.weekly and not args.panel
     results = [run_one(f, cfg, both or args.weekly, both or args.panel, args.panel) for f, cfg in targets]
     emit(results, args.json, lambda rs: "\n".join(f"{r['client']}: {len(r['alerts'])} alert(s)" + "".join(f"\n  - {a}" for a in r["alerts"]) for r in rs) or "No clients enabled.")
@@ -370,10 +391,16 @@ def cmd_enable(args) -> None:
     if entry is None:
         entry = {"folder": str(folder)}
         reg["clients"].append(entry)
-    entry.update({"panel": not args.no_panel, "panel_max_usd": args.panel_max, "alert_drop_pct": args.alert_drop,
-                  "min_clicks": args.min_clicks})
-    if args.engines:
-        entry["panel_engines"] = args.engines
+    # Only what was asked for changes: enabling again to set one thing must not turn the paid panel back on
+    # or reset a cap. Anything never set falls back to DEFAULTS when the entry is read.
+    if args.no_panel:
+        entry["panel"] = False
+    elif args.panel:
+        entry["panel"] = True
+    for key, value in (("panel_max_usd", args.panel_max), ("alert_drop_pct", args.alert_drop), ("min_clicks", args.min_clicks),
+                       ("panel_engines", args.engines)):
+        if value is not None:
+            entry[key] = value
     save_registry(reg)
     emit(settings(entry), True)
 
@@ -425,6 +452,8 @@ def cmd_due(args) -> None:
             age = (today - dt.date.fromisoformat(days[-1])).days if days else None
             if age is None or age > cfg["panel_every_days"]:
                 add("AI panel", f"last run {days[-1] if days else 'never'}")
+        if not (folder / "targets.csv").exists():
+            add("Targets", "no targets.csv yet: search-reporting targets init")
         if (folder / "targets.csv").exists() or (folder / "tracker.csv").exists():
             if today.day >= 3 and not (folder / "reports" / last_month / "report.pdf").exists():
                 add("Monthly report", f"{last_month} not produced")
@@ -432,9 +461,8 @@ def cmd_due(args) -> None:
             quarter = f"{last_month[:4]}-Q{q}"
             if last_month == sd.quarter_months(quarter)[-1] and not (folder / "reports" / quarter / "report.pdf").exists():
                 add("Quarterly review", f"{quarter} not produced")
-        else:
-            add("Targets", "no targets.csv yet: search-reporting targets init")
-        audits = sorted(p.name[:10] for p in (folder / "audits").glob("*-audit")) if (folder / "audits").exists() else []
+        audits = sorted(p.name[:10] for p in (folder / "audits").glob("*-audit")
+                        if re.fullmatch(r"\d{4}-\d{2}-\d{2}-audit", p.name)) if (folder / "audits").exists() else []
         if not audits:
             add("Full analysis", "never run")
         elif (today - dt.date.fromisoformat(audits[-1])).days > 90:
@@ -484,6 +512,9 @@ def cmd_schedule(args) -> None:
         loaded = subprocess.run(["launchctl", "print", f"{domain}/{LABEL}"], capture_output=True).returncode == 0
         emit({"plist": str(PLIST), "installed": PLIST.exists(), "loaded": loaded, "log": str(LOGS / "monitor.log")}, True)
     elif args.action == "remove":
+        if args.dry_run:                                   # say what would go, and touch nothing
+            emit({"would_remove": [str(PLIST), str(JOB)], "installed": PLIST.exists()}, True)
+            return
         subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
         PLIST.unlink(missing_ok=True)
         JOB.unlink(missing_ok=True)
@@ -503,10 +534,14 @@ def cmd_schedule(args) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("enable"); p.add_argument("folder"); p.add_argument("--panel-max", type=float, default=1.5)
+    p = sub.add_parser("enable"); p.add_argument("folder")
+    p.add_argument("--panel-max", type=float, help="most one panel run may cost, in dollars (default 1.50)")
     p.add_argument("--engines", help="panel engines for this client, comma separated (default: the panel's own default)")
-    p.add_argument("--no-panel", action="store_true"); p.add_argument("--alert-drop", type=float, default=25)
-    p.add_argument("--min-clicks", type=int, default=50)
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--no-panel", action="store_true", help="weekly checks only")
+    g.add_argument("--panel", action="store_true", help="turn the monthly panel back on for a client enabled with --no-panel")
+    p.add_argument("--alert-drop", type=float, help="alert when clicks fall by this many per cent (default 25)")
+    p.add_argument("--min-clicks", type=int, help="ignore drops from fewer clicks than this (default 50)")
     p = sub.add_parser("disable"); p.add_argument("folder")
     p = sub.add_parser("list"); p.add_argument("--json", action="store_true")
     p = sub.add_parser("run"); g = p.add_mutually_exclusive_group(); g.add_argument("--folder"); g.add_argument("--all", action="store_true")

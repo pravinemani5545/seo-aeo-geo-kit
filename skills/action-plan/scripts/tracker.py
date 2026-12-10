@@ -82,11 +82,11 @@ def append_worklog(folder: Path, entry: dict) -> None:
 # ---------------------------------------------------------------- parsing ACTION-PLAN.md
 
 def _priority(heading: str) -> str | None:
-    h = heading.lower()
-    for key in ("critical", "high", "medium", "low"):
-        if h.startswith(key):
-            return key
-    return "leave-alone" if h.startswith("leave alone") else None
+    h = heading.lower().strip()
+    first = re.match(r"(critical|high|medium|low)(?![\w-])", h)     # the whole first word: not "High-level" or "Lower"
+    if first:
+        return first.group(1)
+    return "leave-alone" if re.match(r"leave alone(?![\w-])", h) else None
 
 
 def _cells(line: str) -> list[str]:
@@ -181,7 +181,7 @@ def cmd_import(args) -> None:
     existing = {(r["audit"], r["id"]): r for r in rows}
     added = updated = superseded = 0
     for p in parsed:
-        due = p["due"]
+        due = p["due"] if re.fullmatch(r"\d{4}-\d{2}-\d{2}", p["due"] or "") else ""   # "14 days" or "Week 2" is not a date
         if not due and p["priority"] in DUE_DAYS:
             due = str(dt.date.fromisoformat(audit) + dt.timedelta(days=DUE_DAYS[p["priority"]]))
         key = (audit, p["plan_id"])
@@ -274,7 +274,18 @@ def summarize(folder: Path, month: str | None = None) -> dict:
     audit = current_audit(rows)
     cur = [r for r in rows if r["audit"] == audit and r["priority"] != "leave-alone"]
     in_month = (lambda d: d.startswith(month)) if month else (lambda d: True)
-    finished = [r for r in rows if r["status"] in ("done", "verified") and in_month(r["status_date"])]
+    # When a row was finished: the first time the work log shows it set to done or verified. status_date
+    # alone moves when a done row is verified later, which would put it in two months' reports.
+    first_done: dict[str, str] = {}
+    for w in sorted(log, key=lambda w: w["date"]):
+        if w["type"] == "status" and re.search(r"-> (done|verified)\b", w["summary"]):
+            first_done.setdefault(w["id"], w["date"])
+    finished = []
+    for r in rows:
+        if r["status"] in ("done", "verified"):
+            when = first_done.get(f"{r['audit']}:{r['id']}") or r["status_date"]
+            if in_month(when):
+                finished.append(dict(r, finished_date=when))
     work = [w for w in log if w["type"] != "status" and in_month(w["date"])]
     waiting = [dict(r, waiting_days=age_days(r["status_date"])) for r in cur if r["status"] == "waiting-client"]
     overdue = [r for r in cur if r["status"] in ACTIVE and r["due"] and r["due"] < today()]
@@ -300,7 +311,7 @@ def cmd_summary(args) -> None:
         lines = [f"Plan {x['audit']}: {done} of {x['total']} done ({x['counts']['verified']} verified live), "
                  f"{x['counts']['open'] + x['counts']['in-progress']} open, {x['counts']['waiting-client']} waiting on the client, "
                  f"{x['counts']['blocked']} blocked, {len(x['overdue'])} overdue."]
-        lines += ["", f"Finished{' in ' + x['month'] if x['month'] else ''}:", table(x["finished"], ["id", "priority", "status_date", "action"])]
+        lines += ["", f"Finished{' in ' + x['month'] if x['month'] else ''}:", table(x["finished"], ["id", "priority", "finished_date", "action"])]
         lines += ["", "Work logged:", table(x["work"], ["date", "id", "type", "summary"])]
         lines += ["", "Waiting on the client:", table(x["waiting_client"], ["id", "waiting_days", "owner", "action"])]
         lines += ["", "Overdue:", table(x["overdue"], ["id", "due", "owner", "action"])]

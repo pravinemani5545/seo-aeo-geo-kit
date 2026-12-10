@@ -26,8 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import requests  # noqa: E402
 
-from metrics_lib import (DEFAULT_KPIS, LABELS, TARGET_FIELDS, collect, fmt, label, manual_values, panel_days,  # noqa: E402
-                         panel_metrics, panel_summary, read_targets, sd, session, target_status)
+from metrics_lib import (DEFAULT_KPIS, GA4_METRICS, LABELS, PANEL_PREFIXES, RATES, TARGET_FIELDS, _num, collect, fmt,  # noqa: E402
+                         label, manual_values, panel_days, panel_metrics, panel_summary, plain_number, read_targets, sd,
+                         session, target_status)
 from common import GA_SCOPE, GSC_SCOPE, emit, google_session  # noqa: E402  (path set up by metrics_lib)
 
 
@@ -62,21 +63,29 @@ def cmd_init(args) -> None:
         values.update(panel_metrics(panel_summary(folder, day)))
         panel_note = f"panel run {day} (first run after the baseline month)"
     due = args.due or str(sd.month_range(month)[1] + dt.timedelta(days=90))
+    if not args.metrics and (values.get("organic_revenue") or 0) > 0:
+        metrics = ["organic_revenue"] + metrics            # a store: money is the first KPI
     cov = values.get("ga4_coverage") or {}
     ga4_note = (f"partial baseline: GA4 data from {cov['first']} ({cov['days']} of {cov['period_days']} days); "
-                f"reset once a full month exists") if cov.get("first") and cov["days"] < cov["period_days"] else ""
+                f"reset once a full month exists") if values.get("ga4_partial") else ""
     rows = []
     for m in metrics:
         v = values.get(m)
-        note = panel_note if m.startswith(("ai_named", "ai_cited", "ai_share", "ai_recommended", "aio_")) else (
-            ga4_note if m in ("organic_sessions", "organic_key_events", "ai_referral_sessions") else "")
-        rows.append({"metric": m, "baseline": "" if v is None else (f"{v:.4f}" if isinstance(v, float) else str(v)),
+        note = panel_note if m.startswith(PANEL_PREFIXES) else (ga4_note if m in GA4_METRICS else "")
+        rows.append({"metric": m, "baseline": baseline_text(m, v),
                      "baseline_period": month, "target": "", "stretch": "", "due": due, "owner": "", "notes": note})
     path = write(folder, rows)
     emit({"targets": str(path), "baseline_month": month, "due": due,
           "baselines": {r["metric"]: fmt(r["metric"], values.get(r["metric"])) for r in rows},
           "notes": values["notes"], "next": "propose target and stretch per metric, confirm with the client, then `set`"},
          args.json)
+
+
+def baseline_text(metric: str, value) -> str:
+    """A measured value as it is stored in targets.csv: rates to four places, everything else in full."""
+    if value is None:
+        return ""
+    return f"{value:.4f}" if metric in RATES else plain_number(value)
 
 
 def measured_baseline(folder: Path, metric: str, month: str) -> tuple[float | None, str]:
@@ -109,14 +118,25 @@ def cmd_set(args) -> None:
         if args.baseline is None:
             value, why = measured_baseline(folder, args.metric, month)
             if value is not None:
-                row["baseline"] = f"{value:.4f}" if isinstance(value, float) and not value.is_integer() else f"{value:g}"
+                row["baseline"] = baseline_text(args.metric, value)
             else:
                 note = f"No baseline measured ({why}). Set one with --baseline N, or the status will read \"No baseline\"."
         rows.append(row)
     for key in ("target", "stretch", "due", "owner", "notes", "baseline", "baseline_period"):
         value = getattr(args, key, None)
-        if value is not None:
-            row[key] = value
+        if value is None:
+            continue
+        if key in ("target", "stretch", "baseline") and str(value).strip():
+            number = _num(value)                           # accepts 1,200 and 5%; a rate is stored as a fraction
+            if number is None:
+                sys.exit(f"--{key} must be a number (for a rate, 0.35 or 35%): got {value!r}")
+            value = plain_number(number)
+        if key == "due" and str(value).strip():
+            try:
+                dt.date.fromisoformat(str(value))
+            except ValueError:
+                sys.exit(f"--due must be a date as YYYY-MM-DD: got {value!r}")
+        row[key] = value
     write(folder, rows)
     emit({**row, "note": note} if note else row, True)
 
@@ -139,8 +159,7 @@ def cmd_status(args) -> None:
     def render(items):
         lines = [f"Targets, {month}", "", "| Metric | Baseline | Actual | Target | Due | Status |", "|---|---|---|---|---|---|"]
         for i in items:
-            b = float(i["baseline"]) if i["baseline"] else None
-            t = float(i["target"]) if i["target"] else None
+            b, t = _num(i["baseline"]), _num(i["target"])
             lines.append(f"| {i['label']} | {fmt(i['metric'], b)} | {fmt(i['metric'], i['actual'])} | "
                          f"{fmt(i['metric'], t) if t is not None else 'not set'} | {i['due']} | {i['status']} |")
         return "\n".join(lines)

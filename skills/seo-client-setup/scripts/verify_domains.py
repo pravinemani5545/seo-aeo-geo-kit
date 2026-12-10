@@ -5,7 +5,7 @@
 """Confirm that competitor domains are real and belong to the business you think they do.
 
 Usage:
-  uv run --quiet verify_domains.py "NetPLUS College=netpluscollege.com" thinkcloudly.com ... [--json]
+  uv run --quiet verify_domains.py "Rival Dental=rival.example" smileco.example ... [--json]
 
 Each argument is DOMAIN or NAME=DOMAIN. The homepage title is fetched; with a NAME, the
 domain counts as confirmed when the name's words appear in the title or the domain.
@@ -27,7 +27,8 @@ import requests  # noqa: E402
 from common import emit, host_of  # noqa: E402
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
-STOP = {"the", "inc", "ltd", "llc", "co", "and", "of", "training", "canada", "college", "academy", "institute"}
+# Words too common in business names to prove anything. Deliberately generic: no market's own vocabulary.
+STOP = {"the", "inc", "ltd", "llc", "co", "corp", "company", "group", "and", "of", "for"}
 
 
 def words(text: str) -> set[str]:

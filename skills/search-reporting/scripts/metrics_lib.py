@@ -27,11 +27,16 @@ LOWER_IS_BETTER = {"avg_position"}
 RATES = {"ctr", "ai_named_rate", "ai_cited_rate", "ai_share_of_voice", "ai_recommended_rate",
          "aio_shown_rate", "aio_named_rate", "aio_cited_rate", "local_pack_shown_rate", "local_pack_listed_rate"}
 MONEY = {"organic_revenue", "ai_referral_revenue"}          # in the GA4 property's own currency
+GA4_METRICS = {"organic_sessions", "organic_key_events", "organic_revenue", "organic_purchases",
+               "ai_referral_sessions", "ai_referral_revenue"}
+PANEL_PREFIXES = ("ai_named", "ai_cited", "ai_share", "ai_recommended", "aio_", "local_pack_")
+# Hand-entered numbers that are a reading on a day, not a count over a period: a quarter takes its last month's.
+SNAPSHOTS = {"gbp_reviews", "gbp_rating"}
 LABELS = {
-    "organic_key_events": "Key events from Google search",
-    "organic_sessions": "Visits from Google search",
-    "organic_revenue": "Revenue from Google search",
-    "organic_purchases": "Purchases from Google search",
+    "organic_key_events": "Key events from organic search",          # GA4's Organic Search channel: every search engine
+    "organic_sessions": "Visits from organic search",
+    "organic_revenue": "Revenue from organic search",
+    "organic_purchases": "Purchases from organic search",
     "ai_referral_sessions": "Visits from AI assistants",
     "ai_referral_revenue": "Revenue from AI assistant visits",
     "organic_clicks": "Clicks from Google search",
@@ -166,15 +171,31 @@ def set_manual(folder: Path, period: str, values: dict[str, float]) -> None:
         w.writerow(MANUAL_FIELDS)
         for per in sorted(data):
             for name in sorted(data[per]):
-                w.writerow([per, name, f"{data[per][name]:g}"])
+                w.writerow([per, name, plain_number(data[per][name])])
+
+
+def plain_number(value: float) -> str:
+    """A number as text with nothing lost: whole numbers without a decimal point, the rest in full."""
+    value = float(value)
+    return str(int(value)) if value.is_integer() else repr(value)
+
+
+def is_snapshot(name: str) -> bool:
+    return name in SNAPSHOTS or name.endswith("_rating")
 
 
 def manual_values(folder: Path, period: str | None, months: list[str] | None) -> dict[str, float]:
-    """manual:<name> values for a period: its own row, else the sum of its months when every month has one."""
+    """manual:<name> values for a period: its own row; else, over its months, the sum when every month
+    has one (calls, leads), or the latest month's reading for a snapshot (a rating, a review total)."""
     data = read_manual(folder)
     out = {f"manual:{k}": v for k, v in data.get(period or "", {}).items()}
     for name in {n for m in months or [] for n in data.get(m, {})}:
-        if f"manual:{name}" not in out and all(name in data.get(m, {}) for m in months or []):
+        if f"manual:{name}" in out:
+            continue
+        have = [m for m in months or [] if name in data.get(m, {})]
+        if is_snapshot(name):
+            out[f"manual:{name}"] = data[have[-1]][name]
+        elif len(have) == len(months or []):
             out[f"manual:{name}"] = sum(data[m][name] for m in months)
     return out
 
@@ -199,14 +220,15 @@ def referring_domains(domain: str) -> dict:
         except json.JSONDecodeError:
             return {"status": "error"}
 
-    if budget(["check", "backlinks_summary", "--count", "1"]).get("status") not in ("approved", None):
-        return {"ok": False, "detail": "budget check did not approve the call"}
+    if budget(["check", "backlinks_summary", "--count", "1"]).get("status") != "approved":
+        return {"ok": False, "detail": "the DataForSEO budget check did not approve the call"}
     r = requests.post("https://api.dataforseo.com/v3/backlinks/summary/live",
                       auth=(creds["DATAFORSEO_USERNAME"], creds["DATAFORSEO_PASSWORD"]),
                       json=[{"target": domain, "include_subdomains": True, "internal_list_limit": 1}], timeout=120)
     task = (r.json().get("tasks") or [{}])[0] if r.ok else {}
     result = (task.get("result") or [{}])[0]
-    budget(["log", "backlinks_summary", f"{task.get('cost', 0.02):.4f}", "--note", f"search-reporting links, {domain}"])
+    if task.get("cost"):                               # a failed request costs nothing, so it is not logged
+        budget(["log", "backlinks_summary", f"{task['cost']:.4f}", "--note", f"search-reporting links, {domain}"])
     if not result:
         return {"ok": False, "detail": task.get("status_message") or f"HTTP {r.status_code}"}
     return {"ok": True, "referring_domains": result.get("referring_domains"), "backlinks": result.get("backlinks")}
@@ -269,7 +291,7 @@ def collect(folder: Path, site: dict, s, start: dt.date, end: dt.date, links: bo
             else:
                 cov = sd.ga4_coverage(s, site["ga4_property"], start, end)
                 out["ga4_coverage"] = cov
-                out["ga4_partial"] = bool(cov["first"] and cov["first"] > str(start))
+                out["ga4_partial"] = bool(cov["first"] and cov["first"] > str(start) and not cov.get("recording_before"))
                 if out["ga4_partial"]:
                     out["notes"].append(f"GA4 data starts on {cov['first']}: its numbers cover {cov['days']} of "
                                         f"{cov['period_days']} days, so they are partial")

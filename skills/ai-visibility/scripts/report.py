@@ -46,7 +46,25 @@ def panel_days(folder):
 
 
 def load(folder, day):
-    return latest(json.loads(line) for line in open(os.path.join(folder, 'audits', day, 'panel-raw.jsonl'), encoding='utf-8'))
+    rows = latest(json.loads(line) for line in open(os.path.join(folder, 'audits', day, 'panel-raw.jsonl'), encoding='utf-8'))
+    for r in rows:              # prompts.csv may leave these columns out
+        r['group'] = r.get('group') or 'core'
+        r['intent'] = r.get('intent') or ''
+    return rows
+
+
+def listing_is_ours(entry, names, own):
+    """Is this map-pack listing our business? Its site decides when Google gives one. Without a site,
+    the listing's name must be one of ours exactly, or one of ours followed by a separator
+    ("Acme Dental - Springfield"), so "Acme Roofing Supplies" is not taken for "Acme"."""
+    if entry.get('domain'):
+        return is_own(entry['domain'], own)
+    title = (entry.get('title') or '').strip().casefold()
+    for name in names:
+        n = name.strip().casefold()
+        if n and (title == n or (title.startswith(n) and re.match(r'\s*[-|,:(/\u2013\u2014\u00b7]', title[len(n):]))):
+            return True
+    return False
 
 
 def first_offset(body, name):
@@ -281,13 +299,12 @@ def google_summary(google, cfg):
     # The map pack (Google's box of local businesses). A business is ours when its site is ours or its
     # name is one of our names. Runs stored before 1.1 kept only the business names.
     names = cfg.get('any_names') or []
-    protect = names + list(cfg.get('competitors') or {})
     in_pack, pack_others = {}, collections.Counter()           # id(row) -> are we in its map pack
     for r in google:
         entries = [e if isinstance(e, dict) else {'title': e, 'domain': None} for e in (r.get('serp') or {}).get('local_pack') or []]
         if not entries:
             continue
-        ours = [e for e in entries if (e.get('domain') and is_own(e['domain'], own)) or names_in(e.get('title') or '', names, protect)]
+        ours = [e for e in entries if listing_is_ours(e, names, own)]
         in_pack[id(r)] = bool(ours)
         pack_others.update(e['title'] for e in entries if e not in ours and e.get('title'))
     with_pack = [r for r in google if id(r) in in_pack]
