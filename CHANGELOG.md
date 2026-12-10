@@ -2,6 +2,13 @@
 
 Versions follow the tags on GitHub. The version in `.claude-plugin/plugin.json` is the one Claude Code's plugin system installs.
 
+## 1.1.1 (2026-12-10)
+
+The setup check now mentions the one setting it used to skip.
+
+- "Check my SEO setup" says when `sender_name` or `agency_name` in your agency file is empty or still the example's. They sign the access email each new client gets, and the agency name goes on reports. It is optional and never blocks the setup.
+- A new client's access email is never signed with the example file's stand-ins ("Your Name", "Acme SEO"). An unfilled signature is left as a blank to fill in by hand.
+
 ## 1.1.0 (2026-12-10)
 
 Closes the gaps found by checking the kit against everything a search engagement needs, says plainly what happens outside it, and was run end to end from an empty client folder before release.

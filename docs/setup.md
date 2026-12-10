@@ -72,7 +72,7 @@ Edit `~/.config/seo-aeo-geo-kit/agency.json`. The installer creates it; after a 
 | Field | What it's for |
 |---|---|
 | `agency_name` | Signs the access-request email and the reports. Optional |
-| `sender_name` | Your own name, above the agency's in the access-request email. Optional |
+| `sender_name` | Your own name, above the agency's in the access-request email. Optional. The setup check reminds you while this or `agency_name` is empty or still the example's |
 | `access_email` | The Google login clients add to Search Console, GA4, Tag Manager, Cloudflare and Business Profile |
 | `bing_login` | The Bing Webmaster login that owns your API key, if it isn't `access_email` |
 | `our_accounts` | Every login that's yours. Anyone else found with access to a client's Bing is flagged for review |

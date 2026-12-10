@@ -29,7 +29,7 @@ TEMPLATE = HERE.parent / "assets" / "client-template"
 # Shared helpers live with the seo-client-setup skill, installed next to this one.
 sys.path.insert(0, str(HERE.parents[1] / "seo-client-setup" / "scripts"))
 
-from common import ACCESS_EMAIL, AGENCY, AGENCY_PATH, CLIENT_ROOTS, service_account_email, today  # noqa: E402
+from common import ACCESS_EMAIL, AGENCY_PATH, CLIENT_ROOTS, own_value, service_account_email, today  # noqa: E402
 
 
 def main() -> None:
@@ -50,8 +50,8 @@ def main() -> None:
     values = {
         "ACCESS_EMAIL": ACCESS_EMAIL,
         "SERVICE_ACCOUNT_EMAIL": service_account_email() or "",
-        "AGENCY_NAME": AGENCY.get("agency_name") or "",
-        "SENDER_NAME": AGENCY.get("sender_name") or "",
+        "AGENCY_NAME": own_value("agency_name"),           # never the example file's stand-ins:
+        "SENDER_NAME": own_value("sender_name"),           # an email to a real client must not be signed "Your Name"
         "TODAY": today(),
     }
     root.mkdir(parents=True, exist_ok=True)

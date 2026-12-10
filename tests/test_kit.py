@@ -648,6 +648,37 @@ def test_first_run_creates_the_config_files_once():
         shutil.rmtree(tmp)
 
 
+def test_a_new_user_is_told_about_the_signature_and_never_signs_with_the_examples_names():
+    import setup_check
+    example = json.loads((KIT / "skills" / "seo-client-setup" / "assets" / "agency.example.json").read_text(encoding="utf-8"))
+    assert example["agency_name"] in common.EXAMPLE_VALUES and example["sender_name"] in common.EXAMPLE_VALUES     # the stand-ins are known
+    assert common.own_value("agency_name", example) == "" and common.own_value("sender_name", {"sender_name": " Sam Lee "}) == "Sam Lee"
+    assert common.own_value("sender_name", {}) == ""
+    tmp = Path(tempfile.mkdtemp())
+    saved = setup_check.AGENCY_PATH, setup_check.load_agency
+    try:
+        setup_check.AGENCY_PATH = tmp / "agency.json"
+        setup_check.AGENCY_PATH.write_text("{}")
+        filled = {"access_email": "me@agency.example", "client_roots": ["~/clients"]}
+        for agency, unsigned in (({**filled, "agency_name": "Acme SEO", "sender_name": "Your Name"}, ["sender_name", "agency_name"]),   # left as the example
+                                 ({**filled}, ["sender_name", "agency_name"]),                                                        # a file from before the field existed
+                                 ({**filled, "agency_name": "North Search", "sender_name": "Sam Lee"}, [])):
+            setup_check.load_agency = lambda agency=agency: agency
+            got = setup_check.check_agency()
+            assert got["ok"] and got["unsigned"] == unsigned, got                      # optional: it never blocks the setup
+        setup_check.load_agency = lambda: filled
+        result = {"agency": setup_check.check_agency(), "env": {"missing_required": [], "missing_optional": []}, "dataforseo": {"ok": True, "balance_usd": 50},
+                  "google": {"service_account_file": True, "search_console": {"ok": True}}, "bing": {"ok": True},
+                  "skills": {"ok": True, "missing": []}, "claude_seo_runtime": {"ok": True}, "sites": []}
+        steps = setup_check.next_steps(result)
+        assert len(steps) == 1 and steps[0].startswith("Optional: set sender_name and agency_name") and "access email" in steps[0]
+    finally:
+        setup_check.AGENCY_PATH, setup_check.load_agency = saved
+        shutil.rmtree(tmp)
+    text = (KIT / "skills" / "client-onboarding" / "scripts" / "new_client.py").read_text(encoding="utf-8")
+    assert 'own_value("sender_name")' in text and 'own_value("agency_name")' in text       # the email is filled from the user's own values only
+
+
 def test_setup_check_names_each_missing_thing_once():
     import setup_check
     result = {"agency": {"ok": True},

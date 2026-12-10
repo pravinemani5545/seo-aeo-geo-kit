@@ -4,7 +4,7 @@ description: Protects search traffic through a redesign, a platform or CMS chang
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its script with uv and needs network access. Search Console access through the kit's Google service account adds click data; without it the script works from the sitemap and lists you give it.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 

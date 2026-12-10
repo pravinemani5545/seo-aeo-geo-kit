@@ -4,7 +4,7 @@ description: Works through a client's SEO, AEO and GEO action plan after an audi
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its script with uv. Routes work to skills from claude-seo, claude-blog and marketingskills, which the kit's install.sh installs.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 

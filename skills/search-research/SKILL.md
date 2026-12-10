@@ -4,7 +4,7 @@ description: Finds what to build next for a site, as one ranked list kept from r
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its script with uv and needs network access. Keyword research needs Search Console access through the kit's Google service account. Prompt and source research need an AI panel run in the client folder (the ai-visibility skill). Either part works without the other.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 

@@ -27,7 +27,7 @@ import requests  # noqa: E402
 
 from common import (  # noqa: E402
     AGENCY_PATH, CLAUDE_DIR, CONFIG_PATH, FACTS_PATH, GA_SCOPE, GSC_SCOPE, HOME, SEO_SCRIPTS, SKILL_DIR, emit, find_skill,
-    google_session, host_of, load_agency, load_config, read_env, service_account_email, service_account_path, shell_env,
+    google_session, host_of, load_agency, load_config, own_value, read_env, service_account_email, service_account_path, shell_env,
     service_account_project,
 )
 
@@ -172,7 +172,9 @@ def check_agency() -> dict:
         return {"ok": False, "detail": f"{AGENCY_PATH} is missing: {', '.join(missing)}"}
     if email.endswith("@your-agency.com"):
         return {"ok": False, "detail": f"{AGENCY_PATH} still has the example values: fill in your own"}
-    return {"ok": True, "access_email": email, "client_roots": roots, "agency_name": agency.get("agency_name")}
+    unsigned = [k for k in ("sender_name", "agency_name") if not own_value(k, agency)]     # optional: they sign the access email
+    return {"ok": True, "access_email": email, "client_roots": roots, "agency_name": own_value("agency_name", agency) or None,
+            "unsigned": unsigned}
 
 
 def check_skills() -> dict:
@@ -245,6 +247,9 @@ def next_steps(result: dict) -> list[str]:
     steps = []
     if not result["agency"]["ok"]:
         steps.append(f"Agency file: {result['agency']['detail']}")
+    elif result["agency"].get("unsigned"):
+        steps.append(f"Optional: set {' and '.join(result['agency']['unsigned'])} in {AGENCY_PATH}. They sign the access email each new "
+                     "client gets (and the agency name goes on reports). Left empty, the email ends with a blank for you to fill by hand")
     missing_keys = set(result["env"]["missing_required"])
     if missing_keys:
         steps.append("Set these keys in ~/.env or the environment (paste into the file, never into a chat): "

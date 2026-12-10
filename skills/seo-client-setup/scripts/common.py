@@ -96,6 +96,15 @@ AGENCY = load_agency()
 # The login clients add to their tools (Search Console, GA4, Bing, Tag Manager).
 ACCESS_EMAIL = (AGENCY.get("access_email") or "").strip()
 
+# The example file's stand-ins. A file that still holds one has not been filled in for that field.
+EXAMPLE_VALUES = ("Acme SEO", "Your Name")
+
+
+def own_value(key: str, agency: dict | None = None) -> str:
+    """A text value from the agency file, or "" when it is missing or still the example's stand-in."""
+    value = str((AGENCY if agency is None else agency).get(key) or "").strip()
+    return "" if value in EXAMPLE_VALUES else value
+
 # The Bing Webmaster Tools login that owns BING_WEBMASTER_API_KEY (defaults to the access email).
 BING_LOGIN = (AGENCY.get("bing_login") or ACCESS_EMAIL).strip()
 

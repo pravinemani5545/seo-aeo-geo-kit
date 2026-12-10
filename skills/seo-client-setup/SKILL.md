@@ -4,7 +4,7 @@ description: Checks and connects the SEO, AEO and GEO setup for a client or one 
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its scripts with uv and needs network access, a Google service account, a Bing Webmaster key and a DataForSEO account. The full analysis also needs claude-seo and marketingskills, which the kit's install.sh installs.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 
