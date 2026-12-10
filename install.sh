@@ -55,6 +55,11 @@ backup() {  # move an existing path into the backup folder
   echo "  backed up $(basename "$target") to $BACKUP_DIR"
 }
 
+clone_tag() {  # shallow-clone one tag. Git's "is not a commit" note for annotated tags is noise; real errors are shown
+  git -c advice.detachedHead=false clone -q --depth 1 --branch "$1" "$2" "$3" 2>"$TMP/clone.err" \
+    || { cat "$TMP/clone.err" >&2; return 1; }
+}
+
 installed_version() {  # the metadata version in a skill's SKILL.md, or nothing
   grep -m1 -E '^[[:space:]]+version:' "$1/SKILL.md" 2>/dev/null | sed -E 's/.*version:[[:space:]]*"?([^"]*)"?.*/\1/' || true
 }
@@ -78,7 +83,7 @@ if [ "$THIRD_PARTY" = 1 ]; then
   if grep -q "\"version\": \"${CLAUDE_SEO_TAG#v}\"" "$SKILLS_DIR/seo/runtime-plugin.json" 2>/dev/null; then
     echo "  already installed"
   else
-    git -c advice.detachedHead=false clone -q --depth 1 --branch "$CLAUDE_SEO_TAG" https://github.com/AgriciDaniel/claude-seo.git "$TMP/claude-seo"
+    clone_tag "$CLAUDE_SEO_TAG" https://github.com/AgriciDaniel/claude-seo.git "$TMP/claude-seo"
     (cd "$TMP/claude-seo" && CLAUDE_SEO_TAG="$CLAUDE_SEO_TAG" bash install.sh)
   fi
 
@@ -86,7 +91,7 @@ if [ "$THIRD_PARTY" = 1 ]; then
   if [ "$(installed_version "$SKILLS_DIR/blog")" = "${CLAUDE_BLOG_TAG#v}" ]; then
     echo "  already installed"
   else
-    git -c advice.detachedHead=false clone -q --depth 1 --branch "$CLAUDE_BLOG_TAG" https://github.com/AgriciDaniel/claude-blog.git "$TMP/claude-blog"
+    clone_tag "$CLAUDE_BLOG_TAG" https://github.com/AgriciDaniel/claude-blog.git "$TMP/claude-blog"
     # uv supplies the python3 its installer runs; CLAUDE_BLOG_SKIP_PIP skips its optional pip step.
     (cd "$TMP/claude-blog" && CLAUDE_BLOG_SKIP_PIP=1 uv run --no-project --python 3.12 -- bash ./install.sh)
   fi

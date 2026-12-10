@@ -43,7 +43,15 @@ Then search the staged files for anything personal.
 1. Set the new version in `.claude-plugin/plugin.json` and in every skill's `metadata.version` (a test checks they match), and add a `CHANGELOG.md` entry for it.
 2. Rebuild the sample report if reports changed: `uv run --quiet --with requests --with markdown python tests/make_sample.py`.
 3. Run the three commands above.
-4. Tag `vX.Y.Z` and publish a GitHub release with the changelog entry. `claude plugin tag` adds the `seo-aeo-geo-kit--vX.Y.Z` tag the plugin system uses for version constraints.
+4. Install by every route from an empty home folder, the way a new user would:
+   ```bash
+   T=$(mktemp -d)
+   HOME=$T/a ./install.sh                                    # everything; then: HOME=$T/a uv run ... setup_check.py says "Skills: yes"
+   CLAUDE_CONFIG_DIR=$T/b claude plugin install seo-aeo-geo-kit --marketplace "$PWD"
+   (mkdir -p $T/c && cd $T/c && HOME=$T/c DISABLE_TELEMETRY=1 npx --yes skills add "$OLDPWD" --skill '*' -g -a claude-code -y)
+   ```
+   Each must end with the six kit skills in place and `setup_check.py --init` running from the installed copy.
+5. Tag `vX.Y.Z` and publish a GitHub release with the changelog entry. `claude plugin tag` adds the `seo-aeo-geo-kit--vX.Y.Z` tag the plugin system uses for version constraints.
 
 ## Moving a third-party pin
 

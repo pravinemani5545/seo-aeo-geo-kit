@@ -563,6 +563,21 @@ def test_first_run_creates_the_config_files_once():
         shutil.rmtree(tmp)
 
 
+def test_setup_check_names_each_missing_thing_once():
+    import setup_check
+    result = {"agency": {"ok": True},
+              "env": {"missing_required": ["BING_WEBMASTER_API_KEY", "DATAFORSEO_PASSWORD", "DATAFORSEO_USERNAME"], "missing_optional": []},
+              "dataforseo": {"ok": False, "detail": "DATAFORSEO_USERNAME or DATAFORSEO_PASSWORD not set"},
+              "google": {"service_account_file": True}, "bing": {"ok": False, "detail": "BING_WEBMASTER_API_KEY not set"},
+              "skills": {"ok": False, "missing": ["seo", "ai-seo"]}, "claude_seo_runtime": {"ok": True}, "sites": []}
+    steps = setup_check.next_steps(result)
+    assert sum("DATAFORSEO" in s for s in steps) == 1 and sum("BING_WEBMASTER" in s for s in steps) == 1   # not once per service too
+    assert any("step 2" in s for s in steps) and any("./install.sh --third-party-only" in s for s in steps)
+    result["env"]["missing_required"] = []          # the keys are set and the service still fails: now its detail is the news
+    result["dataforseo"]["detail"] = "HTTP 401"
+    assert "DataForSEO: HTTP 401" in setup_check.next_steps(result)
+
+
 def test_review_findings_stay_fixed():
     # a brand at the end of a sentence with no space after the full stop is still the brand, not a domain
     assert panel.names_in("We recommend Acme.They offer audits.", ["Acme"], ["Acme"]) == ["Acme"]

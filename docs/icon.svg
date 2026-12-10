@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#14365a"/>
+  <!-- magnifying glass: search -->
+  <circle cx="452" cy="452" r="250" fill="#1b4674" stroke="#ffffff" stroke-width="56"/>
+  <line x1="648" y1="648" x2="812" y2="812" stroke="#ffffff" stroke-width="84" stroke-linecap="round"/>
+  <!-- rising bars inside the lens: measured, not guessed -->
+  <rect x="344" y="462" width="56" height="90" rx="12" fill="#cfe1f5"/>
+  <rect x="424" y="402" width="56" height="150" rx="12" fill="#cfe1f5"/>
+  <rect x="504" y="342" width="56" height="210" rx="12" fill="#eb6834"/>
+  <!-- four-point spark: AI answers -->
+  <path d="M790 170 C800 232 812 244 874 254 C812 264 800 276 790 338 C780 276 768 264 706 254 C768 244 780 232 790 170 Z" fill="#eb6834"/>
+</svg>

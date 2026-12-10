@@ -43,7 +43,7 @@ Or as a plugin, from inside Claude Code: `/plugin install seo-aeo-geo-kit --mark
 17. [Updating and removing](#updating-and-removing)
 18. [Maintaining the kit](#maintaining-the-kit)
 
-More: [the 90-day playbook](docs/playbook.md), [references: the repos and sources behind the kit](docs/references.md), [what the kit covers and what it leaves out](docs/coverage.md), [third-party packs](THIRD_PARTY.md), [changelog](CHANGELOG.md), [working on the kit](AGENTS.md).
+More: [the 90-day playbook](docs/playbook.md), [references: the repos and sources behind the kit](docs/references.md), [what the kit covers and what it leaves out](docs/coverage.md), [third-party packs](THIRD_PARTY.md), [changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), [working on the kit](AGENTS.md).
 
 ## What you get
 
@@ -167,7 +167,7 @@ Three routes. All of them end with the same six skills; they differ in who keeps
 | **B. Claude Code plugin** | You manage your skills as plugins and want `/plugin` to update the kit | The six kit skills. Run the installer once for the packs |
 | **C. `npx skills add`** | You use the skills CLI, or want the skills in another agent too | The six kit skills. Run the installer once for the packs |
 
-Pick one route for the kit's own skills. Installing them twice (say, the installer and the plugin) makes every skill appear twice.
+Pick one route for the kit's own skills. Installing them twice (say, the installer and the plugin) makes every skill appear twice. Each route is run from an empty home folder before a release; the full installer takes about a minute.
 
 ### A. The installer
 
@@ -668,7 +668,7 @@ Run with `uv run --quiet --with requests --with google-auth python -I search-rep
 - **What leaves your machine:** the buyer questions and search queries go to DataForSEO (and through it to the AI engines); read requests go to Google's and Bing's APIs; public pages are fetched from the client's site. Client reports, audits and answers stay in the client's folder on your disk.
 - **Nothing is changed in any account.** Adding users, enabling APIs, CDN settings and Business Profile edits are listed for their owner.
 - **Don't commit client folders to a public repo.** The template's `.gitignore` covers `.env`; the rest is client data.
-- **Found a problem?** Open an issue on GitHub. For anything that could expose a key or client data, use GitHub's private "Report a vulnerability" on the repo's Security tab instead of a public issue.
+- **Found a problem?** [Open an issue](https://github.com/pravinemani5545/seo-aeo-geo-kit/issues) ([what to include](CONTRIBUTING.md)). For anything that could expose a key or client data, report it privately as [SECURITY.md](SECURITY.md) describes. The kit sends no telemetry.
 
 ## Troubleshooting
 

@@ -1,6 +1,6 @@
 {
   "name": "seo-aeo-geo-kit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Run a whole SEO, AEO and GEO engagement from Claude Code: onboard a client, connect Search Console, GA4 and Bing, audit, work the plan with approvals, monitor weekly, and report monthly with measured AI visibility.",
   "author": {
     "name": "Pravine Mani",
@@ -9,5 +9,14 @@
   "homepage": "https://github.com/pravinemani5545/seo-aeo-geo-kit",
   "repository": "https://github.com/pravinemani5545/seo-aeo-geo-kit",
   "license": "MIT",
-  "keywords": ["seo", "aeo", "geo", "ai-visibility", "search-console", "ga4", "client-reporting", "agency"]
+  "keywords": [
+    "seo",
+    "aeo",
+    "geo",
+    "ai-visibility",
+    "search-console",
+    "ga4",
+    "client-reporting",
+    "agency"
+  ]
 }

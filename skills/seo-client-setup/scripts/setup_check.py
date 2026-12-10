@@ -225,13 +225,15 @@ def next_steps(result: dict) -> list[str]:
     steps = []
     if not result["agency"]["ok"]:
         steps.append(f"Agency file: {result['agency']['detail']}")
-    if result["env"]["missing_required"]:
-        steps.append(f"Set these keys in ~/.env or the environment (paste into the file, never into a chat): {', '.join(result['env']['missing_required'])}")
+    missing_keys = set(result["env"]["missing_required"])
+    if missing_keys:
+        steps.append("Set these keys in ~/.env or the environment (paste into the file, never into a chat): "
+                     f"{', '.join(sorted(missing_keys))}. Where to get each one: README, \"One-time setup\", step 2")
     if result["env"]["missing_optional"]:
         steps.append("Optional, not needed for audits: " + "; ".join(
             f"{k} ({OPTIONAL_KEYS[k]})" for k in result["env"]["missing_optional"]))
-    if not result["dataforseo"].get("ok"):
-        steps.append(f"DataForSEO: {result['dataforseo'].get('detail')}")
+    if not result["dataforseo"].get("ok") and not missing_keys & {"DATAFORSEO_USERNAME", "DATAFORSEO_PASSWORD"}:
+        steps.append(f"DataForSEO: {result['dataforseo'].get('detail')}")       # a missing key is already listed above
     elif result["dataforseo"].get("low_balance"):
         steps.append("DataForSEO balance is under $10: top it up before an audit")
     g = result["google"]
@@ -242,11 +244,12 @@ def next_steps(result: dict) -> list[str]:
         project = service_account_project() or "<your-project-id>"
         steps.append("Optional: turn on the Analytics Admin API (https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com"
                      f"?project={project}, signed in as the project owner) so GA4 property IDs are found automatically")
-    if not result["bing"].get("ok"):
+    if not result["bing"].get("ok") and "BING_WEBMASTER_API_KEY" not in missing_keys:
         steps.append(f"Bing: {result['bing'].get('detail')}")
     if not result["skills"]["ok"]:
-        steps.append(f"Missing skills: {', '.join(result['skills']['missing'])}. The kit's install.sh installs them "
-                     "at tested versions; THIRD_PARTY.md lists where each comes from")
+        steps.append(f"Missing skills: {', '.join(result['skills']['missing'])}. They come from the third-party packs the kit "
+                     "builds on. Install them at the tested versions with: git clone https://github.com/pravinemani5545/seo-aeo-geo-kit.git "
+                     "&& cd seo-aeo-geo-kit && ./install.sh --third-party-only")
     if not result["claude_seo_runtime"].get("ok"):
         steps.append(f"claude-seo runtime: {result['claude_seo_runtime'].get('detail')}")
     for row in result["sites"]:

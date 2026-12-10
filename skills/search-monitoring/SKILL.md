@@ -4,7 +4,7 @@ description: Keeps watch on SEO, AEO and GEO clients between audits and says wha
 license: MIT
 compatibility: Built for Claude Code on macOS or Linux (Windows through WSL). Runs its scripts with uv and needs network access, a Google service account with Search Console access, and the kit's other skills next to it. The schedule is a LaunchAgent on macOS and a crontab line on Linux.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
   source: https://github.com/pravinemani5545/seo-aeo-geo-kit
 ---
 

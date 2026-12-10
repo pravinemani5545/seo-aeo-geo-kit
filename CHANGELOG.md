@@ -2,6 +2,15 @@
 
 Versions follow the tags on GitHub. The version in `.claude-plugin/plugin.json` is the one Claude Code's plugin system installs.
 
+## 1.0.1 (2026-12-09)
+
+Checked from a clean home folder, the way a new user meets it, and tidied where that showed rough edges.
+
+- **All three install routes run end to end from an empty home folder:** the full installer (every pack, 86 skills, under a minute on a warm cache), the plugin from GitHub, and `npx skills add`. `AGENTS.md` now lists these as release checks.
+- The setup check's to-do list names each missing thing once, says where to get each key, and gives the exact command for the third-party packs when they are missing.
+- The installer no longer prints git's harmless "is not a commit" note when it fetches a pinned tag.
+- A plugin icon, `CONTRIBUTING.md` and `SECURITY.md`. Private vulnerability reporting is switched on for the repo.
+
 ## 1.0.0 (2026-12-09)
 
 The first tagged release. Everything below is new since the untagged first version of November 2026.
