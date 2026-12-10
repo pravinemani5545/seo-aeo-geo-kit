@@ -29,7 +29,7 @@ Problems inside the third-party packs (the `seo-*` and `blog-*` skills, and the 
 
 ## What is wanted
 
-- Fixes for anything in the README that didn't work as written on your machine. That is the most useful report there is.
+- Fixes for anything in the README or the manual that didn't work as written on your machine. That is the most useful report there is.
 - Linux and WSL fixes: the kit is developed on macOS, and CI covers only what runs without accounts.
 - The ideas in [docs/references.md](docs/references.md#6-considered-not-built-yet), with the evidence and tests each one says it needs.
 - New evidence: a study or a provider's documentation that changes what the kit should measure or refuse. Link the primary source.

@@ -228,7 +228,8 @@ def next_steps(result: dict) -> list[str]:
     missing_keys = set(result["env"]["missing_required"])
     if missing_keys:
         steps.append("Set these keys in ~/.env or the environment (paste into the file, never into a chat): "
-                     f"{', '.join(sorted(missing_keys))}. Where to get each one: README, \"One-time setup\", step 2")
+                     f"{', '.join(sorted(missing_keys))}. Where to get each one: docs/setup.md, step 2 "
+                     "(https://github.com/pravinemani5545/seo-aeo-geo-kit/blob/main/docs/setup.md#2-keys)")
     if result["env"]["missing_optional"]:
         steps.append("Optional, not needed for audits: " + "; ".join(
             f"{k} ({OPTIONAL_KEYS[k]})" for k in result["env"]["missing_optional"]))
@@ -239,7 +240,8 @@ def next_steps(result: dict) -> list[str]:
     g = result["google"]
     if not g.get("service_account_file"):
         steps.append("Google service account key file missing: create the service account and "
-                     f"{CONFIG_PATH} (README, \"One-time setup\", step 3)")
+                     f"{CONFIG_PATH} (docs/setup.md, step 3: "
+                     "https://github.com/pravinemani5545/seo-aeo-geo-kit/blob/main/docs/setup.md#3-google-cloud-one-api-key-and-one-service-account)")
     if g.get("ga4_admin_api", {}).get("enabled") is False:
         project = service_account_project() or "<your-project-id>"
         steps.append("Optional: turn on the Analytics Admin API (https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com"

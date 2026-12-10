@@ -169,7 +169,7 @@ cat <<EOF
   1. Fill in $AGENCY_FILE (access email, your accounts, client folders).
   2. Add the keys in skills/seo-client-setup/assets/env.example to ~/.env (chmod 600), or export them.
      Paste values into the file, never into a chat.
-  3. Set up the Google service account and ~/.config/claude-seo/google-api.json (README, "One-time setup").
+  3. Set up the Google service account and ~/.config/claude-seo/google-api.json (docs/setup.md, step 3).
   4. Restart Claude Code so it loads the new skills, then say: "check my SEO setup".
   5. Onboard a client: "onboard https://example.com as a client".
 EOF

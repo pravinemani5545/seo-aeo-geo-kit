@@ -1,6 +1,8 @@
 # Working on this repo
 
-For people and coding agents who change the kit. Using the kit is covered by the [README](README.md).
+For people and coding agents who change the kit. Using the kit is covered by the [README](README.md) and the [manual](docs/README.md).
+
+Install with `./install.sh --link --skip-third-party`: the six kit skills become symlinks into your checkout, so every edit is a git change.
 
 ## Layout
 
@@ -11,7 +13,7 @@ For people and coding agents who change the kit. Using the kit is covered by the
 | `install.sh` | Installs the pinned third-party packs and the kit's skills, and creates the user's config files |
 | `tests/` | `test_kit.py` (unit tests), `smoke.sh` (every script end to end in a throwaway home; CI runs it), `make_sample.py` (builds `docs/sample/`), `fixtures/` |
 | `evals/` | Routing cases: which skill a request should load |
-| `docs/` | The playbook, the coverage map, the references, the sample report |
+| `docs/` | The manual (install, setup, workflow, reference, troubleshooting), the playbook, what happens outside the repo, the capability map, the references, the sample report |
 
 ## Rules
 
@@ -31,7 +33,7 @@ For people and coding agents who change the kit. Using the kit is covered by the
 ## Before a commit
 
 ```bash
-bash tests/smoke.sh                       # unit tests, every script, the installer, the plugin layout
+bash tests/smoke.sh                       # unit tests, every script, the installer, the plugin layout; all without accounts
 claude plugin validate --strict .         # the manifests and frontmatter, as Claude Code reads them
 claude plugin eval . --ablation none      # only after changing a description: costs model usage
 ```
