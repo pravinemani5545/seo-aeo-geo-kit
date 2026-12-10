@@ -34,7 +34,8 @@ test ! -e "$SK/seo-client-setup/references/setup-facts.md"   # an operator's own
 echo "== every script answers --help"
 for script in seo-client-setup/scripts/{setup_check,connect_site,query_evidence,serp_landscape,verify_domains,ai_panel_prep}.py \
               action-plan/scripts/tracker.py search-monitoring/scripts/{monitor,crawler_hits}.py \
-              search-reporting/scripts/{targets,report_data}.py client-onboarding/scripts/new_client.py site-migration/scripts/migration.py search-research/scripts/research.py; do
+              search-reporting/scripts/{targets,report_data}.py client-onboarding/scripts/new_client.py site-migration/scripts/migration.py site-migration/scripts/migration_net.py \
+              search-research/scripts/research.py; do
   $PY "$SK/$script" --help > /dev/null || { echo "--help failed: $script"; exit 1; }
 done
 uv run --quiet "$SK/search-reporting/scripts/render.py" --help > /dev/null
@@ -130,6 +131,7 @@ test "$(grep -c '<svg' "$TMP/sample/report.html")" -ge 1
 
 echo "== a site move: the redirect map is checked on paper, and a gap stops it"
 MIG="$PY $SK/site-migration/scripts/migration.py"
+grep -q '^# dependencies = \[\]$' "$SK/site-migration/scripts/migration.py"      # the paper check runs with no packages and no network
 mkdir -p "$C/migration"
 printf 'url,clicks,impressions,sources,status,location,indexable,canonical,title\nhttps://acme.example/old,40,900,search-console,200,,yes,,Old\nhttps://acme.example/about,12,300,sitemap,200,,yes,,About\n' > "$C/migration/baseline.csv"
 printf 'old_url,new_url,note\nhttps://acme.example/old,https://acme.example/new,\nhttps://acme.example/about,,\n' > "$C/migration/redirects.csv"

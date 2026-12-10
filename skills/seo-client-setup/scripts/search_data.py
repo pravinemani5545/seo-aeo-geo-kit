@@ -9,7 +9,6 @@ from __future__ import annotations
 import calendar
 import csv
 import datetime as dt
-import html
 import json
 import re
 from pathlib import Path
@@ -17,7 +16,7 @@ from urllib.parse import quote
 
 import requests
 
-from common import host_of, load_config, normalize_domain, read_env
+from common import BLOCKING, ROBOTS_META, VALUED, canonical_of, directives, host_of, load_config, normalize_domain, read_env  # noqa: F401
 
 TIMEOUT = 60
 GSC = "https://www.googleapis.com/webmasters/v3/sites"
@@ -454,38 +453,6 @@ def bing_traffic(domain: str, start: dt.date, end: dt.date) -> dict:
     if not days:  # Bing keeps about six months: an older period has no data, which is not zero clicks
         return {"ok": False, "detail": "Bing has no data for this period"}
     return {"ok": True, "sites": sites, "clicks": clicks, "impressions": impressions}
-
-
-# ---------------------------------------------------------------- what a page tells Google's crawler
-
-ROBOTS_META = re.compile(r"<meta[^>]+name=[\"'](robots|googlebot)[\"'][^>]*>", re.I)
-BLOCKING = ("noindex", "none", "nosnippet", "max-snippet:0")
-VALUED = ("max-snippet", "max-image-preview", "max-video-preview", "unavailable_after")   # directives that carry a value
-
-
-def directives(header: str, html: str) -> set[str]:
-    """What applies to Google in an X-Robots-Tag header value and a page's robots and googlebot meta tags."""
-    found, applies = [], True
-    for part in header.split(","):
-        named = re.match(r"\s*([a-z0-9_-]+)\s*:\s*(.*)", part, re.I)
-        if named and named.group(1).lower() not in VALUED:      # "bingbot: noindex" is a rule for that crawler only
-            applies, part = named.group(1).lower().startswith("google"), named.group(2)
-        if applies:
-            found.append(part)
-    for tag in ROBOTS_META.finditer(html):
-        content = re.search(r"content=[\"']([^\"']*)[\"']", tag.group(0), re.I)
-        if content:
-            found += content.group(1).split(",")
-    return {d.strip().lower().replace(" ", "") for d in found if d.strip()}
-
-
-def canonical_of(page: str) -> str | None:
-    """The page's rel=canonical URL."""
-    for tag in re.finditer(r"<link\b[^>]*>", page, re.I):
-        if re.search(r"rel=[\"']?canonical[\"']?", tag.group(0), re.I):
-            href = re.search(r"href=[\"']([^\"']+)[\"']", tag.group(0), re.I)
-            return html.unescape(href.group(1)).strip() if href else None      # &amp; in the HTML is & in the URL
-    return None
 
 
 # ---------------------------------------------------------------- real-user speed (Chrome UX Report)

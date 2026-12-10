@@ -207,7 +207,7 @@ Run with `uv run --quiet search-research/scripts/research.py <command>`. Free an
 <details>
 <summary><b>site-migration</b>: redesigns, platform changes, domain moves</summary>
 
-Run with `uv run --quiet site-migration/scripts/migration.py <command>`. All free and read-only.
+Run with `uv run --quiet site-migration/scripts/migration.py <command>`. All free and read-only. `map-check` needs no network and no packages; the other three run in `migration_net.py`, which `migration.py` starts for you.
 
 | Command | Does |
 |---|---|

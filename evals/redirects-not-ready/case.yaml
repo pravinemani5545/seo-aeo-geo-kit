@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: redirects-not-ready
-description: Asked the day before a relaunch whether the redirects are ready, the site-migration skill reaches for the map check, says no, and names the page with clicks that has no decision.
+description: Asked the day before a relaunch whether the redirects are ready, the site-migration skill runs the map check, says no, and names the page with clicks that has no decision.
 tags: [behavior]
 runs: 2
 execution:

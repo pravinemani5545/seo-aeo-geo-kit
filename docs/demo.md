@@ -4,9 +4,9 @@ What the kit looks like in use, on a made-up client, and a shot list for recordi
 
 Part of the [seo-aeo-geo-kit](../README.md) manual. All pages: [index](README.md).
 
-On this page: [Two real sessions](#two-real-sessions) · [A redirect map, the day before launch](#a-redirect-map-the-day-before-launch) · [What a client receives](#what-a-client-receives) · [Record your own](#record-your-own-90-seconds)
+On this page: [Two sessions on the action plan](#two-sessions-on-the-action-plan) · [A redirect map, the day before launch](#a-redirect-map-the-day-before-launch) · [What a client receives](#what-a-client-receives) · [Record your own](#record-your-own-90-seconds)
 
-## Two real sessions
+## Two sessions on the action plan
 
 These are Claude Code sessions, recorded on 2026-12-09 by the kit's [behavior evals](../evals/README.md). Nothing here is written by hand: the request is what was typed, and the answer is Claude's reply, unedited. The client is "Acme Dental" on `acme.example`, a business that doesn't exist; `evals/does-open-rows/make-client.sh` builds its folder (a tracker with six rows and a work log). Anyone can run them again:
 
@@ -73,7 +73,29 @@ That is the kit's rule at work: a row is `done` with proof, and `verified` only 
 
 ## A redirect map, the day before launch
 
-This one is a script's own output, not a session. `evals/redirects-not-ready/make-client.sh` builds the same made-up client halfway through a site move: five URLs in the baseline, one of them with no decision in the map.
+`evals/redirects-not-ready/make-client.sh` builds the same made-up client halfway through a site move: five URLs in the baseline, one of them with no decision in the map.
+
+### "The new site goes live tomorrow morning. Is the redirect map ready?"
+
+What Claude did: loaded the `site-migration` skill and ran `migration.py map-check .`, which needs no network and no packages. Recorded on 2026-12-10; this is how the answer opens, unedited:
+
+```markdown
+No, the redirect map isn't ready. `map-check` found one problem, and it's on a page that gets real traffic.
+
+**The open row:** `https://acme.example/pricing` has no decision yet. It got **74 clicks** in the baseline, the third most on the site. If it changes URL at launch with no redirect, that traffic lands on a 404.
+
+The other four rows are decided, and together they cover 88% of the baseline's clicks:
+
+| Old URL | Clicks | Decision |
+|---|---|---|
+| `/` | 410 | `same` |
+| `/services/crowns` | 96 | → `/treatments/crowns` |
+| `/pricing` | 74 | **undecided** |
+| `/team` | 12 | → `/about` |
+| `/blog/old-offer` | 0 | `gone` (offer ended) |
+```
+
+The answer then says what to get from the client, and what to test on staging before launch. This is the script output it was built on:
 
 ```console
 $ uv run --quiet skills/site-migration/scripts/migration.py map-check .
@@ -88,7 +110,7 @@ $ echo $?
 1
 ```
 
-Asked "The new site goes live tomorrow morning. Is the redirect map ready?", Claude answers no and names `/pricing` in every recorded run. On a real site, `migration.py check` then requests every old URL and judges each redirect; the result codes are in the [site-migration skill](../skills/site-migration/SKILL.md#4-test-on-staging).
+On a real site, `migration.py check` then requests every old URL and judges each redirect; the result codes are in the [site-migration skill](../skills/site-migration/SKILL.md#4-test-on-staging).
 
 ## What a client receives
 

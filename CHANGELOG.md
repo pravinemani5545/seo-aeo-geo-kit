@@ -2,13 +2,13 @@
 
 Versions follow the tags on GitHub. The version in `.claude-plugin/plugin.json` is the one Claude Code's plugin system installs.
 
-## 1.1.0 (2026-12-09)
+## 1.1.0 (2026-12-10)
 
 Closes the gaps found by checking the kit against everything a search engagement needs, says plainly what happens outside it, and was run end to end from an empty client folder before release.
 
 ### New
 - **`search-research`, an optional eighth skill for the question that comes back every week: what to build next.** Keyword research from Search Console, prompt research (the questions people ask and the searches ChatGPT runs by itself) and source research (the exact pages the AI engines cite), as one ranked list. Each finding says what to build and with which skill; chosen ones become tracker rows. Free, and remembered from run to run.
-- **`site-migration`, a seventh skill:** a baseline of every URL worth protecting, a redirect map checked for gaps, chains and loops, every redirect tested on staging and at launch (one permanent hop to an indexable page), and a watch on the weeks after.
+- **`site-migration`, a seventh skill:** a baseline of every URL worth protecting, a redirect map checked for gaps, chains and loops, every redirect tested on staging and at launch (one permanent hop to an indexable page), and a watch on the weeks after. The map check needs no network and no packages, so it runs anywhere, the day before a launch included.
 - **The README shows the whole flow,** with a diagram: what you do once, the six steps for each client, and the loop that repeats every week, month and quarter.
 - **[Outside the repo](docs/outside-the-repo.md):** every job that moves SEO, AEO or GEO and can't be done from a repo (links, mentions, lists, reviews, listings, forum answers, videos, account settings): who does it, what the kit prepares and measures, which of the three it helps, and the evidence, each quote and figure checked at its source.
 - **[Capabilities](docs/capabilities.md):** every kind of search work mapped to the skill or person that does it, where skills overlap, and what is not built. **[Demo](docs/demo.md):** two recorded sessions on a made-up client.
@@ -26,6 +26,7 @@ Closes the gaps found by checking the kit against everything a search engagement
 - The README is a short front page; the manual moved to `docs/` (install, setup, workflow, reference, troubleshooting), with no words lost.
 - Every script declares its Python version and packages inline, so one short command (`uv run --quiet <script>`) runs it from any folder. This fixes scripts failing, and leaving a `.venv` behind, when run inside a client's own Python project.
 - The access email asks for Business Profile access, the Search generative AI features setting and review sites, and the onboarding skill now finishes it for the client's own stack. The full analysis checks images, snippet controls and hreflang, and lists what only a signed-in person can read.
+- Evals: seventeen routing cases and three behavior cases, which check what Claude does with the scripts on a made-up client. All three behavior cases run the kit's real scripts inside the eval sandbox.
 - CI runs on macOS as well as Linux, and a second job runs the whole installer weekly. Native Windows stops with instructions for WSL.
 
 ### Fixed

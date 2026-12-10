@@ -1244,6 +1244,22 @@ def test_final_review_findings_stay_fixed():
         shutil.rmtree(tmp)
 
 
+def test_the_redirect_map_check_needs_no_packages():
+    """`migration.py map-check` must run with nothing installed and no network: the day before a launch is no
+    time to find out a package index is unreachable. The commands that do need the network live in migration_net.py."""
+    text = (KIT / "skills" / "site-migration" / "scripts" / "migration.py").read_text(encoding="utf-8")
+    assert "# dependencies = []\n" in text
+    imported = set(re.findall(r"^\s*(?:import|from) ([\w.]+)", text, re.M))
+    assert imported <= {"__future__", "argparse", "csv", "html", "json", "re", "shutil", "subprocess", "sys", "urllib.robotparser",
+                        "pathlib", "urllib.parse", "common"}, imported
+    common_text = (KIT / "skills" / "seo-client-setup" / "scripts" / "common.py").read_text(encoding="utf-8")
+    top_level = set(re.findall(r"^(?:import|from) ([\w.]+)", common_text, re.M))       # what common needs just to be imported
+    assert not top_level & {"requests", "google", "markdown"}, top_level
+    net = (KIT / "skills" / "site-migration" / "scripts" / "migration_net.py").read_text(encoding="utf-8")
+    assert '# dependencies = ["requests", "google-auth"]' in net and "def cmd_baseline" in net and "def cmd_check" in net and "def cmd_watch" in net
+    assert set(migration.NETWORK) == {"baseline", "check", "watch"}
+
+
 def _qp(query, page, impressions, clicks, position):
     return {"query": query, "page": page, "impressions": impressions, "clicks": clicks, "position": position}
 

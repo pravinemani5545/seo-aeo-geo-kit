@@ -22,7 +22,7 @@ migration.py check     <folder>                      # the same on the live site
 migration.py watch     <folder> --launched 2027-01-12
 ```
 
-Everything is free and read-only. Files go in `<folder>/migration/`.
+Everything is free and read-only. Files go in `<folder>/migration/`. `map-check` works on the two files alone, with no network, no account and no packages to fetch, so it runs anywhere. The other three request pages or read Search Console; `migration.py` starts a companion script (`migration_net.py`) for them, and you never call that one yourself.
 
 ## Which kind of move
 

@@ -13,6 +13,7 @@ Rules every script follows:
 from __future__ import annotations
 
 import datetime as dt
+import html
 import json
 import os
 import re
@@ -337,3 +338,35 @@ def today() -> str:
 def die(message: str, code: int = 1) -> None:
     print(json.dumps({"error": message}), file=sys.stderr)
     sys.exit(code)
+
+
+# ---------------------------------------------------------------- what a page tells Google's crawler
+
+ROBOTS_META = re.compile(r"<meta[^>]+name=[\"'](robots|googlebot)[\"'][^>]*>", re.I)
+BLOCKING = ("noindex", "none", "nosnippet", "max-snippet:0")
+VALUED = ("max-snippet", "max-image-preview", "max-video-preview", "unavailable_after")   # directives that carry a value
+
+
+def directives(header: str, html: str) -> set[str]:
+    """What applies to Google in an X-Robots-Tag header value and a page's robots and googlebot meta tags."""
+    found, applies = [], True
+    for part in header.split(","):
+        named = re.match(r"\s*([a-z0-9_-]+)\s*:\s*(.*)", part, re.I)
+        if named and named.group(1).lower() not in VALUED:      # "bingbot: noindex" is a rule for that crawler only
+            applies, part = named.group(1).lower().startswith("google"), named.group(2)
+        if applies:
+            found.append(part)
+    for tag in ROBOTS_META.finditer(html):
+        content = re.search(r"content=[\"']([^\"']*)[\"']", tag.group(0), re.I)
+        if content:
+            found += content.group(1).split(",")
+    return {d.strip().lower().replace(" ", "") for d in found if d.strip()}
+
+
+def canonical_of(page: str) -> str | None:
+    """The page's rel=canonical URL."""
+    for tag in re.finditer(r"<link\b[^>]*>", page, re.I):
+        if re.search(r"rel=[\"']?canonical[\"']?", tag.group(0), re.I):
+            href = re.search(r"href=[\"']([^\"']+)[\"']", tag.group(0), re.I)
+            return html.unescape(href.group(1)).strip() if href else None      # &amp; in the HTML is & in the URL
+    return None
