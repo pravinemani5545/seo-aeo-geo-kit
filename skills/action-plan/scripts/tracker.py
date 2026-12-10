@@ -195,6 +195,10 @@ def cmd_import(args) -> None:
                      "status": "wont-do" if p["priority"] == "leave-alone" else "open",
                      "status_date": today(), "evidence": p["evidence"], "notes": ""})
         added += 1
+    planned = {r["audit"] for r in rows if not re.fullmatch(r"A\d+", r["id"])}        # the audits that came from a plan
+    for r in rows:  # a row added by hand before any plan existed belongs to this plan now, whatever date it was stamped with
+        if re.fullmatch(r"A\d+", r["id"]) and r["audit"] not in planned:
+            r["audit"] = audit
     for r in rows:  # the new plan carries forward whatever is still open from older ones
         if r["audit"] < audit and r["status"] in ACTIVE:
             r.update({"status": "superseded", "status_date": today(),
@@ -286,6 +290,8 @@ def cmd_log(args) -> None:
     folder = folder_arg(args.folder)
     if args.type not in TYPES:
         sys.exit(f"--type must be one of: {', '.join(TYPES)}")
+    if args.date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date):
+        sys.exit("--date must be a date, YYYY-MM-DD")
     rows = read_csv(folder / "tracker.csv", TRACKER_FIELDS)
     ident = args.id
     if args.id != "-":

@@ -85,6 +85,20 @@ cp -R "$KIT/tests/fixtures/panel/." "$C/"
 # a real run stops before spending (and before it needs a key) when the estimate is over the cap
 if (cd "$C" && $PLAIN "$SK/ai-visibility/scripts/panel.py" . --max-usd 0.01 > "$TMP/cap.txt" 2>&1); then echo "the panel ran past its cap"; exit 1; fi
 grep -q "Stopped before spending" "$TMP/cap.txt"
+# ...and a rerun on the same day is capped on what is still missing, so a retry of a few answers is never blocked
+uv run --quiet --no-project python - "$C" <<'PYEOF'
+import csv, datetime, json, os, sys
+folder = sys.argv[1]
+out = os.path.join(folder, "audits", datetime.date.today().isoformat())
+os.makedirs(out, exist_ok=True)
+with open(os.path.join(folder, "prompts.csv"), encoding="utf-8-sig") as f, open(os.path.join(out, "panel-raw.jsonl"), "w") as raw:
+    for row in csv.DictReader(f):
+        for engine in ("chatgpt", "aimode", "perplexity", "gemini", "aio"):
+            raw.write(json.dumps({"question": row["question"], "engine": engine, "run": 0, "text": "stored", "sources": [], "error": None}) + "\n")
+PYEOF
+(cd "$C" && $PLAIN "$SK/ai-visibility/scripts/panel.py" . --max-usd 0.01 > "$TMP/cap2.txt" 2>&1) || true
+if grep -q "Stopped before spending" "$TMP/cap2.txt"; then echo "a rerun with nothing left to ask was stopped by the cap"; exit 1; fi
+rm -rf "$C/audits/$(date +%Y-%m-%d)"
 grep -q "7 questions, 35 calls" "$TMP/dry.txt"
 grep -qF 'estimate $' "$TMP/dry.txt"
 $PLAIN "$SK/ai-visibility/scripts/report.py" "$C" 2026-02-10 --compare 2026-01-10 --json --review > "$TMP/panel.txt"

@@ -276,11 +276,15 @@ def conversions_check(site: dict, s, cur: tuple, prev: tuple, cfg: dict) -> tupl
                               "its tracking may have broken: test the main enquiry or checkout path today")
             if total(then, "sessions") >= cfg["min_clicks"] and total(now, "sessions") == 0:
                 alerts.append(f"GA4 recorded no visits this week ({total(then, 'sessions'):,} the week before). The tag may have been removed from the site")
-        except requests.HTTPError as exc:
-            lines += ["", f"GA4 could not be read (HTTP {exc.response.status_code})."]
-    bing_now, bing_then = sd.bing_traffic(site["domain"], *cur), sd.bing_traffic(site["domain"], *prev)
-    if bing_now.get("ok") and bing_then.get("ok"):
-        rows.append(("Clicks from Bing", bing_now["clicks"], bing_then["clicks"]))
+        except (requests.RequestException, ValueError, KeyError) as exc:      # an extra reading: its failure must not cost the rest
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            lines += ["", f"GA4 could not be read ({'HTTP ' + str(status) if status else type(exc).__name__})."]
+    try:
+        bing_now, bing_then = sd.bing_traffic(site["domain"], *cur), sd.bing_traffic(site["domain"], *prev)
+        if bing_now.get("ok") and bing_then.get("ok"):
+            rows.append(("Clicks from Bing", bing_now["clicks"], bing_then["clicks"]))
+    except (requests.RequestException, ValueError) as exc:
+        lines += ["", f"Bing could not be read ({type(exc).__name__})."]
     if rows:
         lines += ["", "## Visits and conversions, the same two weeks", "", f"| | {cur[0]} to {cur[1]} | {prev[0]} to {prev[1]} | Change |", "|---|---|---|---|"]
         for name, a, b in rows:
@@ -294,6 +298,8 @@ def page_directives(url: str) -> set[str] | None:
     try:
         r = requests.get(url, timeout=20, headers={"User-Agent": BOTS["Googlebot"]})
     except requests.RequestException:
+        return None
+    if r.status_code != 200:      # a firewall's challenge page carries its own noindex: it says nothing about the real page
         return None
     return sd.directives(r.headers.get("X-Robots-Tag", ""), r.text[:200000])
 
@@ -317,7 +323,7 @@ def snippet_check(urls: list[str], state: dict) -> tuple[list[str], list[str]]:
     flagged = {u: b for u, b in seen.items() if b}
     lines += ["", f"Index and snippet tags on the homepage and top pages ({len(seen)} checked): "
               + ("none block indexing or snippets" if not flagged else "; ".join(f"{u}: {', '.join(b)}" for u, b in flagged.items()))]
-    state["page_directives"] = seen
+    state["page_directives"] = {**before, **seen}     # a page not checked this week keeps what was known about it
     return lines, alerts
 
 
@@ -551,8 +557,9 @@ def cmd_due(args) -> None:
             add("Re-audit", f"last full analysis {audits[-1]}")
         if (folder / "tracker.csv").exists():
             log = tracker.read_csv(folder / "worklog.csv", tracker.WORKLOG_FIELDS)
-            looked = [w["date"] for w in log if w["summary"].lower().startswith("search console by hand")]
-            if not looked or (today - dt.date.fromisoformat(max(looked)[:10])).days > 35:
+            looked = [w["date"][:10] for w in log if w["summary"].lower().startswith("search console by hand")
+                      and re.fullmatch(r"\d{4}-\d{2}-\d{2}", w["date"][:10])]
+            if not looked or (today - dt.date.fromisoformat(max(looked))).days > 35:
                 add("Search Console by hand", f"last logged {max(looked) if looked else 'never'}: manual actions, security issues, "
                     "linking sites, AI query groups (the screens with no API)")
         # Research is optional: it comes due only for a folder that has used it

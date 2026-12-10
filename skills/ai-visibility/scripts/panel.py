@@ -370,23 +370,25 @@ def main():
     print(text)
     if a.dry_run:
         return
-    if total > a.max_usd:
-        sys.exit(f'Stopped before spending: the estimate ${total:.2f} is above the cap of ${a.max_usd:.2f}. '
-                 f'When the user has agreed to the cost, rerun with --max-usd {total + 0.5:.0f}.')
-
-    A = creds()
     day = dt.date.today().isoformat()
     out = os.path.join(a.folder, 'audits', day)
-    os.makedirs(out, exist_ok=True)
-    own, names = cfg.get('own_domains') or [], cfg.get('any_names') or []
-    competitors = list(cfg.get('competitors') or {})
-    protect = names + competitors
-    own_names = {nm.lower() for nm in names}
     raw_path = os.path.join(out, 'panel-raw.jsonl')
     done = set()
     if os.path.exists(raw_path):
         done = {(d['question'], d['engine'], d['run']) for d in map(json.loads, open(raw_path, encoding='utf-8')) if not d.get('error')}
     jobs = [j for j in jobs if (j[0]['question'], j[1], j[2]) not in done]
+    if done:                      # a rerun on the same day only pays for what is still missing
+        total = estimate(a.folder, jobs)[0] if jobs else 0.0
+    if total > a.max_usd:
+        sys.exit(f'Stopped before spending: the estimate ${total:.2f} is above the cap of ${a.max_usd:.2f}. '
+                 f'When the user has agreed to the cost, rerun with --max-usd {total + 0.5:.0f}.')
+
+    A = creds()
+    os.makedirs(out, exist_ok=True)
+    own, names = cfg.get('own_domains') or [], cfg.get('any_names') or []
+    competitors = list(cfg.get('competitors') or {})
+    protect = names + competitors
+    own_names = {nm.lower() for nm in names}
     print(f'{len(jobs)} still to ask', flush=True)
     gpt = [r['question'] for r, e, n in jobs if e == 'chatgpt']
     if gpt:

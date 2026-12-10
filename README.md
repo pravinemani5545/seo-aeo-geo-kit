@@ -165,6 +165,7 @@ Some of the work that moves SEO, AEO and GEO can't live in a repo: earning links
 | [Troubleshooting](docs/troubleshooting.md) | Known problems and fixes; what the kit does with keys and data |
 | [The 90-day playbook](docs/playbook.md) | What to do with a client week by week, the skill stack ranked, setup questions answered |
 | [Outside the repo](docs/outside-the-repo.md) | The off-site and account work the kit can't do for you, and what each piece helps |
+| [How the research is done](skills/search-research/references/method.md) | Keyword, prompt and source research: where each finding comes from, which come first, and what to build for each |
 | [Capabilities](docs/capabilities.md) | Every kind of SEO, AEO and GEO work, and the skill or person that does it |
 | [References](docs/references.md) | Every repo, standard and primary source behind the kit; what was taken and what was refused |
 | [Coverage](docs/coverage.md) | The kit checked against a public list of AEO and SEO tools |

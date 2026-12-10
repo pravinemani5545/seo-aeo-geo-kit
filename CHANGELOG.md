@@ -30,6 +30,7 @@ Closes the gaps found by checking the kit against everything a search engagement
 
 ### Fixed
 - Found by running the kit from zero on a real site: the results-page check dropped every AI Overview source; the connect step printed no GA4 channels and didn't say when GA4 data covered only part of the period; the crawler check in onboarding read a redirect as a block; audit passes could end without writing their findings; the score rule could not be applied when a check was blocked; a firewall page was read as "not this business"; client-owned plan rows never showed as waiting on the client.
+- 16 findings from a final review of the code new in this release, each with a regression test. Among them: the weekly check read a firewall's challenge page as a `noindex` tag; a Bing or GA4 timeout discarded the whole weekly check; the site-move watch counted a merged page's clicks once for every old URL; a research run limited to one kind forgot the history of the others; a failed request was kept forever as a page's baseline reading.
 - 37 findings from a second, uncapped code review, each with a regression test. Among them: a monitoring run on a folder that was never enabled could start a paid panel; a client folder with a similar name could be written to; a secret-looking value in a path was hidden where a real key was not.
 - claude-seo's runtime was reported broken when a script was started through uv, because a different Python came first on the path.
 

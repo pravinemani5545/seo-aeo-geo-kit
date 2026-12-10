@@ -1146,6 +1146,104 @@ def test_findings_from_the_end_to_end_run_stay_fixed():
         shutil.rmtree(tmp)
 
 
+def test_final_review_findings_stay_fixed():
+    m = migration
+    # pages merged into one new URL are judged together, and the new URL's clicks are counted once
+    merged = m.carry_over([(f"https://acme.example/old-{i}", "https://acme.example/new") for i in range(5)],
+                          before={f"https://acme.example/old-{i}": 100 for i in range(5)}, after={"https://acme.example/new": 100})
+    assert (merged["before"], merged["after"], len(merged["rows"]), len(merged["lost"])) == (500, 100, 1, 1)
+    assert merged["lost"][0]["old_url"] == "https://acme.example/old-0 and 4 more"
+    # a new URL that is the old URL written out again means "stays", in the paper check and the live one alike
+    assert m.decided("https://acme.example/p", "https://ACME.example/p") == "same" and m.decided("https://acme.example/p", "") == ""
+    assert m.decided("https://acme.example/p", "https://acme.example/q") == "https://acme.example/q"
+    # &amp; in the HTML is & in the URL
+    page = '<link rel="canonical" href="https://acme.example/n?a=1&amp;b=2">'
+    assert sd.canonical_of(page) == "https://acme.example/n?a=1&b=2"
+    assert m.check_row("https://acme.example/n?a=1&b=2", "same", _site({"https://acme.example/n?a=1&b=2": (200, page)}))["result"] == "ok"
+    # a timeout or a 429 is not a page's first reading; a refresh retakes readings and forgets no URL
+    earlier = [{"url": "https://acme.example/a", "clicks": "5", "impressions": "50", "status": "200", "title": "A"},
+               {"url": "https://acme.example/b", "clicks": "4", "impressions": "40", "status": "429", "title": ""},
+               {"url": "https://acme.example/c", "clicks": "3", "impressions": "30", "status": "ReadTimeout", "title": ""},
+               {"url": "https://acme.example/only-in-crawl", "clicks": "0", "impressions": "0", "status": "404", "title": ""}]
+    fresh = lambda: [{"url": f"https://acme.example/{p}", "clicks": 1, "impressions": 9, "sources": "sitemap"} for p in "abc"]  # noqa: E731
+    kept = {r["url"][-1]: r.get("status", "") for r in m.keep_first_reading(fresh(), earlier)}
+    assert kept == {"a": "200", "b": "", "c": "", "l": "404"} and [m.settled(v) for v in ("200", "301", "429", "503", "ReadTimeout", "")] == [True, True, False, False, False, False]
+    retaken = m.keep_first_reading(fresh(), earlier, retake=True)
+    assert len(retaken) == 4 and all(not r.get("status") for r in retaken)
+    assert m.sitemap_urls(["s"], {"s": "<urlset><url><loc><![CDATA[ https://acme.example/x?a=1&b=2 ]]></loc></url></urlset>"}.get) == ["https://acme.example/x?a=1&b=2"]
+
+    # a list is a whole word in the address, never letters inside another word
+    hits = [bool(research.LIST_PAGE.search(p)) for p in ("blog/asbestos-removal-cost", "laptop-repair", "services/specialist-care", "tvs/samsung",
+                                                         "best-dentists", "blog/top-10-crms", "ccna-vs-ccnp", "product-reviews", "top10-tools")]
+    assert hits == [False, False, False, False, True, True, True, True, True]
+    # a run that looked at sources only keeps what it knew about searches and questions
+    state = {"k00001": {"first_seen": "2026-08-01", "last_seen": "2026-11-01", "runs": 5, "kind": "striking-distance", "key": "implants cost"},
+             "p00002": {"first_seen": "2026-08-01", "last_seen": "2026-11-01", "runs": 5, "kind": "not-named", "key": "best dentist"},
+             "s00003": {"first_seen": "2026-08-01", "last_seen": "2026-11-01", "runs": 5, "kind": "list-to-join", "key": "healthlist.example/best"}}
+    covered = research.covered_kinds("sources", searches_read=False, panel_read=True)
+    assert "list-to-join" in covered and "striking-distance" not in covered and "not-named" not in covered
+    _, new_state, gone = research.with_history([], state, {}, "2026-12-01", covered)
+    assert set(new_state) == {"k00001", "p00002"} and [g["id"] for g in gone] == ["s00003"] and new_state["k00001"]["runs"] == 5
+    assert "assistant-search" not in research.covered_kinds(None, searches_read=False, panel_read=True)      # it needs both readings
+    # the panel asked each question twice: still one finding a question, and no finding that needs Search Console when it wasn't read
+    twice = [{"question": "best dentist", "engine": "aio", "run": n, "mentioned": [], "cited": [], "sources": [],
+              "serp": {"aio": True, "own_rank": 4, "paa": ["Is it worth it?"]}} for n in (0, 1)]
+    answers = [{"question": "best dentist", "engine": "chatgpt", "run": 0, "mentioned": [], "competitors": [], "fanout": ["best dentist reviews 2026"]}]
+    found = research.prompt_opportunities(None, [], answers, twice, None)
+    assert sorted(o["kind"] for o in found) == ["people-also-ask", "ranks-not-cited"] and "under 1 of" in found[0]["evidence"]
+
+    # the weekly check: a firewall's challenge page is not the page; a failed extra reading costs nothing else; remembered tags are kept
+    class Reply:
+        status_code, text, headers = 403, '<meta name="robots" content="noindex,nofollow">', {}
+    saved = monitor.requests.get, sd.bing_traffic, sd.ga4_channels, monitor.page_directives
+    try:
+        monitor.requests.get = lambda *a, **k: Reply
+        assert monitor.page_directives("https://acme.example/") is None
+
+        def down(*a, **k):
+            raise monitor.requests.ConnectionError("no route")
+        sd.bing_traffic = sd.ga4_channels = down
+        week = (dt.date(2026, 11, 8), dt.date(2026, 11, 14))
+        lines, alerts = monitor.conversions_check({"domain": "acme.example", "ga4_property": "1"}, None, week, week, monitor.DEFAULTS)
+        assert alerts == [] and any("GA4 could not be read" in ln for ln in lines) and any("Bing could not be read" in ln for ln in lines)
+        tags = {"https://acme.example/a": {"nosnippet"}}
+        monitor.page_directives = lambda url: tags.get(url)
+        state = {}
+        assert len(monitor.snippet_check(["https://acme.example/a"], state)[1]) == 1
+        assert monitor.snippet_check(["https://acme.example/other"], state)[1] == []          # the page wasn't checked this week...
+        assert monitor.snippet_check(["https://acme.example/a"], state)[1] == []              # ...and is not announced again when it is
+    finally:
+        monitor.requests.get, sd.bing_traffic, sd.ga4_channels, monitor.page_directives = saved
+
+    # the tracker: a row added before any plan joins the first plan imported, and a bad date can't stop the due list
+    tmp = Path(tempfile.mkdtemp())
+    saved_due = monitor.REGISTRY, monitor.emit, tracker.emit
+    try:
+        early = tracker.add_row(tmp, "Fix the booking form", "high")
+        plan = tmp / "audits" / "2026-01-15-audit"
+        plan.mkdir(parents=True)
+        shutil.copy(FIXTURES / "ACTION-PLAN.md", plan / "ACTION-PLAN.md")
+        tracker.emit = lambda *a, **k: None
+
+        class Import:
+            plan, audit, folder, by, json = str(tmp / "audits" / "2026-01-15-audit" / "ACTION-PLAN.md"), None, None, "test", True
+        tracker.cmd_import(Import)
+        rows = tracker.read_csv(tmp / "tracker.csv", tracker.TRACKER_FIELDS)
+        mine = next(r for r in rows if r["id"] == early["id"])
+        assert mine["audit"] == "2026-01-15" and mine["status"] == "open" and tracker.current_audit(rows) == "2026-01-15"   # the plan is not hidden behind it
+        tracker.append_worklog(tmp, {"date": "last tuesday", "id": "-", "type": "monitoring", "summary": "Search Console by hand: fine"})
+        monitor.REGISTRY, out = tmp / "monitoring.json", []
+        monitor.emit = lambda rows, as_json, text: out.append(rows)
+
+        class Due:
+            json, folder = False, str(tmp)
+        monitor.cmd_due(Due)
+        assert any(r["item"] == "Search Console by hand" and "never" in r["detail"] for r in out[-1])
+    finally:
+        monitor.REGISTRY, monitor.emit, tracker.emit = saved_due
+        shutil.rmtree(tmp)
+
+
 def _qp(query, page, impressions, clicks, position):
     return {"query": query, "page": page, "impressions": impressions, "clicks": clicks, "position": position}
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 import calendar
 import csv
 import datetime as dt
+import html
 import json
 import re
 from pathlib import Path
@@ -478,12 +479,12 @@ def directives(header: str, html: str) -> set[str]:
     return {d.strip().lower().replace(" ", "") for d in found if d.strip()}
 
 
-def canonical_of(html: str) -> str | None:
-    """The page's rel=canonical URL, as written."""
-    for tag in re.finditer(r"<link\b[^>]*>", html, re.I):
+def canonical_of(page: str) -> str | None:
+    """The page's rel=canonical URL."""
+    for tag in re.finditer(r"<link\b[^>]*>", page, re.I):
         if re.search(r"rel=[\"']?canonical[\"']?", tag.group(0), re.I):
             href = re.search(r"href=[\"']([^\"']+)[\"']", tag.group(0), re.I)
-            return href.group(1).strip() if href else None
+            return html.unescape(href.group(1)).strip() if href else None      # &amp; in the HTML is & in the URL
     return None
 
 

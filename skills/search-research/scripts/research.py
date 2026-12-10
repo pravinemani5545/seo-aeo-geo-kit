@@ -96,7 +96,9 @@ BUILD = [
      "seo-content-brief, blog-write"),
 ]
 DEFAULT_BUILD = ("A page for this search, or a section on the closest existing page", "seo-content-brief")
-LIST_PAGE = re.compile(r"(best|top[-_ ]?\d*|vs|versus|alternatives?|compar|review|roundup|ranking|list)", re.I)
+# A list or comparison page, by a whole word of its path: "best-dentists", "top-10-crms", "x-vs-y". Never letters
+# inside another word ("asbestos", "laptop", "tvs").
+LIST_PAGE = re.compile(r"(?:^|[/_.-])(best|top|vs|versus|alternatives?|compar[a-z]*|reviews?|roundup|rankings?)(?=[/_.\d-]|$)", re.I)
 
 
 # ---------------------------------------------------------------- small helpers
@@ -199,37 +201,40 @@ def keyword_opportunities(now: list[dict], before: list[dict], brand: str | None
 
 # ---------------------------------------------------------------- lens 2: prompts (questions people ask)
 
-def prompt_opportunities(queries: list[dict], prompts: list[str], vis: list[dict], google: list[dict], brand: str | None,
+def prompt_opportunities(queries: list[dict] | None, prompts: list[str], vis: list[dict], google: list[dict], brand: str | None,
                          floor: int = 30) -> list[dict]:
+    """`queries` is None when Search Console was not read: the findings that need it are then left out,
+    never guessed. The panel may have asked each question several times (--runs): a question counts once."""
     found = []
     tracked = list(prompts)
 
     def new(question: str) -> bool:
         return not any(same_question(question, p) for p in tracked)
-    for row in sd.query_evidence(queries, brand)["questions"][:60]:
-        if row["impressions"] >= floor and new(row["query"]):
-            found.append(opp("question-search", row["query"], row["impressions"],
-                             f"{row['impressions']:,} impressions at position {row['position']} in 90 days."))
+    if queries is not None:
+        for row in sd.query_evidence(queries, brand)["questions"][:60]:
+            if row["impressions"] >= floor and new(row["query"]):
+                found.append(opp("question-search", row["query"], row["impressions"],
+                                 f"{row['impressions']:,} impressions at position {row['position']} in 90 days."))
     asked: dict[str, int] = {}
-    for r in google:
-        for q in set((r.get("serp") or {}).get("paa") or []):
-            asked[q] = asked.get(q, 0) + 1
-    for q, n in asked.items():
+    for _, q in {(r["question"], q) for r in google for q in (r.get("serp") or {}).get("paa") or []}:
+        asked[q] = asked.get(q, 0) + 1
+    for q, n in sorted(asked.items()):
         if new(q):
             found.append(opp("people-also-ask", q, n, f"Shown by Google under {n} of the tracked questions."))
     # The searches ChatGPT itself ran to answer the tracked questions: the keywords that feed its answers
-    position = {r["query"].lower(): r for r in queries}
-    ran: dict[str, int] = {}
-    for r in vis:
-        for q in r.get("fanout") or []:
-            ran[q.lower().strip()] = ran.get(q.lower().strip(), 0) + 1
-    for q, n in ran.items():
-        mine = position.get(q)
-        if mine and mine["position"] <= 10:
-            continue
-        where = f"the site's Google position for it is {mine['position']}" if mine else "the site doesn't show in Google for it"
-        found.append(opp("assistant-search", q, n, f"ChatGPT ran this search {n} time(s) while answering the tracked questions; {where} "
-                         "(Google is the stand-in: nobody outside OpenAI can see ChatGPT's own index)."))
+    if queries is not None:
+        position = {r["query"].lower(): r for r in queries}
+        ran: dict[str, int] = {}
+        for r in vis:
+            for q in r.get("fanout") or []:
+                ran[q.lower().strip()] = ran.get(q.lower().strip(), 0) + 1
+        for q, n in ran.items():
+            mine = position.get(q)
+            if mine and mine["position"] <= 10:
+                continue
+            where = f"the site's Google position for it is {mine['position']}" if mine else "the site doesn't show in Google for it"
+            found.append(opp("assistant-search", q, n, f"ChatGPT ran this search {n} time(s) while answering the tracked questions; {where} "
+                             "(Google is the stand-in: nobody outside OpenAI can see ChatGPT's own index)."))
     # Tracked questions where nobody names the brand and somebody else is named
     per: dict[str, list[dict]] = {}
     for r in vis:
@@ -244,11 +249,15 @@ def prompt_opportunities(queries: list[dict], prompts: list[str], vis: list[dict
             first = min(int(p) if (p := str(r.get("priority") or "3")).isdigit() else 3 for r in answers)
             found.append(opp("not-named", question, len(answers) * (4 - min(first, 3)),
                              f"Named in 0 of {len(answers)} answers. Named instead: {names}."))
+    results: dict[str, list[dict]] = {}
     for r in google:
-        serp = r.get("serp") or {}
-        if serp.get("aio") and serp.get("own_rank") and serp["own_rank"] <= 10 and not r.get("cited") and not r.get("mentioned"):
-            found.append(opp("ranks-not-cited", r["question"], 11 - serp["own_rank"],
-                             f"An AI Overview shows; the site ranks {serp['own_rank']} and isn't named or cited in it."))
+        results.setdefault(r["question"], []).append(r)
+    for question, rows in results.items():
+        ranks = [(r.get("serp") or {}).get("own_rank") for r in rows if (r.get("serp") or {}).get("own_rank")]
+        shown = any((r.get("serp") or {}).get("aio") for r in rows)
+        if shown and ranks and min(ranks) <= 10 and not any(r.get("cited") or r.get("mentioned") for r in rows):
+            found.append(opp("ranks-not-cited", question, 11 - min(ranks),
+                             f"An AI Overview shows; the site ranks {min(ranks)} and isn't named or cited in it."))
     return found
 
 
@@ -304,11 +313,24 @@ def in_tracker(folder: Path) -> dict[str, dict]:
     return {m: r for r in rows for m in re.findall(r"research:([a-z][0-9a-f]{5})", r["notes"]) if r["status"] != "superseded"}
 
 
-def with_history(found: list[dict], state: dict, rows: dict[str, dict], today: str) -> tuple[list[dict], dict, list[dict]]:
+def covered_kinds(only: str | None, searches_read: bool, panel_read: bool) -> set[str]:
+    """The kinds of finding this run was able to produce, given which research was asked for and what could be read."""
+    out = set()
+    for kind, (_, lens, _, _) in KINDS.items():
+        needs_searches = lens == "keywords" or kind in ("question-search", "assistant-search")
+        needs_panel = lens == "sources" or kind in ("people-also-ask", "not-named", "ranks-not-cited", "assistant-search")
+        if only in (None, lens) and (searches_read or not needs_searches) and (panel_read or not needs_panel):
+            out.add(kind)
+    return out
+
+
+def with_history(found: list[dict], state: dict, rows: dict[str, dict], today: str,
+                 covered: set[str] | None = None) -> tuple[list[dict], dict, list[dict]]:
     """Stamp each opportunity with when it was first seen, how many runs it has lasted and where it stands.
-    Returns (opportunities, the new state, the ones that have gone since the last run)."""
+    Returns (opportunities, the new state, the ones that have gone since the last run). `covered` is the kinds
+    this run could have found: what it did not look at keeps its history and is never reported as gone."""
     ids = {o["id"] for o in found}
-    new_state = {}
+    new_state = {k: v for k, v in state.items() if covered is not None and v.get("kind") not in covered and k not in ids}
     for o in found:
         past = state.get(o["id"], {})
         counted_today = past.get("last_seen") == today
@@ -317,7 +339,7 @@ def with_history(found: list[dict], state: dict, rows: dict[str, dict], today: s
         row = rows.get(o["id"])
         o["status"] = f"in the plan: row {row['id']}, {row['status']}" if row else ("new" if o["runs"] == 1 else "open")
         new_state[o["id"]] = {"first_seen": o["first_seen"], "last_seen": today, "runs": o["runs"], "kind": o["kind"], "key": o["key"]}
-    gone = [{"id": k, **v} for k, v in state.items() if k not in ids and v.get("last_seen") != today]
+    gone = [{"id": k, **v} for k, v in state.items() if k not in ids and k not in new_state and v.get("last_seen") != today]
     # Within each part of the list, the best of every kind comes first, then the second best of every kind:
     # impressions and answer counts are different units, so they are never ranked against each other.
     place: dict[str, int] = {}
@@ -392,26 +414,32 @@ def gather(folder: Path, domain: str | None, only: str | None, floor: int, least
     end = dt.date.today() - dt.timedelta(days=3)
     cur, prev = (end - dt.timedelta(days=27), end), (end - dt.timedelta(days=55), end - dt.timedelta(days=28))
     brand = sd.brand_regex(site["brand_names"])
-    queries: list[dict] = []
+    queries: list[dict] | None = None          # None until Search Console has been read in full
     if site["gsc_property"] and only in (None, "keywords", "prompts"):
         s = s or google_session([GSC_SCOPE])
         try:
             if s is None:
                 raise ValueError("the Google service account is not set up")
-            queries = sd.gsc_query_table(s, site["gsc_property"], end - dt.timedelta(days=89), end)
+            table = sd.gsc_query_table(s, site["gsc_property"], end - dt.timedelta(days=89), end)
+            now = qp_rows(s, site["gsc_property"], *cur) if only in (None, "keywords") else []
+            before = qp_rows(s, site["gsc_property"], *prev) if only in (None, "keywords") else []
+            queries = table
             if only in (None, "keywords"):
                 tracked = {k["keyword"].lower() for k in sd.read_keywords(folder)}
-                found += keyword_opportunities(qp_rows(s, site["gsc_property"], *cur), qp_rows(s, site["gsc_property"], *prev), brand, tracked, floor)
+                found += keyword_opportunities(now, before, brand, tracked, floor)
             read.append(f"Search Console: {cur[0]} to {cur[1]} against {prev[0]} to {prev[1]}, and 90 days of searches")
-        except (requests.HTTPError, ValueError) as exc:
-            notes.append(f"Search Console could not be read ({exc if isinstance(exc, ValueError) else 'HTTP ' + str(exc.response.status_code)})")
+        except (requests.RequestException, ValueError) as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            notes.append(f"Search Console could not be read ({'HTTP ' + str(status) if status else exc or type(exc).__name__}): "
+                         "the findings that need it are left as they were")
     elif only in (None, "keywords", "prompts"):
         notes.append("Search Console is not connected, so there is no keyword research: connect the site first (seo-client-setup)")
     vis: list[dict] = []
     google: list[dict] = []
     days = report.panel_days(str(folder))
     brand_file = folder / "brand.json"
-    if days and brand_file.exists() and only in (None, "prompts", "sources"):
+    panel_read = bool(days and brand_file.exists())
+    if panel_read and only in (None, "prompts", "sources"):
         cfg = json.loads(brand_file.read_text(encoding="utf-8"))
         vis, _, google, _ = report.split(report.score(report.load(str(folder), days[-1]), cfg))
         read.append(f"AI panel run of {days[-1]}: {len(vis)} assistant answers"
@@ -424,11 +452,14 @@ def gather(folder: Path, domain: str | None, only: str | None, floor: int, least
     elif only in (None, "prompts", "sources"):
         notes.append("No AI panel run in this folder yet, so nothing on sources or on who is named: run the panel first (ai-visibility)")
     if only in (None, "prompts"):
-        prompts_file = folder / "prompts.csv"
-        prompts = [r.get("question", "") for r in csv.DictReader(prompts_file.open(newline="", encoding="utf-8-sig"))] if prompts_file.exists() else []
+        prompts: list[str] = []
+        if (folder / "prompts.csv").exists():
+            with (folder / "prompts.csv").open(newline="", encoding="utf-8-sig") as f:
+                prompts = [r.get("question") or "" for r in csv.DictReader(f)]
         found += prompt_opportunities(queries, prompts, vis, google, brand, floor)
     today = str(dt.date.today())
-    found, state, gone = with_history(found, read_state(folder), in_tracker(folder), today)
+    found, state, gone = with_history(found, read_state(folder), in_tracker(folder), today,
+                                      covered_kinds(only, queries is not None, panel_read))
     return {"date": today, "domain": site["domain"], "read": read, "notes": notes, "opportunities": found, "ours": ours,
             "gone": gone, "pick": pick(found), "state": state}
 

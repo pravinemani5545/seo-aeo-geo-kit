@@ -11,6 +11,7 @@ Everything about using the kit, one page per job. New here? Read [Install](insta
 | [Troubleshooting](troubleshooting.md) | Something didn't work, or you want to know what the kit does with keys and client data |
 | [The 90-day playbook](playbook.md) | You are planning the first quarter with a client: what to do each week and what to expect |
 | [Outside the repo](outside-the-repo.md) | You want the full list of work that has to happen off the website and outside Claude (links, reviews, listings, accounts), who does it, and which of SEO, AEO and GEO it helps |
+| [How the research is done](../skills/search-research/references/method.md) | You want to know how keyword, prompt and source research work, which findings come first, and how a finding becomes a page, a tool or a post |
 | [Capabilities](capabilities.md) | You want to know which skill, or which person, handles a given kind of SEO, AEO or GEO work |
 | [References](references.md) | You want the sources: the repos, standards and studies behind the kit, and the practices it refuses |
 | [Coverage](coverage.md) | You are comparing the kit with other AEO and SEO tools |

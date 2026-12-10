@@ -89,6 +89,15 @@ def decision_of(value: str) -> str:
     return {"keep": "same", "404": "gone", "410": "gone", "drop": "gone"}.get(v.lower(), v.lower() if v.lower() in ("same", "gone") else v)
 
 
+def decided(old_url: str, new_url: str) -> str:
+    """The decision for one row: `same`, `gone`, the new URL, or "" when there is none yet. A new URL that is
+    the old URL written out again means the page stays."""
+    d = decision_of(new_url)
+    if d and d not in ("same", "gone") and re.match(r"https?://[^/]+", d, re.I) and norm(d) == norm(old_url):
+        return "same"
+    return d
+
+
 def read_csv(path: Path, fields: list[str]) -> list[dict]:
     if not path.exists():
         return []
@@ -188,7 +197,7 @@ def sitemap_urls(starts: list[str], get_text, cap: int = 50000) -> list[str]:
         text = get_text(url)
         if not text:
             continue
-        locs = [html.unescape(x.strip()) for x in re.findall(r"<loc>\s*(.*?)\s*</loc>", text, re.S)]
+        locs = [html.unescape(re.sub(r"^<!\[CDATA\[\s*|\s*\]\]>$", "", x.strip())) for x in re.findall(r"<loc>\s*(.*?)\s*</loc>", text, re.S)]
         if re.search(r"<sitemapindex\b", text, re.I):
             queue += locs
         else:
@@ -229,16 +238,26 @@ def merge_sources(gsc: list[dict], sitemap: list[str], listed: list[str]) -> lis
 FACTS = ("status", "location", "indexable", "canonical", "title")
 
 
-def keep_first_reading(rows: list[dict], before: list[dict]) -> list[dict]:
+def settled(status) -> bool:
+    """True when a stored status is the page's real answer. A timeout, a 429 or a 5xx is the host having a bad
+    moment: that row is asked again on the next run instead of being kept as the page's reading."""
+    return str(status) in ("200", "301", "302", "303", "307", "308", "404", "410")
+
+
+def keep_first_reading(rows: list[dict], before: list[dict], retake: bool = False) -> list[dict]:
     """A second baseline run adds URLs and refreshes clicks. What a page returned the first time is kept,
-    because once the new site is live that reading can never be taken again."""
+    because once the new site is live that reading can never be taken again. `retake` forgets the readings
+    (never the URLs), for a refresh while the old site is still live."""
     seen = {r["url"]: r for r in before if r.get("url")}
     for r in rows:
         old = seen.pop(r["url"], None)
-        if old and old.get("status"):
+        if old and settled(old.get("status")) and not retake:
             r.update({k: old.get(k, "") for k in FACTS})
     for old in seen.values():           # gone from Search Console's window or the sitemap since: still worth protecting
-        rows.append({**old, "clicks": int(float(old.get("clicks") or 0)), "impressions": int(float(old.get("impressions") or 0))})
+        kept = {**old, "clicks": int(float(old.get("clicks") or 0)), "impressions": int(float(old.get("impressions") or 0))}
+        if retake or not settled(old.get("status")):
+            kept.update({k: "" for k in FACTS})
+        rows.append(kept)
     return sorted(rows, key=lambda x: (-x["clicks"], -x["impressions"], x["url"]))
 
 
@@ -251,10 +270,13 @@ def cmd_baseline(args) -> None:
         s = google_session([GSC_SCOPE])
         end = dt.date.today() - dt.timedelta(days=3)
         start = end - dt.timedelta(days=int(args.months * 30.4))
-        try:
-            gsc = sd.gsc_rows(s, site["gsc_property"], start, end, dimensions=["page"], limit=25000)
-        except requests.HTTPError as exc:
-            notes.append(f"Search Console could not be read (HTTP {exc.response.status_code}): the baseline has no clicks")
+        if s is None:
+            notes.append("The Google service account is not set up (setup_check.py says how), so the baseline has no clicks")
+        else:
+            try:
+                gsc = sd.gsc_rows(s, site["gsc_property"], start, end, dimensions=["page"], limit=25000)
+            except requests.HTTPError as exc:
+                notes.append(f"Search Console could not be read (HTTP {exc.response.status_code}): the baseline has no clicks")
     else:
         notes.append("Search Console is not connected for this site, so the baseline has no clicks: connect it first if you can")
     robots = fetch_text(f"https://{site['domain']}/robots.txt") or ""
@@ -264,11 +286,10 @@ def cmd_baseline(args) -> None:
     if not in_sitemap:
         notes.append("No sitemap was found: add the site's page list with --urls (a crawl or CMS export)")
     listed = [u for f in args.urls or [] for u in read_url_list(Path(f).expanduser())]
-    earlier = [] if args.refresh else read_csv(out / "baseline.csv", BASELINE_FIELDS)
-    rows = keep_first_reading(merge_sources(gsc, in_sitemap, listed), earlier)
-    kept = sum(1 for r in rows if r.get("status"))
+    rows = keep_first_reading(merge_sources(gsc, in_sitemap, listed), read_csv(out / "baseline.csv", BASELINE_FIELDS), retake=args.refresh)
+    kept = sum(1 for r in rows if settled(r.get("status")))
     if not args.no_fetch:
-        todo = [r for r in rows if not r.get("status")][:args.limit]
+        todo = [r for r in rows if not settled(r.get("status"))][:args.limit]
         with ThreadPoolExecutor(max_workers=6) as pool:
             for r, facts in zip(todo, pool.map(lambda r: page_facts(r["url"], fetch), todo)):
                 r.update(facts)
@@ -460,7 +481,8 @@ def cmd_check(args) -> None:
     folder = Path(args.folder).expanduser().resolve()
     out = folder / "migration"
     clicks = {norm(b["url"]): int(float(b["clicks"] or 0)) for b in read_csv(out / "baseline.csv", BASELINE_FIELDS) if b["url"]}
-    todo = [(r["old_url"], decision_of(r["new_url"])) for r in read_csv(out / "redirects.csv", REDIRECT_FIELDS) if r["old_url"] and r["new_url"]]
+    todo = [(r["old_url"], decided(r["old_url"], r["new_url"])) for r in read_csv(out / "redirects.csv", REDIRECT_FIELDS)
+            if r["old_url"] and r["new_url"]]
     if not todo:
         sys.exit(f"No decided rows in {out / 'redirects.csv'}: fill in new_url, then run `map-check`")
     todo.sort(key=lambda t: -clicks.get(norm(t[0]), 0))
@@ -499,12 +521,21 @@ def cmd_check(args) -> None:
 # ---------------------------------------------------------------- after launch
 
 def carry_over(pairs: list[tuple[str, str]], before: dict[str, int], after: dict[str, int], floor: int = 10) -> dict:
-    """Clicks each old URL had before, against what its new URL (and the old one, while it lingers) gets now."""
-    rows = []
+    """Clicks before against clicks now, one row per new URL. Pages merged into one new URL are judged together:
+    what they all had before, against what the new URL gets now plus whatever still lands on the old ones.
+    Each URL's clicks are counted once."""
+    groups: dict[str, dict] = {}
     for old, new in pairs:
-        was = before.get(norm(old), 0)
-        now = after.get(norm(new), 0) + (after.get(norm(old), 0) if norm(new) != norm(old) else 0)
-        rows.append({"old_url": old, "new_url": new, "before": was, "after": now,
+        g = groups.setdefault(norm(new), {"new_url": new, "old_urls": []})
+        if norm(old) not in {norm(o) for o in g["old_urls"]}:
+            g["old_urls"].append(old)
+    rows = []
+    for key, g in groups.items():
+        olds = {norm(o) for o in g["old_urls"]}
+        was = sum(before.get(u, 0) for u in olds | {key})
+        now = sum(after.get(u, 0) for u in olds | {key})
+        rows.append({"old_url": g["old_urls"][0] + (f" and {len(g['old_urls']) - 1} more" if len(g["old_urls"]) > 1 else ""),
+                     "old_urls": g["old_urls"], "new_url": g["new_url"], "before": was, "after": now,
                      "kept": round(now / was, 2) if was else None})
     lost = sorted((r for r in rows if r["before"] >= floor and r["after"] < 0.5 * r["before"]), key=lambda r: r["after"] - r["before"])
     return {"rows": rows, "lost": lost, "before": sum(r["before"] for r in rows), "after": sum(r["after"] for r in rows)}
@@ -524,6 +555,8 @@ def cmd_watch(args) -> None:
     after_range = (end - dt.timedelta(days=days - 1), end)
     before_range = (launched - dt.timedelta(days=days), launched - dt.timedelta(days=1))
     s = google_session([GSC_SCOPE])
+    if s is None:
+        sys.exit("The Google service account is not set up: run setup_check.py for the steps. The watch reads Search Console")
     props = [site["gsc_property"]]
     if args.new_domain:
         new_site = sd.site_properties(None, args.new_domain)
@@ -539,8 +572,8 @@ def cmd_watch(args) -> None:
         return table
     before, after = pages(before_range), pages(after_range)
     redirects = read_csv(out / "redirects.csv", REDIRECT_FIELDS)
-    pairs = [(r["old_url"], r["old_url"] if decision_of(r["new_url"]) == "same" else r["new_url"])
-             for r in redirects if r["old_url"] and decision_of(r["new_url"]) not in ("", "gone")]
+    pairs = [(r["old_url"], r["old_url"] if decided(r["old_url"], r["new_url"]) == "same" else r["new_url"])
+             for r in redirects if r["old_url"] and decided(r["old_url"], r["new_url"]) not in ("", "gone")]
     res = carry_over(pairs, before, after)
     old_only = {norm(o) for o, n in pairs if norm(o) != norm(n)}
     lingering = sum(1 for u in old_only if after.get(u, 0) > 0)
