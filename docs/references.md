@@ -12,7 +12,7 @@ Installed by `install.sh` from their own repositories, never copied into this on
 
 | Repo | Stars | What the kit uses it for |
 |---|---|---|
-| [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) | 65,377 | 13 skills: the client context format (`product-marketing`), the AI search method (`ai-seo`), and the skills that act on a plan (links, directories, PR, community, copy, tracking, free tools, competitor work) |
+| [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) | 65,377 | 16 skills: the client context format (`product-marketing`), the AI search method (`ai-seo`), and the skills that act on a plan (links, directories, PR, community, copy, tracking and analytics, reviews, page conversion, free tools, competitor work) |
 | [AgriciDaniel/claude-seo](https://github.com/AgriciDaniel/claude-seo) | 35,253 | The audit passes and their subagents, the Google and DataForSEO tooling, the budget tool and the Chromium the report renderer can use |
 | [AgriciDaniel/claude-blog](https://github.com/AgriciDaniel/claude-blog) | 3,046 | Writing and refreshing the posts and pages a plan calls for |
 | [vercel-labs/agent-browser](https://github.com/vercel-labs/agent-browser) | optional | Reading sites that render with JavaScript |

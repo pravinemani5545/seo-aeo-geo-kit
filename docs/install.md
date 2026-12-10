@@ -28,7 +28,7 @@ cd seo-aeo-geo-kit
 
 The installer:
 - checks for `git` and `uv` (it stops without them) and warns if Claude Code, Node.js or agent-browser are missing. It installs no system packages and never uses pip.
-- installs claude-seo v2.6.2 (the `seo` skill, 34 `seo-*` skills, 21 audit agents and its own Python runtime), claude-blog v2.3.2 and 13 marketingskills skills at release v2.14.53.
+- installs claude-seo v2.6.2 (the `seo` skill, 34 `seo-*` skills, 21 audit agents and its own Python runtime), claude-blog v2.3.2 and 16 marketingskills skills at release v2.14.53.
 - copies the kit's six skills into `~/.claude/skills/`.
 - creates `~/.config/seo-aeo-geo-kit/agency.json` and `setup-facts.md` from their examples.
 - backs up anything it replaces to `~/.claude/backups/`, and skips what is already installed. It is safe to rerun.

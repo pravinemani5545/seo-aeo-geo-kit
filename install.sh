@@ -19,6 +19,7 @@ MARKETING_SKILLS=(
   product-marketing ai-seo                                   # context file + AI search method
   competitors link-building directory-submissions public-relations community-marketing
   content-strategy copywriting conversion-tracking free-tools  # acting on the action plan
+  referrals analytics cro                                    # reviews, analytics setup, page conversion
   reverse-engineer-marketing competitor-profiling           # competitor teardowns
 )
 KIT_SKILLS=(seo-client-setup client-onboarding ai-visibility action-plan search-monitoring search-reporting)

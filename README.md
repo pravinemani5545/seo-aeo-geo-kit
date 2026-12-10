@@ -48,7 +48,7 @@ Six skills of the kit's own, which Claude Code loads on its own when a request m
 | `search-reporting` | Targets, the monthly client report and the quarterly business review, as a PDF with charts. Includes Google's own count of clicks and impressions from its AI features |
 
 Plus:
-- `install.sh`, which installs the kit and the three open-source skill packs it builds on, at pinned versions: [claude-seo](https://github.com/AgriciDaniel/claude-seo) (the audit passes and Google tooling), [claude-blog](https://github.com/AgriciDaniel/claude-blog) (writing) and 13 skills from [marketingskills](https://github.com/coreyhaines31/marketingskills). Details in [THIRD_PARTY.md](THIRD_PARTY.md).
+- `install.sh`, which installs the kit and the three open-source skill packs it builds on, at pinned versions: [claude-seo](https://github.com/AgriciDaniel/claude-seo) (the audit passes and Google tooling), [claude-blog](https://github.com/AgriciDaniel/claude-blog) (writing) and 16 skills from [marketingskills](https://github.com/coreyhaines31/marketingskills). Details in [THIRD_PARTY.md](THIRD_PARTY.md).
 - A client folder template, config examples, [the playbook](docs/playbook.md), a test suite and evals.
 - A plugin manifest, so the six skills also install through Claude Code's plugin system or `npx skills add`.
 

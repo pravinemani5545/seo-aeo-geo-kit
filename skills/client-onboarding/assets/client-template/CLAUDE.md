@@ -34,6 +34,19 @@ At the start of a session, read `monitoring/alerts.md` if it exists and run the 
 - Never:
 - Approvals (who, turnaround):
 
+## House rules
+These apply to every piece of search work for this client, and they win over the advice or templates of any skill that says otherwise.
+- **Measured or not said.** No forecast of traffic, rankings, citations or revenue, and no target on a third-party authority score, even where a skill's template has a table for one. Targets live in `targets.csv`.
+- **No single "AI score" or "GEO score" as a result.** An audit's checklist score is a rough index of this site against its own last audit.
+- **No llms.txt, Markdown copies of pages or special markup presented as a fix,** and no FAQ or HowTo markup added for rich results.
+- **No paid followed links, link swaps or link networks.** A paid placement is marked `sponsored` and disclosed.
+- **No fake, gated or rewarded reviews, no undisclosed posts or accounts,** never this client first on its own "best of" list, and no editing Wikipedia about them.
+- **Google's AI-feature clicks and impressions come from the kit's own scripts,** which read Search Console's API. A skill that says only impressions exist is out of date.
+- **Nothing the client sees carries a third-party footer, credit or promotion,** whatever a skill says to append.
+- **Voice and facts come from `.agents/product-marketing.md`.** If a writing skill asks for a `BRAND.md` or `VOICE.md`, give it that file's voice and proof sections.
+- **Nothing is published, deployed, sent or changed in an account without approval.**
+- If a skill points to another skill that isn't installed, use the routing table in the action-plan skill.
+
 ## People
 - Main contact:
 - Decision maker:

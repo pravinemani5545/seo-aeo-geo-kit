@@ -129,9 +129,10 @@ def weekly(folder: Path, cfg: dict, s) -> tuple[list[str], list[str]]:
     lines, alerts = [f"# Weekly check, {dt.date.today()}", "", f"Site: {site['domain']}", ""], []
     state = load_state(folder)
     prop = site["gsc_property"]
+    end = dt.date.today() - dt.timedelta(days=3)
+    cur, prev = (end - dt.timedelta(days=6), end), (end - dt.timedelta(days=13), end - dt.timedelta(days=7))
+    top_pages: list[str] = []
     if prop:
-        end = dt.date.today() - dt.timedelta(days=3)
-        cur, prev = (end - dt.timedelta(days=6), end), (end - dt.timedelta(days=13), end - dt.timedelta(days=7))
         brand = sd.brand_regex(site["brand_names"])
         a, b = sd.gsc_totals(s, prop, *cur, brand), sd.gsc_totals(s, prop, *prev, brand)
         lines += ["## Google search, last 7 final days vs the 7 before", "",
@@ -194,6 +195,7 @@ def weekly(folder: Path, cfg: dict, s) -> tuple[list[str], list[str]]:
                                   "(28 days vs the 28 before)")
         # Index status of the pages that matter most
         top = sd.gsc_rows(s, prop, end - dt.timedelta(days=27), end, dimensions=["page"], limit=cfg["inspect_top"])
+        top_pages = [r["keys"][0] for r in top]
         problems = []
         for r in top:
             res = sd.url_inspect(s, prop, r["keys"][0])
@@ -214,8 +216,15 @@ def weekly(folder: Path, cfg: dict, s) -> tuple[list[str], list[str]]:
     else:
         lines.append("Search Console is not connected: the Google checks were skipped.")
 
+    lines_, alerts_ = conversions_check(site, s, cur, prev, cfg)
+    lines += lines_
+    alerts += alerts_
+
     # robots.txt and crawler access (each layer decides on its own)
     home = f"https://{site['domain']}/"
+    lines_, alerts_ = snippet_check([home] + top_pages[:5], state)
+    lines += lines_
+    alerts += alerts_
     try:
         robots = requests.get(f"https://{site['domain']}/robots.txt", timeout=20, headers={"User-Agent": BOTS["Googlebot"]})
         digest = hashlib.sha256(robots.content).hexdigest()[:16]
@@ -246,6 +255,90 @@ def weekly(folder: Path, cfg: dict, s) -> tuple[list[str], list[str]]:
     state["bots"] = statuses
     state["last_weekly"] = str(dt.date.today())
     save_state(folder, state)
+    return lines, alerts
+
+
+def conversions_check(site: dict, s, cur: tuple, prev: tuple, cfg: dict) -> tuple[list[str], list[str]]:
+    """Visits and key events from GA4 and clicks from Bing, the same two weeks. A week with no key
+    events after a week with some usually means a form or a tag broke, and nothing else would say so
+    until the monthly report."""
+    lines, alerts, rows = [], [], []
+    if site.get("ga4_property"):
+        try:
+            now, then = sd.ga4_channels(s, site["ga4_property"], *cur), sd.ga4_channels(s, site["ga4_property"], *prev)
+            total = lambda ch, key: sum(c[key] for c in ch.values())  # noqa: E731
+            organic = lambda ch, key: ch.get("Organic Search", {}).get(key, 0)  # noqa: E731
+            rows += [("Visits, all channels (GA4)", total(now, "sessions"), total(then, "sessions")),
+                     ("Visits from organic search (GA4)", organic(now, "sessions"), organic(then, "sessions")),
+                     ("Key events, all channels (GA4)", total(now, "key_events"), total(then, "key_events"))]
+            if total(then, "key_events") >= 5 and total(now, "key_events") == 0:   # under five, a week with none is ordinary chance
+                alerts.append(f"GA4 recorded no key events this week ({total(then, 'key_events')} the week before). A form, a button or "
+                              "its tracking may have broken: test the main enquiry or checkout path today")
+            if total(then, "sessions") >= cfg["min_clicks"] and total(now, "sessions") == 0:
+                alerts.append(f"GA4 recorded no visits this week ({total(then, 'sessions'):,} the week before). The tag may have been removed from the site")
+        except requests.HTTPError as exc:
+            lines += ["", f"GA4 could not be read (HTTP {exc.response.status_code})."]
+    bing_now, bing_then = sd.bing_traffic(site["domain"], *cur), sd.bing_traffic(site["domain"], *prev)
+    if bing_now.get("ok") and bing_then.get("ok"):
+        rows.append(("Clicks from Bing", bing_now["clicks"], bing_then["clicks"]))
+    if rows:
+        lines += ["", "## Visits and conversions, the same two weeks", "", f"| | {cur[0]} to {cur[1]} | {prev[0]} to {prev[1]} | Change |", "|---|---|---|---|"]
+        for name, a, b in rows:
+            ch = pct(a, b)
+            lines.append(f"| {name} | {a:,} | {b:,} | {'n/a' if ch is None else f'{ch:+.0f}%'} |")
+    return lines, alerts
+
+
+ROBOTS_META = re.compile(r"<meta[^>]+name=[\"'](robots|googlebot)[\"'][^>]*>", re.I)
+BLOCKING = ("noindex", "none", "nosnippet", "max-snippet:0")
+VALUED = ("max-snippet", "max-image-preview", "max-video-preview", "unavailable_after")   # directives that carry a value
+
+
+def page_directives(url: str) -> set[str] | None:
+    """The robots directives a page gives Google: its meta tags and its X-Robots-Tag header. None if it can't be fetched."""
+    try:
+        r = requests.get(url, timeout=20, headers={"User-Agent": BOTS["Googlebot"]})
+    except requests.RequestException:
+        return None
+    return directives(r.headers.get("X-Robots-Tag", ""), r.text[:200000])
+
+
+def directives(header: str, html: str) -> set[str]:
+    """What applies to Google in an X-Robots-Tag header value and a page's robots and googlebot meta tags."""
+    found, applies = [], True
+    for part in header.split(","):
+        named = re.match(r"\s*([a-z0-9_-]+)\s*:\s*(.*)", part, re.I)
+        if named and named.group(1).lower() not in VALUED:      # "bingbot: noindex" is a rule for that crawler only
+            applies, part = named.group(1).lower().startswith("google"), named.group(2)
+        if applies:
+            found.append(part)
+    for tag in ROBOTS_META.finditer(html):
+        content = re.search(r"content=[\"']([^\"']*)[\"']", tag.group(0), re.I)
+        if content:
+            found += content.group(1).split(",")
+    return {d.strip().lower().replace(" ", "") for d in found if d.strip()}
+
+
+def snippet_check(urls: list[str], state: dict) -> tuple[list[str], list[str]]:
+    """Whether the homepage and the top pages still let Google index them and show a snippet. A page
+    that allows no snippet can't appear in Google's AI features; one stray tag from a plugin or a
+    staging setting is enough."""
+    lines, alerts, seen = [], [], {}
+    before = state.get("page_directives") or {}
+    for url in dict.fromkeys(urls):
+        found = page_directives(url)
+        if found is None:
+            continue
+        blocking = sorted(d for d in found if d in BLOCKING)
+        seen[url] = blocking
+        if blocking and blocking != before.get(url):          # new, or changed since the last check
+            what = "is set to noindex" if "noindex" in blocking else "allows no snippet (" + ", ".join(blocking) + ")"
+            alerts.append(f"{url} {what}. A page like that can't show in Google's results or AI features as it should. "
+                          "If it is deliberate, ignore this; it won't be raised again unless it changes")
+    flagged = {u: b for u, b in seen.items() if b}
+    lines += ["", f"Index and snippet tags on the homepage and top pages ({len(seen)} checked): "
+              + ("none block indexing or snippets" if not flagged else "; ".join(f"{u}: {', '.join(b)}" for u, b in flagged.items()))]
+    state["page_directives"] = seen
     return lines, alerts
 
 
@@ -467,6 +560,12 @@ def cmd_due(args) -> None:
             add("Full analysis", "never run")
         elif (today - dt.date.fromisoformat(audits[-1])).days > 90:
             add("Re-audit", f"last full analysis {audits[-1]}")
+        if (folder / "tracker.csv").exists():
+            log = tracker.read_csv(folder / "worklog.csv", tracker.WORKLOG_FIELDS)
+            looked = [w["date"] for w in log if w["summary"].lower().startswith("search console by hand")]
+            if not looked or (today - dt.date.fromisoformat(max(looked)[:10])).days > 35:
+                add("Search Console by hand", f"last logged {max(looked) if looked else 'never'}: manual actions, security issues, "
+                    "linking sites, AI query groups (the screens with no API)")
         plan = tracker.summarize(folder) if (folder / "tracker.csv").exists() else None
         if plan:
             if plan["overdue"]:

@@ -801,6 +801,90 @@ def test_monitoring_never_spends_or_stops_by_surprise():
         shutil.rmtree(tmp)
 
 
+def test_weekly_check_reads_the_tags_that_hide_a_page_from_google():
+    d = monitor.directives
+    assert d("", '<meta name="robots" content="index, follow">') == {"index", "follow"}
+    assert d("", '<META content="NoIndex, nofollow" name="ROBOTS">') == {"noindex", "nofollow"}      # any order, any case
+    assert d("", "<meta name='googlebot' content='nosnippet'>") == {"nosnippet"}
+    assert d("", '<meta name="bingbot" content="noindex">') == set()                                  # a rule for another engine
+    assert d("noindex", "") == {"noindex"}
+    assert d("max-snippet: 0, max-image-preview:large", "") == {"max-snippet:0", "max-image-preview:large"}
+    assert d("googlebot: nosnippet", "") == {"nosnippet"}
+    assert d("bingbot: noindex, nofollow", "") == set()                                               # the header names its crawler
+    assert d("noarchive, bingbot: noindex, googlebot: nosnippet", "") == {"noarchive", "nosnippet"}
+    assert d("unavailable_after: 25 Jun 2030 15:00:00 PST", "") & set(monitor.BLOCKING) == set()
+
+    saved = monitor.page_directives
+    pages = {"https://acme.example/": {"index"}, "https://acme.example/pricing": {"nosnippet"}, "https://acme.example/gone": None}
+    try:
+        monitor.page_directives = lambda url: pages[url]
+        state = {}
+        lines, alerts = monitor.snippet_check(list(pages) + ["https://acme.example/"], state)
+        assert len(alerts) == 1 and "pricing allows no snippet (nosnippet)" in alerts[0]
+        assert "(2 checked)" in lines[-1] and "pricing: nosnippet" in lines[-1]                       # the page that didn't load isn't counted
+        assert monitor.snippet_check(list(pages), state)[1] == []                                     # known and unchanged: said once
+        pages["https://acme.example/pricing"] = {"noindex", "nosnippet"}
+        assert "is set to noindex" in monitor.snippet_check(list(pages), state)[1][0]                 # it changed, so it is said again
+        pages["https://acme.example/pricing"] = {"index"}
+        lines, alerts = monitor.snippet_check(list(pages), state)
+        assert alerts == [] and "none block indexing or snippets" in lines[-1]
+    finally:
+        monitor.page_directives = saved
+
+
+def test_weekly_check_notices_when_conversions_stop():
+    saved = sd.ga4_channels, sd.bing_traffic
+    weeks = {}
+    cur, prev = (dt.date(2026, 11, 8), dt.date(2026, 11, 14)), (dt.date(2026, 11, 1), dt.date(2026, 11, 7))
+    channel = lambda sessions, events: {"sessions": sessions, "key_events": events, "purchases": 0, "revenue": 0.0}  # noqa: E731
+    try:
+        sd.ga4_channels = lambda s, prop, start, end: weeks[start]
+        sd.bing_traffic = lambda domain, start, end: {"ok": True, "clicks": 12 if start == cur[0] else 8}
+        site, cfg = {"domain": "acme.example", "ga4_property": "1"}, monitor.DEFAULTS
+        weeks[cur[0]] = {"Organic Search": channel(300, 0), "Direct": channel(100, 0)}
+        weeks[prev[0]] = {"Organic Search": channel(280, 4), "Direct": channel(90, 2)}
+        lines, alerts = monitor.conversions_check(site, None, cur, prev, cfg)
+        assert len(alerts) == 1 and "no key events this week (6 the week before)" in alerts[0]
+        text = "\n".join(lines)
+        assert "| Visits from organic search (GA4) | 300 | 280 | +7% |" in text and "| Clicks from Bing | 12 | 8 | +50% |" in text
+        weeks[prev[0]] = {"Organic Search": channel(280, 2), "Direct": channel(90, 1)}
+        assert monitor.conversions_check(site, None, cur, prev, cfg)[1] == []      # three one week and none the next is ordinary chance
+        weeks[cur[0]] = {}
+        assert "no visits this week" in monitor.conversions_check(site, None, cur, prev, cfg)[1][0]    # the tag itself is gone
+        sd.bing_traffic = lambda domain, start, end: {"ok": False, "detail": "site not in the Bing account"}
+        assert monitor.conversions_check({"domain": "acme.example", "ga4_property": None}, None, cur, prev, cfg) == ([], [])
+    finally:
+        sd.ga4_channels, sd.bing_traffic = saved
+
+
+def test_the_search_console_screens_with_no_api_come_due_each_month():
+    tmp = Path(tempfile.mkdtemp())
+    saved = monitor.REGISTRY, monitor.CLIENT_ROOTS, monitor.emit
+    try:
+        client = tmp / "clients" / "acme"
+        client.mkdir(parents=True)
+        tracker.write_csv(client / "tracker.csv", tracker.TRACKER_FIELDS, [])
+        monitor.REGISTRY, monitor.CLIENT_ROOTS = tmp / "monitoring.json", [tmp / "clients"]
+        out = []
+        monitor.emit = lambda rows, as_json, text: out.append(rows)
+
+        class Due:
+            json = False
+        by_hand = lambda: [r for r in out[-1] if r["item"] == "Search Console by hand"]  # noqa: E731
+        monitor.cmd_due(Due)
+        assert "last logged never" in by_hand()[0]["detail"]
+        entry = {"id": "-", "type": "monitoring", "summary": "Search Console by hand: no manual actions, 14 linking sites", "by": "me"}
+        tracker.append_worklog(client, {**entry, "date": str(dt.date.today() - dt.timedelta(days=40))})
+        monitor.cmd_due(Due)
+        assert by_hand()                                    # 40 days ago is over a month: due again
+        tracker.append_worklog(client, {**entry, "date": str(dt.date.today() - dt.timedelta(days=3))})
+        monitor.cmd_due(Due)
+        assert by_hand() == []
+    finally:
+        monitor.REGISTRY, monitor.CLIENT_ROOTS, monitor.emit = saved
+        shutil.rmtree(tmp)
+
+
 def test_only_a_sure_folder_match_is_written_to_and_only_secrets_are_hidden():
     tmp = Path(tempfile.mkdtemp())
     saved = common.CLIENT_ROOTS, common.ENV_PATH

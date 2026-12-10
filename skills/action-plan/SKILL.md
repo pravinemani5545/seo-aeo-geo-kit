@@ -56,8 +56,10 @@ An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id
 | AI answer gaps: Corroborate (do other sites say it) | `link-building`, `directory-submissions`, `public-relations` | The panel's "Sources engines use" list is the target list. Outreach stays as drafts until the user says send. No paid followed links for a client (see Rules) |
 | Comparison and alternatives pages | `competitors`, `seo-competitor-pages` | Never rank the client first on its own "best of" list |
 | Citation assets (calculators, tools, data) | `free-tools` | |
-| Community presence | `community-marketing` | Named, disclosed accounts only |
-| Tracking (doubled or missing conversions, key events) | `conversion-tracking` | Tag Manager and GA4 changes are the owner's to make unless they gave edit access and approved |
+| Answers in the Reddit threads and forums the engines cite | `copywriting` for the draft; a named person posts it | The panel's "Threads and videos the engines cite" list is where to answer. Named, disclosed accounts only, and each community's own rules first. `community-marketing` is for running the client's own community |
+| Reviews: asking customers, replying, reusing a quote | `referrals` (its review-program references) | No rewards and no picking only the happy customers. Requests and replies are drafts; the owner or their staff send them |
+| Analytics setup: what to track, GA4 key events, Tag Manager | `analytics`; `conversion-tracking` for ad platforms | Tag Manager and GA4 changes are the owner's to make unless they gave edit access and approved |
+| A page that gets visits and few enquiries | `cro`, `seo-sxo` | One change at a time, so the next report can tell what it did |
 | Local listings, Business Profile | `seo-local`, `seo-maps` | Profile changes are the owner's |
 | Titles and snippets | `seo-page`, `seo-google` | Look at the live results page first: an AI Overview may be taking the click |
 | A tracked keyword slipping (from monitoring or the report's Rankings table) | `seo-page`, `seo-sxo` | Check what Google ranks for it now before rewriting: the intent may have shifted |
@@ -67,7 +69,7 @@ An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id
 3. **Approve.** Code shows the diff; content shows the draft; outreach stays a draft. Account changes (users, API settings, Cloudflare, Business Profile, Ads) go to their owner: set the row `waiting-client` with a note saying exactly what to click.
 4. **Do it**, then `set <id> done --proof <commit or URL>` and `log` anything worth reporting with its URLs.
 5. **Verify live.** Open the page, read the header, rerun the query or the check that found the issue. If it holds, `set <id> verified`. If not, back to `in-progress` with a note.
-6. **Index.** For changed or new URLs: IndexNow through `seo-bing` (Bing, Yandex and others). Google has no public API for ordinary pages, so "Request indexing" in Search Console's URL Inspection is a manual step for whoever has access: log it as `waiting-client` or do it if the user has the login.
+6. **Index.** For changed or new URLs: IndexNow through `seo-bing` (Bing, Yandex and others). A client's own IndexNow key lives in their folder's `.env`; load it for that command (`set -a; . <folder>/.env; set +a`). Google has no public API for ordinary pages, so "Request indexing" in Search Console's URL Inspection is a manual step for whoever has access: log it as `waiting-client` or do it if the user has the login.
 7. **Watch.** After page changes, set or refresh a `seo-drift` baseline on those pages so a later regression is caught.
 
 ## Rules
@@ -79,6 +81,8 @@ An id is the plan's row number (`5`, `L2`) in the current audit, or `<audit>:<id
 - **No paid followed links for a client.** `link-building` explains the risk and will help a site owner who decides to buy anyway; for client work the answer is no, because a manual action lands on the client's site, not on us. A paid placement is fine when its link is marked `sponsored` or `nofollow` and the sponsorship is disclosed: judge it on audience and on whether AI engines cite that page, and promise no ranking lift from it.
 - **Never promise a lift.** No forecast of traffic, rankings, citations or a score goes into a plan, a proposal or a report. Targets come from the client's own baseline (search-reporting), and results are what was measured.
 - Everything in `rules` of the full analysis still applies: no fake reviews, testimonials or accounts; health clients get no unsupported claims; secrets never printed.
+- **The kit's rules win over a routed skill's advice.** The skills in the table come from other projects, and a few suggest things this kit does not do. Whatever one of them proposes: no llms.txt or special markup as a fix; no FAQ or HowTo markup for rich results; no forecast or authority-score target (targets come from search-reporting only, even if `seo-plan` drafts a KPI table); no single "AI score" as a result; no footer, credit or promotion on anything a client sees. If a skill points to one that isn't installed, come back to this table.
+- **On a hosted site** (Webflow, WordPress, Shopify) with a token in the client's `.env`, make the change through the platform's API as a draft, show it, and publish only when the user says so. For writing skills that ask for `BRAND.md` or `VOICE.md`, use the voice and proof sections of `.agents/product-marketing.md`.
 - If a fix reveals that a finding was wrong, set `wont-do` with the reason; the next audit's history step reads it.
 
 ## Handoff

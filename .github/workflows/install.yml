@@ -26,7 +26,7 @@ jobs:
         run: ./install.sh
       - name: Every skill is in place and claude-seo's runtime works
         run: |
-          test "$(ls ~/.claude/skills | wc -l)" -ge 86
+          test "$(ls ~/.claude/skills | wc -l)" -ge 89
           ~/.claude/skills/seo/scripts/claude-seo doctor --json || true
           uv run --quiet ~/.claude/skills/seo-client-setup/scripts/setup_check.py --json > check.json || true
           uv run --quiet - <<'PY'

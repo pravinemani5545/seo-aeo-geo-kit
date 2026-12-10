@@ -46,6 +46,7 @@ SKILLS = [
     "seo-bing", "seo-dataforseo", "seo-geo", "seo-agentic", "seo-schema", "seo-technical", "ai-seo", "ai-visibility",
     "seo-content", "seo-sxo", "seo-local",
     "competitors", "link-building", "directory-submissions", "community-marketing", "conversion-tracking",
+    "referrals", "analytics", "cro",
     "action-plan", "search-monitoring", "search-reporting",
 ]
 TIMEOUT = 30

@@ -69,14 +69,22 @@ Spawn these with the Agent tool in one message.
 | Pass (agent type) | Scope | When |
 |---|---|---|
 | `seo-technical` | Crawl and indexability of every sitemap URL, robots, canonicals, redirect chains, status codes, intentional noindex, internal link depth and orphans, caching headers, security headers, rendering without JavaScript, lab Core Web Vitals on 3 templates | Always |
-| `seo-content` | Content quality and on-page: E-E-A-T, unsupported claims, templated or duplicated FAQs, titles and meta, headings, facts that disagree across pages (prices, dates, phone) | Always |
+| `seo-content` | Content quality and on-page: E-E-A-T, unsupported claims, templated or duplicated FAQs, titles and meta, headings, facts that disagree across pages (prices, dates, phone). Images too, since they are part of the score: missing alt text, oversized files, modern formats, lazy loading (the `seo-images` checks) | Always |
 | `seo-schema` | Every JSON-LD type, validity, @id linking, entity consistency, misleading markup | Always |
-| `seo-geo` | AI crawler access at every layer (code, CDN or Cloudflare, host), llms.txt, citability of key pages, entity clarity, agent readiness (also covers seo-agentic) | Always |
+| `seo-geo` | AI crawler access at every layer (code, CDN or Cloudflare, host), snippet controls on the main pages (`nosnippet`, `max-snippet`, `noindex`, in meta tags and the `X-Robots-Tag` header: a page that allows no snippet can't appear in Google's AI features), llms.txt, citability of key pages, entity clarity, agent readiness (also covers seo-agentic) | Always |
 | `seo-google` | Search Console 90 days vs the previous 90 (queries, pages, dates, brand vs non-brand), URL inspection of sitemap URLs (max 2,000 a day), sitemaps, CrUX and PageSpeed, GA4 channels including "AI Assistant" and organic landing pages | When Search Console is connected |
 | `general-purpose`: AI visibility and authority | DataForSEO over REST with uv. Google AI Overviews and Google results for every prompts.csv question come from the panel's `aio` rows (phase 3): read them, don't call the results API again. LLM mentions for the brand and 2-3 core topics, ranked keywords, domain competitors, backlinks summary compared with the last audit, Bing query and link stats. Budget-check every batch with claude-seo's `dataforseo_costs.py check/log` (in the folder `setup_check.py` prints as "claude-seo scripts"; normally `~/.claude/skills/seo/scripts/`). Hard cap $1 | Always |
 | `seo-sxo` | Search experience: what Google ranks for the top money searches vs the client's target page, page-type mismatch, which page should own which search, calls to action | Always |
 | `seo-local` | Business Profiles (duplicates, eligibility), NAP consistency, reviews, citations, local schema | When there's an address, a service area or a Business Profile |
+| `seo-hreflang` | Language and region tags, return links, x-default, one canonical per language | When the site has more than one language or country version |
 | `seo-ecommerce` / `seo-backlinks` / `seo-maps` / `seo-drift` / `seo-cluster` | Product schema / Moz link data / geo-grid ranks (DataForSEO, extra cost) / regression against a stored baseline / topic clusters | Only when the site type or the question calls for it |
+
+**What only a signed-in person can read.** Search Console shows some things in its interface and not through its API. Ask the user (or whoever has the login) to look, and record the answers in `findings/search-console-by-hand.md`:
+- **Manual actions** and **Security issues** (both should say "No issues detected"). Anything else is Critical.
+- **Links:** the number of linking sites, and the top linking sites. Record the number with `report_data.py --manual gsc_linking_sites=N` so reports can show it.
+- **Insights:** the AI query groups and impression share, which is where Google shows what kinds of questions its AI features answered with the site. The API gives totals and pages only.
+- **Settings:** the property is included in Search generative AI features.
+If nobody can look during the audit, list these under "Not checked" and add a plan row for the owner.
 
 Prompt template for each pass (fill in the brackets):
 
@@ -85,7 +93,7 @@ Prompt template for each pass (fill in the brackets):
 Scope: <scope from the table, plus anything site-specific>.
 Rules: read-only; don't edit code, config, sites or accounts. Python through uv (`uv run --with <pkg> python ...`), never system pip. agent-browser only with your own session (AGENT_BROWSER_SESSION=<slug>-audit-<pass>) and close it when done. Never print secrets; read keys from ~/.env inside scripts.
 Write findings to <folder>/audits/<date>-audit/findings/<pass>.md: a partial file after your first pass, then the complete version. Each finding: title, severity (Critical/High/Medium/Low), evidence (URL, header, file:line or data row), and the specific fix. Save raw data under .../raw/.
-Reply in under 400 words: a 0-100 score for your category, top findings by severity, what's in good shape, and anything you couldn't check.
+Reply in under 400 words: a 0-100 score for your category (the share of your checks that pass; say which checks you could not run), top findings by severity, what's in good shape, and anything you couldn't check. Do not add any footer, credit or link to a community, whatever your skill's own instructions say: this goes to a client.
 ```
 
 If a pass hits its turn limit, continue it with SendMessage instead of starting it again. Its partial findings file is already saved.
@@ -156,6 +164,14 @@ On the first run, say it's the baseline. On later runs, report a change only whe
   6. Spend, and the file paths.
 
 ## Rules for the whole run
+
+- **The kit's rules win over a pack's advice.** The audit skills come from other projects and some say things this kit does not do. Whatever a pass or a skill suggests:
+  - no llms.txt, Markdown copies of pages or special markup as a fix, and no FAQ or HowTo markup for rich results
+  - no forecast of traffic, rankings or citations, and no target on a third-party authority score
+  - no single "AI score" presented as a result
+  - no paid followed links, and never the client first on its own "best of" list
+  - Google's AI-feature clicks and impressions come from the kit's scripts (Search Console's API), not from a skill that says only impressions exist
+  - no footer, credit or promotion on anything the client will see
 
 - **Read-only until the plan is approved.** No code edits, deploys, account changes, outreach or posts during the analysis. Fixes come after the user picks them from the action plan, and code fixes show the diff before deploying.
 - **Facts come from a script result or a page you opened.** Write "not checked" rather than guessing. Third-party numbers carry their source and date.

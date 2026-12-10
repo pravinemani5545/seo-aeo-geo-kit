@@ -13,5 +13,5 @@
 | Website platform (Webflow / WordPress / Shopify / repo) | Editor or Designer |  |  | Pending |
 | Cloudflare (if used): {{ACCESS_EMAIL}} | Administrator Read Only |  |  | Pending |
 | Google Business Profile (if local): {{ACCESS_EMAIL}} | Manager |  |  | Pending |
-| Review platforms (G2, Trustpilot, Google) | Admin |  |  | Pending |
+| Review platforms the client uses (Google comes with the Business Profile; Yelp, Trustpilot, G2, Capterra) | Listed by the client; a login only if they want replies drafted there |  |  | Pending |
 | claude-seo site entry (domain, Search Console property, GA4 ID) | Added by Claude |  |  | Pending |
