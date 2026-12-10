@@ -103,7 +103,7 @@ Every paid step prints an estimate first and stops at a cap. [The full cost tabl
 
 ## What you need, and the limits
 
-- **macOS or Linux**, with `git`, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Claude Code](https://code.claude.com/docs/en/setup) and Node.js. Windows works through WSL.
+- **macOS or Linux**, with `git`, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Claude Code](https://code.claude.com/docs/en/setup) and Node.js. Both are tested on every change. On Windows, run everything inside WSL.
 - **From each client:** Search Console access. GA4, Bing, their CMS and a Business Profile each unlock more.
 - **Google and Bing only** for search data, **GA4** for visits (other analytics are entered by hand), and report labels in English.
 - **AI answers are measured without an account or history, from one country.** Real users' answers differ, and every report says so.

@@ -23,7 +23,7 @@ import requests  # noqa: E402
 
 from common import (  # noqa: E402
     AGENCY_PATH, CLAUDE_DIR, CONFIG_PATH, FACTS_PATH, GA_SCOPE, GSC_SCOPE, HOME, SEO_SCRIPTS, SKILL_DIR, emit, find_skill,
-    google_session, host_of, load_agency, load_config, read_env, service_account_email, service_account_path,
+    google_session, host_of, load_agency, load_config, read_env, service_account_email, service_account_path, shell_env,
     service_account_project,
 )
 
@@ -197,7 +197,7 @@ def check_claude_seo_runtime() -> dict:
     if not launcher.exists():
         return {"ok": False, "detail": "claude-seo launcher not found"}
     try:
-        proc = subprocess.run([str(launcher), "doctor", "--json"], capture_output=True, text=True, timeout=120)
+        proc = subprocess.run([str(launcher), "doctor", "--json"], capture_output=True, text=True, timeout=120, env=shell_env())
         if proc.returncode == 0:
             return {"ok": True, "detail": ""}
         try:                                   # claude-seo says what is wrong: pass it on instead of a bare "run setup"

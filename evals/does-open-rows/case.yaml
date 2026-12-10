@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: does-open-rows
+description: Asked what is left on a plan, the action-plan skill reads the tracker and reports the real rows, without changing any.
+tags: [behavior]
+runs: 2
+execution:
+  max_turns: 10
+  timeout_seconds: 300
+  allowed_tools: [Skill, Read, Glob, Grep]
+context:
+  scaffold_script: make-client.sh

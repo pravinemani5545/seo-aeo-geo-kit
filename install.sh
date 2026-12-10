@@ -65,6 +65,17 @@ installed_version() {  # the metadata version in a skill's SKILL.md, or nothing
 }
 
 # ------------------------------------------------------------------ prerequisites
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    cat >&2 <<'EOF'
+This installer needs macOS or Linux. On Windows, use WSL:
+  1. In PowerShell:   wsl --install        (then open the Ubuntu app it adds)
+  2. Inside Ubuntu:   install git, uv, Node.js and Claude Code, clone this repo there and run ./install.sh
+Why: the skill packs it installs ship installers that need a POSIX system (claude-blog's stops on
+Windows). Inside WSL everything runs as it does on Linux, which is tested on every change.
+EOF
+    exit 1 ;;
+esac
 say "Checking prerequisites"
 missing=0
 command -v git >/dev/null || { warn "git is required: https://git-scm.com/downloads"; missing=1; }

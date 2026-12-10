@@ -12,7 +12,7 @@ On this page: [Requirements and limits](#requirements-and-limits) · [What you p
 
 | | |
 |---|---|
-| A computer | macOS or Linux. The whole kit is tested on macOS; the kit's own skills are tested on Linux on every push. Windows only through WSL, untested |
+| A computer | macOS or Linux. Every change is tested on both in CI, and the full installer (all three skill packs) runs on clean macOS and Ubuntu machines every week. On Windows, use WSL (Ubuntu) and install Claude Code inside it: the installer stops in a native Windows shell, because the skill packs' own installers need a POSIX system |
 | Tools | `git`, [uv](https://docs.astral.sh/uv/getting-started/installation/), [Claude Code](https://code.claude.com/docs/en/setup) (2.1.275 or later for the one-line plugin install), Node.js. Chrome, Chromium or Edge for PDFs (the Chromium that claude-seo installs also works) |
 | Accounts | A Claude plan that includes Claude Code; a DataForSEO account (paid as you go); a Google account for a free Cloud project; a Bing Webmaster Tools login |
 | From each client | Search Console access. GA4, Bing, their CMS and a Business Profile are optional but each unlocks part of the work |

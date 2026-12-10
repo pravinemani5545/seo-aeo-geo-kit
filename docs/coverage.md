@@ -71,5 +71,5 @@ This page maps one list. The wider review, of the most used SEO, AEO and GEO ski
 - **It doesn't measure logged-in, personalized answers.** Nobody outside the AI companies can, at scale.
 - **It doesn't report from analytics tools other than GA4.** Enter those numbers by hand as `manual:` metrics; claude-seo's `seo-matomo` and `seo-posthog` can pull them for you.
 - **Its report labels are in English.** The narrative can be written in any language.
-- **It doesn't run on Windows natively.** macOS and Linux only; Windows through WSL is untested.
+- **It doesn't run on Windows natively.** macOS and Linux only, both tested in CI. On Windows it runs inside WSL, which is Linux.
 - **It doesn't forecast, and it prints no single "AI score".** The reasons, and the ideas that were considered and not built yet (page-level attribution, site migrations, competitor sitemap watching), are in [references.md](references.md#5-what-the-kit-refuses-and-the-evidence).

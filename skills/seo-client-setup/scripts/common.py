@@ -64,6 +64,21 @@ def find_skill(name: str) -> Path | None:
 SEO_SCRIPTS = (find_skill("seo") or CLAUDE_DIR / "skills" / "seo") / "scripts"
 
 
+def shell_env() -> dict[str, str]:
+    """The environment as the user's own shell has it, for starting other tools.
+
+    `uv run` puts a throwaway virtual environment first on PATH. claude-seo's launcher takes the
+    first python3 it finds and treats a different one as "python changed", so started from here it
+    would call a healthy runtime broken. This drops the virtual environment from PATH again."""
+    env = dict(os.environ)
+    venv = env.pop("VIRTUAL_ENV", None)
+    drop = {str(Path(sys.executable).parent)}
+    if venv:
+        drop |= {str(Path(venv) / "bin"), str(Path(venv) / "Scripts")}
+    env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep) if p and p not in drop)
+    return env
+
+
 def load_agency() -> dict:
     """The agency file as a dict, or {} when it's missing or unreadable."""
     try:

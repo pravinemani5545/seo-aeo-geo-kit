@@ -489,6 +489,20 @@ def test_skills_are_found_next_to_the_kit_in_the_skills_folder_and_in_plugins():
         shutil.rmtree(tmp)
 
 
+def test_other_tools_are_started_with_the_users_own_path():
+    saved = dict(os.environ)
+    try:
+        here = str(Path(sys.executable).parent)
+        os.environ["VIRTUAL_ENV"] = "/tmp/some-venv"
+        os.environ["PATH"] = os.pathsep.join([here, "/tmp/some-venv/bin", "/usr/local/bin", "/usr/bin"])
+        env = common.shell_env()
+        assert env["PATH"] == os.pathsep.join(["/usr/local/bin", "/usr/bin"]) and "VIRTUAL_ENV" not in env   # uv's environment is gone
+        assert os.environ["VIRTUAL_ENV"] == "/tmp/some-venv"                                                  # and ours is untouched
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
+
 def test_schedule_launcher_finds_the_kit_wherever_it_lives_now():
     tmp = Path(tempfile.mkdtemp())
     saved = os.environ.get("CLAUDE_CONFIG_DIR")
